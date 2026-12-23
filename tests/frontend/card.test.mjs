@@ -10,7 +10,8 @@ class Element extends EventTarget {
   style = {};
   classList = { add: name => { this.className += " " + name; } };
   attachShadow() { this.shadowRoot = new Element(); }
-  prepend(...items) { this.children.unshift(...items); }
+  querySelectorAll(tag) { return this.all().filter(n => n.tag === tag); }
+  focus(options) { this.focusOptions = options; }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }
   all() { return [this, ...this.children.flatMap(n => typeof n === "string" ? [] : n.all())]; }
@@ -135,6 +136,49 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   assert.equal(change.direction, "");
   assert.equal("entity" in change || "stops" in change, false);
   assert.equal(change.type, "custom:ztm-warsaw-card");
+});
+
+test("the same line at two poles stays distinguishable without repeating single-pole labels", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  const pole = number => ({...states.demo, attributes:{
+    ...states.demo.attributes, "Stop, ID":"TEST", "Stop, Number":number, "Stop, Name":"Test",
+  }});
+  editor.hass = {language:"pl", states:{"sensor.a":pole("01"),"sensor.b":pole("02")}};
+  editor.setConfig({entity:"sensor.a"});
+  const lines = editor.forms.get("entities");
+  const options = () => lines.schema[0].selector.select.options;
+  assert.deepEqual(options(), [{label:"000",value:"sensor.a"}]);
+  editor.forms.get("stops").dispatchEvent(new CustomEvent("value-changed", {
+    detail:{value:{stops:["TEST/01","TEST/02"]}},
+  }));
+  assert.deepEqual(options(), [
+    {label:"000 · Test 01",value:"sensor.a"}, {label:"000 · Test 02",value:"sensor.b"},
+  ]);
+  assert.deepEqual(lines.data.entities, ["sensor.a","sensor.b"]);
+  lines.dispatchEvent(new CustomEvent("value-changed", {detail:{value:{entities:["sensor.b"]}}}));
+  assert.deepEqual(options(), [{label:"000",value:"sensor.b"}]);
+  assert.deepEqual(editor.forms.get("stops").data.stops, ["TEST/02"]);
+});
+
+test("automatic redraw restores keyboard focus only on the same departure without scrolling", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states};
+  card.setConfig({entity:"demo", realtime:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  const buttons = () => card.shadowRoot.querySelectorAll("button");
+  const second = buttons()[1];
+  card.shadowRoot.activeElement = second;
+  card.render();
+  assert.notEqual(buttons()[1], second);
+  assert.deepEqual(buttons()[1].focusOptions, {preventScroll:true});
+  assert.equal(buttons()[0].focusOptions, undefined);
+  card.setConfig({entity:"demo", realtime:false, limit:1});
+  assert.equal(buttons().length, 1);
+  assert.equal(buttons()[0].focusOptions, undefined);
 });
 
 test("visible card automatically shows distinct statuses, opens more-info and falls back on failure", async t => {
