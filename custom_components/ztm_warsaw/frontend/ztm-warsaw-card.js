@@ -423,7 +423,7 @@ class ZtmWarsawCard extends HTMLElement {
     const limit = config.limit ?? 5;
     if (!Array.isArray(entities) || entities.some(id => typeof id !== "string") ||
         !Number.isInteger(limit) || limit < 1) throw new TypeError("ztm-warsaw-card: entities, limit");
-    const restart = !this.config || this.config.entities.join() !== entities.join() ||
+    const restart = this.config?.entities.join() !== entities.join() ||
       this.config.realtime !== (config.realtime ?? defaults.realtime);
     this.config = { ...defaults, ...config, entities, limit };
     if (!restart) {
@@ -460,7 +460,7 @@ class ZtmWarsawCard extends HTMLElement {
     this.stop();
     this.render();
     if (!this.isConnected || !this._hass || !this.config?.realtime || !this.config.entities.length) return;
-    if (this.inView && !document.hidden) this.refresh();
+    if (this.inView && !document.hidden) void this.refresh();
   }
 
   schedule() {
