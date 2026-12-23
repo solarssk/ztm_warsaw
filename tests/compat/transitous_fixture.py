@@ -52,6 +52,8 @@ async def install(hass):
 
 async def exercise_gps(hass, entry, entity_id):
     """Enable both native selectors, verify a trip and map pin, then unload via options."""
+    from homeassistant.helpers import entity_registry as er
+
     from custom_components.ztm_warsaw import gps
     from custom_components.ztm_warsaw.vehicles import Vehicle
 
@@ -87,6 +89,21 @@ async def exercise_gps(hass, entry, entity_id):
         assert round(float(distance.state)) == 111
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
+        registry = er.async_get(hass)
+        pin_id = pins[0].entity_id
+        registry.async_update_entity(pin_id, name="Test pin")
+        await hass.async_block_till_done()
+        saved = feed._positions
+        feed._positions = ()
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id) is None
+        assert registry.async_get(pin_id).name == "Test pin"
+        feed._positions = saved
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Vehicle number"] == "TEST01"
+        assert registry.async_get(pin_id).name == "Test pin"
         await select(False)
         assert hass.states.get(entity_id + "_vehicle_distance") is None
         assert hass.states.get(pins[0].entity_id) is None

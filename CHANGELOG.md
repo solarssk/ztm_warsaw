@@ -17,6 +17,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Map pins**: Vehicle names and settings survive GPS interruptions and line reloads.
+- **Vehicle distance**: Ambiguous GPS matches leave the distance unknown.
+- **Departure updates**: Changing stops clears old predictions, and the last departure accounts for cancellations and delays past midnight.
 - **Destinations**: Moving the pointer over a departure no longer underlines its destination.
 - **Last departure today**: Spot the last trip before it leaves and see tomorrow’s first line, destination and time when available.
 - **Fixed card height**: Cards below the board stay in place as departures disappear, unless you turn off Fixed height in Appearance.

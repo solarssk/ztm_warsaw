@@ -79,7 +79,7 @@ test("do not move stale departures to tomorrow or show old unavailable attribute
   const states = { a: sensor("000", "2026-12-23T12:00Z", "13:10"), b: sensor("001", "unavailable", "15:00") };
   const now = Date.parse("2026-12-23T12:20Z");
   assert.deepEqual(board(states, ["a", "b"], 4, now), { rows: [], unavailable: true });
-  assert.equal(board({a: {state: "unknown"}}, ["a"], 4, now).unavailable, false);
+  assert.equal(board({a: {state: "unknown"}}, ["a"], 4, now).unavailable, true);
 });
 
 test("Warsaw spring gap and autumn fold match the legacy sensor", () => {
@@ -722,7 +722,7 @@ test("reserve the chosen number of rows through departures, outages and filters 
   assert.ok(card.content.text().includes("Departure data unavailable"));
   card.hass = {states:{demo:{state:"unknown"}}};
   reserved(0);
-  assert.ok(card.content.text().includes("No matching departures"));
+  assert.ok(card.content.text().includes("Departure data unavailable"));
   card.hass = {states};
   card.setConfig({...base,limit:2});
   assert.equal(card.content.style.getPropertyValue("--ztm-slots"),"2");
@@ -885,4 +885,93 @@ test("departure rows never underline the destination like a link", () => {
   const card = document.createElement("ztm-warsaw-card");
   const [style] = card.shadowRoot.querySelectorAll("style");
   assert.doesNotMatch(style.textContent, /text-decoration(?:-line)?\s*:[^;}]*\bunderline\b/);
+});
+
+test("remapping a mounted sensor discards both cached and pending estimates", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const pending = Promise.withResolvers();
+  const old = {age:0, rows:[{headsign:"Old",scheduled:at(5),estimated:at(7)}]};
+  const responses = [old, pending.promise, {age:0, rows:[]}];
+  const change = name => {
+    const data = sensor("101", at(10), "10:00");
+    data.attributes["Stop, Name"] = name;
+    card.hass = {...card._hass,states:{demo:data}};
+  };
+  card.hass = {states:{},callWS:async () => responses.shift()};
+  change("A");
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(card.content.text().includes("Old"));
+  const request = card.refresh();
+  change("B");
+  assert.ok(!card.content.text().includes("Old"));
+  pending.resolve(old);
+  await request;
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(!card.content.text().includes("Old"));
+  assert.equal(responses.length,0);
+});
+
+test("cancelled services do not decide which running departure is last", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = sensor("101",at(5),"08:25");
+  data.attributes["Upcoming, Route ID"] = "Test";
+  const rows = [
+    {scheduled:at(3),headsign:"First",cancelled:true},
+    {scheduled:at(10),headsign:"Test B",cancelled:true},
+  ];
+  card.hass = {states:{demo:data},callWS:async()=>({age:0,rows})};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  const buttons = card.content.querySelectorAll("button");
+  assert.equal(buttons.length,3);
+  assert.ok(!buttons[0].text().includes("Last departure today"));
+  assert.ok(buttons[1].text().includes("Last departure today"));
+  card.setConfig({entity:"demo",show_cancelled:false});
+  assert.equal(card.content.children[1].text(),"Last departure today");
+  card.setConfig({entity:"demo",limit:1,fixed_height:false});
+  assert.ok(!card.content.text().includes("Last departure today"));
+});
+
+test("a delay past midnight shows the actual next trip in today-only mode", async t => {
+  const before = Date.parse("2026-12-29T22:30Z");
+  t.mock.method(Date,"now",()=>before);
+  const scheduled = "2026-12-29T22:57Z";
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"pl",states:{demo:sensor("101",scheduled,"00:16","tomorrow")},
+    callWS:async()=>({age:0,rows:[{scheduled,estimated:"2026-12-29T23:05Z",headsign:"Test A"}]})};
+  card.setConfig({entity:"demo",show_tomorrow:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.text(),"Na dziś to już wszystko 101 Test A Jutro · 00:05");
+});
+
+test("a full scheduled window cannot prove the one remaining running trip is the last", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = sensor("101",at(5),"08:25");
+  const rows = [{scheduled:at(10),headsign:"Test B",cancelled:true}];
+  for (const seq of [2,3]) {
+    data.attributes["Next " + seq + ", Departure Timestamp"] = at(10 * seq);
+    data.attributes["Next " + seq + ", Headsign"] = "Test " + seq;
+    rows.push({scheduled:at(10 * seq),headsign:"Test " + seq,cancelled:true});
+  }
+  card.hass = {states:{demo:data},callWS:async()=>({age:0,rows})};
+  card.setConfig({entity:"demo",show_cancelled:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(!card.content.text().includes("Last departure today"));
 });

@@ -7,12 +7,12 @@ Each thing on the map has exactly one owner, so nothing is drawn twice however m
   pin per pole and lets one of the loaded lines host it (the entity is added through that line's platform), and hands it over to
   another line when the host is unloaded.
 * **A vehicle** is one pin, with the badge of its line, and belongs to its line (a line is one entry, so a vehicle cannot be drawn
-  by two). A line shows its vehicles when its option ``show_vehicles`` is on (*Configure* on the line; a token is needed).
+  by two). The line’s map option controls its vehicles independently of distance sensors.
 
 The pins of the poles are ``geo_location`` entities without a registry entry (they are shared by lines, and a registry entry belongs to
 one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
-entities that come and go: they are removed, registry entry and device included, when the City stops reporting the vehicle, so they show
-on the integration's page while they exist. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
+entities that come and go. A missing GPS position removes only the live state. Registry cleanup waits for a new subscription
+and a successful snapshot, preserving customizations. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
 a vehicle is made from the name it has when it is first added ("Line 126 · 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
 into the name only, because the timetable changes while an ID must not. The device is named like the line, so Home Assistant does not
 put another name in front of the pin's.
@@ -106,13 +106,18 @@ def planned_of(entry: ZtmConfigEntry, brigade: str) -> Planned | None:
     return Planned(reading.kierunek, reading.trasa or None, notes or None, stop, dt_util.as_local(reading.dt).isoformat())
 
 
+async def _withdraw(pin: "_Pin") -> None:
+    """Hide a missing GPS marker without deleting its identity or its settings."""
+    if pin.hass is not None and pin.entity_id:
+        await pin.async_remove(force_remove=True)
+
+
 async def _retire(hass: HomeAssistant, pin: "_Pin") -> None:
     """Take a pin away for good: out of the state machine and, when it has a registry entry, out of the entity registry and, when
     nothing else is on its device, off the integration's page too (as the documentation asks for an entity created with a unique ID: a
     registry entry left behind would show as an unavailable entity for ever)."""
     entity_id = pin.entity_id
-    if pin.hass is not None and entity_id:
-        await pin.async_remove(force_remove=True)
+    await _withdraw(pin)
     registry = er.async_get(hass)
     entry = registry.async_get(entity_id) if entity_id else None
     if entry is None:
@@ -366,7 +371,9 @@ class LineVehicles:
         """Bring the pins in line with the vehicles the feed holds for this line."""
         now = {vehicle.number: vehicle for vehicle in self._feed.vehicles_of(self._line)}
         for number in [n for n in self._pins if n not in now]:
-            self._hass.async_create_task(_retire(self._hass, self._pins.pop(number)))
+            missing = self._pins.pop(number)
+            task = _withdraw(missing) if isinstance(self._feed, GPSFeed) else _retire(self._hass, missing)
+            self._hass.async_create_task(task)
         fresh = []
         for number, vehicle in now.items():
             planned = self._planned(vehicle.trip_id or vehicle.brigade)
@@ -380,7 +387,19 @@ class LineVehicles:
             self._adder(fresh)
         if self._reconcile is not None and self._feed.has_polled(self._line):
             self._reconcile({f"vehicle_{self._line}_{number}" for number in self._pins})
-            self._reconcile = None  # once: what an earlier run left is gone, and the pins that go from here retire themselves
+            self._reconcile = None  # only clean up old registrations once per setup
+
+
+def _custom_pin(entity: er.RegistryEntry, devices: dr.DeviceRegistry) -> bool:
+    """Keep user settings on both the marker and its device across GPS gaps."""
+    device = devices.async_get(entity.device_id) if entity.device_id else None
+    original = entity.unique_id.replace("vehicle_", "line_", 1).lower()
+    if device and any((device.name_by_user, device.area_id, device.labels, device.disabled_by)):
+        return True
+    return any((
+        entity.entity_id != f"geo_location.{original}", entity.name, entity.icon, entity.area_id,
+        entity.labels, entity.aliases, entity.disabled_by, entity.hidden_by, entity.options,
+    ))
 
 
 def _forget_vehicles(hass: HomeAssistant, config_entry: ZtmConfigEntry, keep: set[str]) -> None:
@@ -390,6 +409,8 @@ def _forget_vehicles(hass: HomeAssistant, config_entry: ZtmConfigEntry, keep: se
     devices = dr.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, config_entry.entry_id):
         if entity.platform != DOMAIN or entity.domain != "geo_location" or not entity.unique_id.startswith("vehicle_") or entity.unique_id in keep:
+            continue
+        if config_entry.options.get(CONF_GPS_MAP) and _custom_pin(entity, devices):
             continue
         registry.async_remove(entity.entity_id)
         if entity.device_id and not er.async_entries_for_device(registry, entity.device_id):

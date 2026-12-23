@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import diagnostics, gps, gps_wire as wire, vehicle_sensor
+from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_wire as wire, vehicle_sensor
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
 NOW = datetime(2026, 12, 23, 12, tzinfo=UTC)
@@ -171,6 +171,7 @@ async def test_subscriptions_coalesce_expire_and_stop(runtime, monkeypatch):
     clock[0] = 90
     gps.async_call_later.call_args.args[2](NOW)
     assert not feed.vehicles_of("151")
+    assert not feed.has_polled("151")
     a()
     assert feed._unsub
     b()
@@ -256,3 +257,76 @@ async def test_distance_only_does_not_poll_for_a_distant_departure(runtime, monk
     await feed.poll()
     stop()
     fetch.assert_not_awaited()
+
+@pytest.mark.parametrize("resubscribe", [False, True])
+async def test_departed_line_cannot_reuse_a_poll_while_another_stays(runtime, monkeypatch, resubscribe):
+    _, feed, clock = runtime
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    pending = asyncio.Event()
+
+    async def delayed(_hass, lines):
+        """Hold the second snapshot until the original subscriber has left."""
+        if clock[0] == 30:
+            await pending.wait()
+        return snapshot
+
+    monkeypatch.setattr(gps, "fetch", delayed)
+    leave = feed.subscribe(lambda: "151", MagicMock())
+    other = feed.subscribe(lambda: "152", MagicMock())
+    await asyncio.sleep(0)
+    assert feed.has_polled("151") and feed.has_polled("152")
+    clock[0] = 30
+    request = asyncio.create_task(feed.poll())
+    await asyncio.sleep(0)
+    leave()
+    after_unload = feed.has_polled("151"), feed.vehicles_of("151")
+    if resubscribe:
+        leave = feed.subscribe(lambda: "151", MagicMock())
+    pending.set()
+    await request
+    assert after_unload == (False, [])
+    assert not feed.has_polled("151")
+    assert not feed.vehicles_of("151")
+    assert feed.has_polled("152")
+    if not resubscribe:
+        leave = feed.subscribe(lambda: "151", MagicMock())
+    clock[0] = 60
+    await feed.poll()
+    assert feed.has_polled("151")
+    assert feed.find("151", TRIP).number == "TEST"
+    leave()
+    other()
+
+
+def test_trip_must_be_unique_before_excluding_duplicate_vehicle_numbers(runtime):
+    _, feed, _ = runtime
+    vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    other = replace(vehicle, number="B")
+    feed._positions = (vehicle, other, replace(other, trip_id="different"))
+    assert feed.vehicles_of("151") == [vehicle]
+    assert feed.find("151", TRIP) is None
+
+def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
+    hass, registry, devices = MagicMock(), MagicMock(), MagicMock()
+    entry = SimpleNamespace(entry_id="test", options={"gps_map": True})
+    device = SimpleNamespace(name_by_user=None, area_id=None, labels=set(), disabled_by=None)
+    devices.async_get.return_value = device
+    pin = SimpleNamespace(
+        unique_id="vehicle_151_TEST", entity_id="geo_location.line_151_test", platform="ztm_warsaw",
+        domain="geo_location", name="My bus", icon=None, area_id=None, labels=set(), aliases=set(),
+        disabled_by=None, hidden_by=None, options={}, device_id="test",
+    )
+    monkeypatch.setattr(geo_location.er, "async_get", lambda _: registry)
+    monkeypatch.setattr(geo_location.dr, "async_get", lambda _: devices)
+    monkeypatch.setattr(geo_location.er, "async_entries_for_config_entry", lambda *_: [pin])
+    monkeypatch.setattr(geo_location.er, "async_entries_for_device", lambda *_: [])
+    geo_location._forget_vehicles(hass, entry, set())
+    pin.name = None
+    device.name_by_user = "My line"
+    geo_location._forget_vehicles(hass, entry, set())
+    registry.async_remove.assert_not_called()
+    devices.async_remove_device.assert_not_called()
+    device.name_by_user = None
+    geo_location._forget_vehicles(hass, entry, set())
+    registry.async_remove.assert_called_once_with(pin.entity_id)
+    devices.async_remove_device.assert_called_once_with("test")

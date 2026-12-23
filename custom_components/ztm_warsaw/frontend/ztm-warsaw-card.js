@@ -321,7 +321,7 @@ function predictedRows(entity, attrs, departures, options, now) {
 }
 
 function sensorRows(entity, sensor, now) {
-  if (sensor.state === "unknown") return [];
+  if (sensor.state === "unknown") return sensor.attributes?.["Upcoming, Headsign"] === "No service" ? [] : null;
   const first = Date.parse(sensor.state);
   const attrs = sensor.attributes;
   const line = String(attrs["Line, Number"] || "");
@@ -337,6 +337,35 @@ function sensorRows(entity, sensor, now) {
     }
   }
   return rows;
+}
+
+// A remap keeps the entity ID. A routine change of departure time keeps the stop.
+function sourceChanged(before, after) {
+  if (before === after) return false;
+  if (!before || !after || before.state === "unavailable" || after.state === "unavailable") return true;
+  return ["Line, Number", "Stop, ID", "Stop, Number", "Stop, Name", "Stop, Latitude", "Stop, Longitude"]
+    .some(key => before.attributes?.[key] !== after.attributes?.[key]);
+}
+
+// Evaluate service on the merged board. Only trust it when each scheduled
+// sensor reaches tomorrow or explicitly runs out of rows before its cap.
+function coversToday({state, attributes}, now, tomorrow) {
+  if (state === "unknown") return attributes?.["Upcoming, Headsign"] === "No service";
+  const first = Date.parse(state);
+  if (localDate(first) === tomorrow) return true;
+  if (first < now || localDate(first) !== localDate(now)) return false;
+  let previous = first;
+  const keys = Object.keys(attributes);
+  for (const label of ["Next 1", "Next 2", "Next 3"]) {
+    if (!keys.some(key => key.startsWith(label + ","))) {
+      return attributes["Upcoming, Departure Day"] === "today" && "Upcoming, Route ID" in attributes;
+    }
+    const at = nextInstant(first, attributes, label, previous);
+    if (!Number.isFinite(at) || at < previous) return false;
+    if (localDate(at) === tomorrow) return true;
+    previous = at;
+  }
+  return false;
 }
 
 function mergedRows(entity, sensor, scheduled, page, options, now) {
@@ -675,13 +704,11 @@ class ZtmWarsawCard extends HTMLElement {
     const old = this._hass;
     this._hass = value;
     const changed = !old || old.user?.id !== value.user?.id || old.connection !== value.connection;
-    if (changed) {
-      this.request++;
-      this.busy = this.failed = false;
+    if (changed || this.config?.entities.some(id => sourceChanged(old.states[id], value.states[id]))) {
+      this.failed = false;
       this.pages.clear();
-    }
-    if (changed) {
-      this.sync();
+      if (changed || (this.inView && !document.hidden)) this.sync();
+      else this.stop();
       return;
     }
     if (!this.inView || document.hidden) return;
@@ -792,9 +819,9 @@ class ZtmWarsawCard extends HTMLElement {
       nodes.push(this.offline);
     }
     // Check the full board before the display limit. A limit of one is not evidence.
-    const last = !unavailable && !this.failed && this.lastToday(todayRows, now);
-    const separate = last && rows.length === 1 && (!this.config.fixed_height || limit > 1);
-    nodes.push(...this.departures(rows, now, t, last && !separate));
+    const last = unavailable || this.failed ? null : this.lastToday(todayRows, now);
+    const separate = rows.length === 1 && rows[0] === last && (!this.config.fixed_height || limit > 1);
+    nodes.push(...this.departures(rows, now, t, separate ? null : last));
     if (separate) nodes.push(this.endOfDay(next, t.lastToday, 1));
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
@@ -834,25 +861,14 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   lastToday(rows, now) {
-    return rows.length === 1 && !rows[0].cancelled && !this.config.direction &&
-      !this.hasWalk() && this.dayFinished(now, rows[0]);
+    const running = rows.filter(row => !row.cancelled);
+    if (running.length !== 1 || this.config.direction || this.hasWalk()) return null;
+    return this.dayFinished(now) ? running[0] : null;
   }
 
-  dayFinished(now, last) {
+  dayFinished(now) {
     const tomorrow = tomorrowInWarsaw(now);
-    return this.config.entities.every(id => {
-      const { state, attributes } = this._hass.states[id];
-      if (state === "unknown") return attributes?.["Upcoming, Headsign"] === "No service";
-      const first = Date.parse(state);
-      if (localDate(first) === tomorrow) return true;
-      if (id !== last?.entity || first !== (last.planned ?? last.at)) return false;
-      // The integration supplies Next 1 whenever the two-day schedule has another trip.
-      if (!Object.keys(attributes).some(key => key.startsWith("Next "))) {
-        return attributes["Upcoming, Departure Day"] === "today" && "Upcoming, Route ID" in attributes;
-      }
-      const second = nextInstant(first, attributes, "Next 1", first);
-      return Number.isFinite(second) && localDate(second) === tomorrow;
-    });
+    return this.config.entities.every(id => coversToday(this._hass.states[id], now, tomorrow));
   }
 
   endOfDay(next, message, occupied) {
@@ -899,7 +915,7 @@ class ZtmWarsawCard extends HTMLElement {
       counts.set(key, count + 1);
       const id = key + count;
       const view = this.views.get(id) ?? this.createRow(row);
-      this.updateRow(view, row, now, t, inline && row === rows[0]);
+      this.updateRow(view, row, now, t, row === inline);
       next.set(id, view);
     }
     this.views = next;
