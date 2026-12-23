@@ -41,20 +41,19 @@ class Stop:
 
     def resolve(self, candidates: list[dict[str, Any]]) -> str:
         """Match a named pole within 35 m, or a single railway parent across its platforms."""
+        rail = self.station and not self.pole[0].isalpha()
+        prefix = "pl-Polish-Trains_" if rail else "pl-Warszawa_"
+        expected = self.name if rail else f"{self.name} {self.pole}"
+        limit = 150 if rail else 35
+        field = "parentId" if self.station else "stopId"
         ids = set()
         for item in candidates:
+            ident = item.get(field)
+            if not isinstance(ident, str) or not ident.startswith(prefix):
+                continue
             try:
                 metres = distance_m(self.lat, self.lon, float(item["lat"]), float(item["lon"]))
-                name = str(item["name"]).casefold()
-                if self.station and not self.pole[0].isalpha():
-                    ident = item.get("parentId")
-                    matches = name == self.name.casefold() and metres <= 150
-                    prefix = "pl-Polish-Trains_"
-                else:
-                    ident = item.get("parentId") if self.station else item["stopId"]
-                    matches = name == f"{self.name} {self.pole}".casefold() and metres <= 35
-                    prefix = "pl-Warszawa_"
-                if matches and isinstance(ident, str) and ident.startswith(prefix):
+                if metres <= limit and str(item["name"]).casefold() == expected.casefold():
                     ids.add(ident)
             except (TypeError, ValueError, KeyError):
                 continue

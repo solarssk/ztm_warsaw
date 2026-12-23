@@ -78,14 +78,10 @@ async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
             coordinator.start_without_timetable()
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
-    """Set up the integration from a config entry."""
-    if not is_line_entry(entry) and _entry_values(entry) is None:
-        return False  # said in the log, without the key
-    units = stop_units(entry)
-
-    catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
-
+async def _build_stops(
+    hass: HomeAssistant, entry: ZtmConfigEntry, units: list[StopUnit], catalogue: StopCatalogue,
+) -> dict[str | None, StopRuntime]:
+    """Build coordinators without handing a city credential to the Transitous provider."""
     built: dict[str | None, StopRuntime] = {}
     for unit in units:
         client: TransitousSource | ZTMStopClient
@@ -108,6 +104,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         coordinator.device_per_stop = unit.subentry_id is not None  # a line's stops are devices of their own
         coordinator.walking_minutes = unit.walking_minutes
         built[unit.subentry_id] = {"coordinator": coordinator, "client": client}
+    return built
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
+    """Set up the integration from a config entry."""
+    if not is_line_entry(entry) and _entry_values(entry) is None:
+        return False  # said in the log, without the key
+    units = stop_units(entry)
+
+    catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
+
+    built = await _build_stops(hass, entry, units, catalogue)
 
     if any(rt["client"].retired for rt in built.values()) and not catalogue.old_api_said:
         catalogue.old_api_said = True  # once for all the lines of this instance

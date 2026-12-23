@@ -85,6 +85,12 @@ class Picker:
         hint = self.choices[label]
         candidates = await api.async_nearby(hass, hint.lat, hint.lon, area=True)
         self.stop = _exact(hint, candidates)
+        await self.refresh(hass)
+
+    async def refresh(self, hass: HomeAssistant) -> None:
+        """Recheck the shared window if a setup screen was left open overnight."""
+        if self.stop is None:
+            raise api.TransitousError("No boarding place selected")
         page = await schedule(hass, self.stop, dt_util.utcnow())
         self.lines = {}
         for dep in page.departures:

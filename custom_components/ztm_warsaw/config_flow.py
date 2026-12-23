@@ -460,9 +460,13 @@ class TransitousSteps:
 
     async def async_step_route(self, user_input: dict[str, Any] | None = None) -> Any:
         """Show only lines at the chosen pole, with a destination to recognise the direction."""
-        if user_input is not None:
-            return self._save_place(user_input[CONF_LINE])
         flow: Any = self
+        if user_input is not None:
+            try:
+                await self._selection.refresh(flow.hass)
+            except TransitousError:
+                return self._boarding_form("transitous_unavailable")
+            return self._save_place(user_input[CONF_LINE])
         lines = self._selection.lines
         options = [SelectOptionDict(value=k, label=lines[k]) for k in sorted(lines, key=line_order)]
         return flow.async_show_form(step_id="route", data_schema=_form({vol.Required(CONF_LINE): _select(options)}))

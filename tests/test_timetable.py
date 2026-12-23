@@ -56,11 +56,13 @@ async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(m
 async def test_unmatched_and_malformed_schedule_never_mean_no_service(monkeypatch):
     fetch = AsyncMock(return_value={"place": PLACE, "stopTimes": []})
     monkeypatch.setattr(api, "_request", fetch)
+    start, end = timetable.window(NOW)
     with pytest.raises(api.TransitousError):
-        await api.async_schedule(None, "wrong", True, *timetable.window(NOW))
+        await api.async_schedule(None, "wrong", True, start, end)
     assert "radius" not in fetch.await_args.args[2]
+    source = timetable.TransitousSource(None, None, "000")
     with pytest.raises(api.TransitousError):
-        await timetable.TransitousSource(None, None, "000").get()
+        await source.get()
 
 
 async def test_geocoder_must_match_one_actual_pole(monkeypatch):

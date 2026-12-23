@@ -271,6 +271,14 @@ async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: Sto
         except TransitousError:
             return None
     cached = await Store[dict[str, Any]](hass, 1, store_key(unit.ref)).async_load()
+    return _restore_location(hass, entry, sub, unit, cached)
+
+
+def _restore_location(
+    hass: HomeAssistant, entry: ConfigEntry, sub: ConfigSubentry | None, unit: StopUnit,
+    cached: dict[str, Any] | None,
+) -> Stop | None:
+    """Save only the public location from the newest usable answer, never its departures."""
     if not isinstance(cached, dict) or not isinstance(cached.get("answers"), list):
         return None
     for answer in reversed(cached["answers"]):

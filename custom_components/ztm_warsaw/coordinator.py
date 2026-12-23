@@ -375,28 +375,32 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             self._save()
 
     async def _fetch(self) -> ZTMDepartureData:
+        """Keep provider failures distinct from empty timetables even after a successful refresh."""
+        if isinstance(self.client, ZTMStopClient):
+            return await self._fetch_city(self.client)
+        try:
+            data = await self.client.get()
+        except TransitousError as err:
+            self._api_error = True
+            if self._started:
+                self._retry_soon()
+            raise UpdateFailed("Transitous timetable unavailable") from err
+        self.last_update_success_time = dt_util.utcnow()
+        self._api_error = False
+        self._failures = 0
+        ir.async_delete_issue(self.hass, DOMAIN, silent_issue_id(self._ref))
+        return data
+
+    async def _fetch_city(self, client: ZTMStopClient) -> ZTMDepartureData:
         """One refresh: the City's answer, or the cached timetable while the City swaps its data (02:10-03:05) or when the request failed and no API error is pending.
 
         A rejected key and an answer that is not a timetable are kept apart from a network error: they raise ``ConfigEntryAuthFailed`` or ``UpdateFailed`` instead of bringing the cached timetable back, so that a failure is never shown as an empty or healthy timetable.
         """
-        if isinstance(self.client, TransitousSource):
-            try:
-                data = await self.client.get()
-            except TransitousError as err:
-                self._api_error = True
-                if self._started:
-                    self._retry_soon()
-                raise UpdateFailed("Transitous timetable unavailable") from err
-            self.last_update_success_time = dt_util.utcnow()
-            self._api_error = False
-            self._failures = 0
-            ir.async_delete_issue(self.hass, DOMAIN, silent_issue_id(self._ref))
-            return data
         if in_swap_window(dt_util.utcnow()):
             return self._hold_during_swap()
         _LOGGER.debug("ZTM Coordinator [%s] — fetching new schedule data", self.name)
         try:
-            new_data = await self.client.get(fetch_stop_name=self._started)  # the name is not worth the setup's deadline
+            new_data = await client.get(fetch_stop_name=self._started)  # the name is not worth the setup's deadline
             if in_swap_window(dt_util.utcnow()):  # the request began before the update did and ended inside it
                 return self._hold_during_swap()
             if new_data is None:

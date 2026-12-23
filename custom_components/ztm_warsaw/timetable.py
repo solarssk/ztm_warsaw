@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -48,8 +48,8 @@ class TransitousSource:
     hass: HomeAssistant
     stop: Stop | None
     line: str
-    retired = False
-    uses_token = False
+    retired: ClassVar[bool] = False
+    uses_token: ClassVar[bool] = False
 
     async def get(self) -> ZTMDepartureData:
         """Use scheduled departures for existing automations and leave predictions to the card."""
