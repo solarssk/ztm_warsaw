@@ -163,6 +163,14 @@
   },
   "options": {
     "step": {
+      "gps": {
+        "title": "Vehicle positions",
+        "description": "Lines share GPS data from zbiorkom.live. Distance is measured in a straight line from the stop to the vehicle on the next scheduled trip. It stays unknown without a recent position.",
+        "data": {
+          "gps_map": "Show this line’s vehicles on the map",
+          "gps_distance": "Show vehicle distance from the stop"
+        }
+      },
       "init": {
         "title": "Warsaw Public Transport",
         "description": "**This configuration uses the City of Warsaw’s old API ({current}).**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nTo switch to the new API:\n\n1. Get a token from [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Paste it into the field below.\n\nYour line and stop settings will be preserved.",

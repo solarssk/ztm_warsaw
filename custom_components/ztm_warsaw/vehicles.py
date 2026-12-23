@@ -71,6 +71,7 @@ class Vehicle:
     latitude: float
     longitude: float
     moment: datetime  # UTC
+    trip_id: str | None = None  # exact service instance for GTFS-RT
 
     def age(self, now: datetime) -> timedelta:
         """How long ago the City saw it."""

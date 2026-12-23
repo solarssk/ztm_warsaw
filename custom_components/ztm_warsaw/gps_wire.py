@@ -1,0 +1,161 @@
+"""Read the Warsaw VehiclePositions snapshot without a static GTFS database.
+
+Only the GTFS-RT fields needed for a position are decoded. Wire types 0, 1, 2
+and 5 have bounded lengths. No recursion, groups, compression or schema imports.
+See https://gtfs.org/documentation/realtime/reference/#message-vehicleposition
+"""
+
+from __future__ import annotations
+
+import re
+import struct
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from .vehicles import Vehicle
+
+MAX_BYTES = 1_048_576
+MAX_AGE_SECONDS = 90
+type Fields = dict[int, bytes | int]
+
+
+class InvalidFeed(ValueError):
+    """Stop parsing an unsafe or structurally invalid snapshot."""
+
+
+def _varint(data: bytes, offset: int) -> tuple[int, int]:
+    """Accept only a terminated unsigned 64-bit protobuf integer."""
+    value = 0
+    for shift in range(0, 64, 7):
+        if offset >= len(data):
+            raise InvalidFeed
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 127) << shift
+        if byte < 128 and value.bit_length() <= 64:
+            return value, offset
+    raise InvalidFeed
+
+
+def _fields(data: bytes, limit: int = 64) -> Iterator[tuple[int, bytes | int]]:
+    """Walk one message, bounding both its field count and each slice."""
+    offset = 0
+    while offset < len(data):
+        tag, offset = _varint(data, offset)
+        number, wire = divmod(tag, 8)
+        limit -= 1
+        if not 0 < number < 2**29 or limit < 0:
+            raise InvalidFeed
+        if wire == 0:
+            value, offset = _varint(data, offset)
+            yield number, value
+            continue
+        if wire == 2:
+            size, offset = _varint(data, offset)
+        else:
+            size = {1: 8, 5: 4}.get(wire, -1)
+        if size < 0 or offset + size > len(data):
+            raise InvalidFeed
+        yield number, data[offset:offset + size]
+        offset += size
+
+
+def _bytes(fields: Fields, key: int) -> bytes:
+    """Reject a number where the provider should have sent bytes."""
+    value = fields.get(key, b"")
+    if not isinstance(value, bytes):
+        raise InvalidFeed
+    return value
+
+
+def _coordinate(fields: Fields, key: int) -> float:
+    """Read an IEEE 754 little-endian GPS coordinate."""
+    raw = _bytes(fields, key)
+    if len(raw) != 4:
+        raise InvalidFeed
+    return float(struct.unpack("<f", raw)[0])
+
+
+def _text(fields: Fields, key: int) -> str:
+    """Restrict identifiers used in entities and trip matching to short ASCII tokens."""
+    raw = _bytes(fields, key)
+    if not re.fullmatch(rb"[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}", raw):
+        raise InvalidFeed
+    return raw.decode("ascii")
+
+
+def _trip(fields: Fields) -> str:
+    """Rebuild the exact MOTIS service instance, preserving service hours after 24:00."""
+    date = _text(fields, 3)
+    start = _text(fields, 2)
+    if not re.fullmatch(r"[0-9]{8}", date) or not re.fullmatch(r"[0-9]{2}:[0-5][0-9]:00", start):
+        raise InvalidFeed
+    return f"{date}_{start[:5]}_pl-Warszawa_{_text(fields, 1)}"
+
+
+def _position(raw: bytes, now: float) -> Vehicle | None:
+    """Ignore deleted, unassigned, stale, future and out-of-area observations."""
+    entity = dict(_fields(raw))
+    if entity.get(2) or 4 not in entity:
+        return None
+    vehicle = dict(_fields(_bytes(entity, 4)))
+    stamp = vehicle.get(5)
+    if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS or 1 not in vehicle:
+        return None
+    trip = dict(_fields(_bytes(vehicle, 1)))
+    pos = dict(_fields(_bytes(vehicle, 2)))
+    lat, lon = _coordinate(pos, 1), _coordinate(pos, 2)
+    if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):
+        return None
+    descriptor = dict(_fields(_bytes(vehicle, 8)))
+    number = _text(descriptor, 2)
+    return Vehicle(number, _text(trip, 5).upper(), "", lat, lon, datetime.fromtimestamp(stamp, UTC), _trip(trip))
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """One full feed, with counts for diagnostics and only requested lines in memory."""
+
+    timestamp: int
+    received: int
+    usable: int
+    positions: tuple[Vehicle, ...]
+
+
+def _header(raw: bytes, now: float) -> int:
+    """Reject expired snapshots and incremental updates, which would need a different cache."""
+    fields = dict(_fields(raw))
+    stamp = fields.get(3)
+    if _bytes(fields, 1) not in (b"1.0", b"2.0") or fields.get(2, 0) != 0:
+        raise InvalidFeed
+    if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS:
+        raise InvalidFeed
+    return stamp
+
+
+def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
+    """Decode in an executor. A malformed envelope must never look like an empty fleet."""
+    if len(data) > MAX_BYTES:
+        raise InvalidFeed
+    timestamp = None
+    received = usable = 0
+    positions = []
+    for key, raw in _fields(data, 10001):
+        if key == 1 and isinstance(raw, bytes) and timestamp is None:
+            timestamp = _header(raw, now)
+        elif key == 2 and isinstance(raw, bytes):
+            received += 1
+            try:
+                vehicle = _position(raw, now)
+            except InvalidFeed:
+                continue
+            if vehicle:
+                usable += 1
+                if vehicle.line in lines:
+                    positions.append(vehicle)
+        else:
+            raise InvalidFeed
+    if timestamp is None or (received and not usable):
+        raise InvalidFeed
+    return Snapshot(timestamp, received, usable, tuple(positions))

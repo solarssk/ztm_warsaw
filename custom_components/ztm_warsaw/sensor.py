@@ -31,6 +31,7 @@ from .entries import runtimes
 from .entity import ZtmStopEntity, timetable_url as _timetable_url
 from .runtime import ZtmConfigEntry
 from .vehicle_sensor import ZTMVehicleDistanceSensor
+from .gps import gps_feed
 from .vehicles import feed_for
 from .models import ZTMDepartureDataReading, WARSAW, in_swap_window, next_swap_boundary, next_warsaw_midnight
 
@@ -589,7 +590,8 @@ def _retire_distance_sensors(hass: HomeAssistant, config_entry: ZtmConfigEntry) 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
     """Set up the ZTM sensors of a config entry: those of every stop it runs, and with a token and *Show the vehicles of this line on the
     map* ticked, the distance of the vehicle of the next departure of each stop (a line that does not show its vehicles has none)."""
-    shows_vehicles = not const.TRANSITOUS_ONLY and bool(config_entry.options.get(CONF_SHOW_VEHICLES, False))
+    option = const.CONF_GPS_DISTANCE if const.TRANSITOUS_ONLY else CONF_SHOW_VEHICLES
+    shows_vehicles = bool(config_entry.options.get(option, False))
     if shows_vehicles:
         _enable_distance_sensors(hass, config_entry)
     else:
@@ -619,7 +621,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
             ]
             status = ZTMStatusSensor(coordinator, line, stop_id, stop_number)
             client = runtime["client"]
-            distance = [ZTMVehicleDistanceSensor(coordinator, feed_for(hass, client))] if not isinstance(client, TransitousSource) and client.uses_token and shows_vehicles else []
+            distance = []
+            if shows_vehicles and (isinstance(client, TransitousSource) or client.uses_token):
+                feed = gps_feed(hass) if isinstance(client, TransitousSource) else feed_for(hass, client)
+                distance.append(ZTMVehicleDistanceSensor(coordinator, feed))
             async_add_entities([entity, status, diag_sensor, *following, *distance], config_subentry_id=subentry_id)
 
             _LOGGER.info("Successfully set up ZTM sensors for line %s at stop %s/%s", line, stop_id, stop_number)

@@ -783,3 +783,12 @@ async def test_transitous_golden_public_contract(hass, enable_custom_integration
     assert state.attributes["Upcoming, Brigade"] == "Not available"
     assert "Transitous" in state.attributes["attribution"]
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_golden_keyless_line_has_no_saved_city_secret(hass, enable_custom_integrations):
+    from tests.compat.transitous_fixture import install
+
+    entry, entity_id = await install(hass)
+    assert dict(entry.data) == {"api_key": "", "line": "151", "departures": 3, "provider": "transitous"}
+    assert hass.states.get(entity_id).attributes["Line, Number"] == "151"
+    assert await hass.config_entries.async_unload(entry.entry_id)

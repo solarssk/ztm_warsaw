@@ -10,7 +10,9 @@ from homeassistant.core import HomeAssistant
 
 from .client import key_kind
 from .coordinator import ZTMStopCoordinator
-from .entries import entry_api_key, is_line_entry, runtimes
+from .const import CONF_GPS_MAP, CONF_GPS_DISTANCE
+from .gps import KEY
+from .entries import line_of, entry_api_key, is_line_entry, runtimes
 from .models import ZTMDepartureData
 from .runtime import ZtmConfigEntry
 
@@ -97,11 +99,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZtmConf
         },
         "key_kind": key_kind(api_key) if api_key else None,
     }
+    if (entry.options.get(CONF_GPS_MAP) or entry.options.get(CONF_GPS_DISTANCE)) and KEY in hass.data:
+        result["gps"] = hass.data[KEY].diagnostics(line_of(entry) or "")
     if is_line_entry(entry):
         result["stops"] = [
             {
                 "title": subentry.title,
-                "data": dict(subentry.data),
+                "data": {k: v for k, v in subentry.data.items() if k != "transitous"},
                 "coordinator": (
                     _coordinator_state(running[sid]["coordinator"]) if sid in running else None
                 ),

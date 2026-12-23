@@ -107,6 +107,8 @@ class ZTMDepartureDataReading:
     brygada: Optional[str] = field(default=None)
     dt: Optional[datetime] = field(default=None)  # the moment it departs (UTC); None when the reading has no usable time
 
+    trip_id: str | None = None  # Transitous only, kept in memory for GPS matching
+
     @property
     def moment(self) -> datetime:
         """The moment it departs, for the code that works on the departures of a timetable (all of which have one: see ``known``);

@@ -10,9 +10,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Adopter action
 
-- **Back up before upgrading**: To return to 1.x, restore your backup or recreate new lines and stops with city IDs and a city token.
+- **Back up before upgrading**: Version 2.0 removes saved city credentials from your lines, so restore your backup if you need to return to 1.x.
 - **Check your stops**: If a stop could not be matched, open its settings and look it up again by name.
-- **Check vehicle automations**: Transitous has no vehicle GPS, so vehicle pins and distance readings are unavailable.
+- **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
 - **Check timetable attributes**: Brigade and city route numbers are unavailable, and first and last departures refer to the Warsaw calendar day.
 
 ### Changed
@@ -24,6 +24,8 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Timetables without a key**: Use Transitous for stops, scheduled departures and tomorrow’s calendar without a city API token.
 
 ### Added
+
+- **Vehicle GPS**: Choose map pins and distance to the next scheduled vehicle separately in each line’s settings.
 
 - **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.
 - **Live departures**: See delays, early departures and cancellations automatically while the card is visible.
