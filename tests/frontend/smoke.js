@@ -84,6 +84,24 @@ async function smoke() {
     check(root.querySelector("ha-card").offsetHeight === height, "Empty state resized the card");
   }
 
+  for (const width of [174, 244, 320]) {
+    document.body.style.width = width + "px";
+    host.config = {...config, tile:true, grid_options:{columns:6, rows:2}};
+    const root = await settle(host);
+    const large = root.querySelector(".tile-button.large");
+    const shell = root.querySelector("ha-card");
+    check(visible(large) && shell.offsetHeight >= 118 && shell.offsetHeight <= 120, "Wrong two-row tile height");
+    check(large.scrollWidth <= large.clientWidth + 1 && large.scrollHeight <= large.clientHeight + 1, "Oversized tile");
+    for (const selector of [".tile-time",".tile-secondary",".late",".gps"]) {
+      const field = large.querySelector(selector);
+      check(visible(field) && field.getBoundingClientRect().right <= large.getBoundingClientRect().right + 1, "Missing or clipped " + selector);
+    }
+    host.config = {...config, tile:true, tile_time:"clock", show_gps:false, tile_status:false};
+    const small = (await settle(host)).querySelector(".tile-button");
+    check(small.querySelector(".tile-time").textContent === "23:45", "Clock priority ignored");
+    check(!small.querySelector(".gps, .late"), "Disabled indicators visible");
+  }
+
   document.body.style.width = "196px";
   host.preview = false;
   host.config = {...config, tile:true};
@@ -114,6 +132,8 @@ async function smoke() {
   editor.hass = hass;
   editor.setConfig(config);
   document.body.append(editor);
+  const display = editor.shadowRoot.querySelector("ha-form.display");
+  check(display && !display.hidden && display.schema[0].selector.select.options.length === 3, "Missing native display selector");
   const control = editor.shadowRoot.querySelector("ha-form.show_tomorrow");
   check(control, "Missing day setting");
   control.closest("details").open = true;

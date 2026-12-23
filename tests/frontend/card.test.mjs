@@ -548,7 +548,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 10);
+    assert.equal(new Set(hints).size, 11);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -1003,7 +1003,7 @@ test("tile follows predictions, skips cancellations and opens only a local view"
   assert.equal(card.getGridOptions().rows, 1);
   assert.equal(card.getCardSize(), 1);
   assert.equal(card.content.children.length, 1);
-  assert.match(card.content.text(), /000 B 4 min · 08:19 -2 min/);
+  assert.match(card.content.text(), /000 B 4 min 08:19 -2 min/);
   card.content.children[0].dispatchEvent(new Event("click"));
   assert.deepEqual(routes, ["/dashboard-test/board", "location-changed"]);
   card.setConfig({entity:"demo", tile:true, navigation_path:"//example.invalid"});
@@ -1018,7 +1018,7 @@ test("tile follows predictions, skips cancellations and opens only a local view"
 test("tile tells the next day, end of service and unavailable data apart", async t => {
   t.mock.method(Date, "now", () => now);
   const card = await tripCard(t, {tile:true,realtime:false}, {demo:sensor("101",at(1440))});
-  assert.match(card.content.text(), /Tomorrow · 08:15/);
+  assert.match(card.content.text(), /08:15 Tomorrow/);
   card.setConfig({entity:"demo",tile:true,realtime:false, show_tomorrow:false});
   assert.match(card.content.text(), /No departures/);
   card.hass = {states:{demo:{state:"unavailable"}}};
@@ -1035,7 +1035,7 @@ test("tile editor preserves the board settings and uses a native navigation sele
   editor.setConfig({entity:"demo",limit:4});
   const path = editor.forms.get("navigation_path");
   assert.equal(path.hidden, true);
-  editor.forms.get("tile").dispatchEvent(new CustomEvent("value-changed", {detail:{value:{tile:true}}}));
+  editor.forms.get("display").dispatchEvent(new CustomEvent("value-changed", {detail:{value:{display:"small"}}}));
   assert.deepEqual(path.schema[0].selector, {navigation:{}});
   assert.equal(path.hidden, false);
   assert.equal(editor.forms.get("limit").hidden, true);
@@ -1104,4 +1104,77 @@ test("the tile never infers GPS from a prediction and a pending map cannot outli
   card.content.children[0].dispatchEvent(new Event("click"));
   await new Promise(resolve => setImmediate(resolve));
   assert.match(card.dialog.text(), /Vehicle TEST/);
+});
+
+test("editor changes tile height without losing a line, filter, width or navigation path", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.hass = {states, language:"pl"};
+  const grid = Object.freeze({columns:6,rows:1});
+  editor.setConfig({entity:"demo",tile:true,direction:"Test A",navigation_path:"/dashboard-test/home",grid_options:grid});
+  const mode = editor.forms.get("display");
+  const change = display => mode.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{display}}}));
+  assert.equal(mode.data.display,"small");
+  assert.equal(editor.forms.get("icons").hidden,true);
+  change("large");
+  assert.equal(editor.config.tile_size,"large");
+  assert.equal(editor.config.display,undefined);
+  assert.deepEqual(editor.config.grid_options,{columns:6,rows:2});
+  assert.equal(editor.forms.get("icons").hidden,false);
+  assert.equal(editor.forms.get("tile_time").hidden,false);
+  assert.equal(editor.forms.get("tile_status").hidden,false);
+  assert.equal(editor.forms.get("tile_time").schema[0].selector.select.options.length,3);
+  assert.equal(editor.config.direction,"Test A");
+  assert.equal(editor.config.navigation_path,"/dashboard-test/home");
+  change("small");
+  assert.deepEqual(editor.config.grid_options,grid);
+  change("board");
+  assert.deepEqual(editor.config.grid_options,{columns:6});
+  assert.equal(editor.config.tile,false);
+  assert.equal(editor.forms.get("limit").hidden,false);
+  assert.equal(editor.forms.get("tile_time").hidden,true);
+  assert.equal(editor.forms.get("tile_status").hidden,true);
+  assert.deepEqual(editor.config.entities,["demo"]);
+});
+
+test("large tile uses two grid rows and can hide GPS, transport and delay independently", async t => {
+  t.mock.method(Date, "now", () => now);
+  const config = {entity:"demo",tile:true,tile_size:"large"};
+  const card = await tripCard(t, config, withPosition(at(0)), [{...gpsRow,estimated:at(12)}]);
+  const has = name => card.content.all().some(n=>n.className === name);
+  assert.equal(card.getCardSize(),2);
+  assert.equal(card.getGridOptions().rows,2);
+  assert.ok(has("tile-icon"));
+  assert.ok(has("gps"));
+  assert.ok(has("late"));
+  assert.match(card.content.text(),/12 min \+2 min 08:27/);
+  card.setConfig({...config,icons:false,show_gps:false,tile_status:false,colors:false,tile_time:"clock"});
+  assert.equal(has("tile-icon"),false);
+  assert.equal(has("gps"),false);
+  assert.equal(has("late"),false);
+  assert.match(card.content.text(),/08:27 12 min/);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(card.dialog.text(),/Vehicle TEST/);
+  card.setConfig({...config,grid_options:{columns:6,rows:1}});
+  assert.equal(card.getCardSize(),1);
+  assert.equal(has("tile-icon"),false);
+  card.setConfig({entity:"demo",tile:true,grid_options:{columns:6,rows:2}});
+  assert.equal(card.getCardSize(),2);
+  assert.ok(has("tile-icon"));
+});
+
+test("tiles prioritise the clock an hour ahead and always name tomorrow", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const config = {entity:"demo",tile:true,tile_size:"large",realtime:false};
+  const card = await tripCard(t,config,{demo:sensor("S1",at(245))});
+  const main = () => card.content.all().find(n=>n.className?.startsWith("tile-time")).textContent;
+  assert.equal(main(),"12:20");
+  card.setConfig({...config,tile_time:"countdown"});
+  assert.equal(main(),"4 hr 5 min");
+  card.hass = {language:"en",states:{demo:sensor("S1",at(1440))}};
+  assert.equal(main(),"08:15");
+  assert.match(card.content.text(),/Tomorrow/);
+  card.hass = {language:"en",states:{demo:{state:"unavailable"}}};
+  assert.match(card.content.text(),/No data/);
+  assert.equal(card.getCardSize(),2);
 });
