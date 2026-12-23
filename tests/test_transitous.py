@@ -1,0 +1,149 @@
+"""Exercise Transitous boarding rules offline using synthetic MOTIS responses."""
+
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.ztm_warsaw import transitous as api
+
+
+def _row(stop: str = "pole", **changes):
+    """Build a minimal scheduled night departure that tests can turn into a live one."""
+    return {
+        "place": {
+            "stopId": stop,
+            "scheduledDeparture": "2026-12-24T00:03:00+01:00",
+            "departure": "2026-12-23T23:04:00Z",
+            "departureTimestampReason": "NO_RT_DATA",
+        },
+        "routeShortName": "N64",
+        "headsign": "Dw. Centralny",
+        "tripId": "night",
+        "realTime": False,
+        "cancelled": False,
+        "tripCancelled": False,
+        "pickupDropoffType": "NORMAL",
+        **changes,
+    }
+
+
+def test_only_the_requested_pole_and_no_false_zero_delay():
+    page = api.parse_board(
+        {"stopTimes": [_row("other"), _row(), _row(pickupDropoffType="NOT_ALLOWED")], "nextPageCursor": "later"},
+        "pole",
+    )
+    assert page.next_cursor == "later"
+    assert page.departures == (
+        api.Departure(
+            "pole", "night", "N64", "Dw. Centralny", datetime(2026, 12, 23, 23, 3, tzinfo=UTC), None, False
+        ),
+    )
+
+
+@pytest.mark.parametrize("reason", ["OBSERVED", "PREDICTED", "PROPAGATED", "INCONSISTENT_RT", "NO_RT_DATA"])
+def test_departure_specific_realtime(reason):
+    row = _row(realTime=True)
+    row["place"]["departureTimestampReason"] = reason
+    (event,) = api.parse_board({"stopTimes": [row]}, "pole").departures
+    if reason in {"INCONSISTENT_RT", "NO_RT_DATA"}:
+        assert event.estimated is None
+    else:
+        assert event.estimated == datetime(2026, 12, 23, 23, 4, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("flag", ["cancelled", "tripCancelled"])
+def test_preserve_cancelled_calls_without_offering_departure(flag):
+    row = _row(realTime=True, pickupDropoffType="NOT_ALLOWED", **{flag: True})
+    row["place"]["departureTimestampReason"] = "PREDICTED"
+    (event,) = api.parse_board({"stopTimes": [row]}, "pole").departures
+    assert event.cancelled and event.estimated is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        {},
+        {"stopTimes": {}},
+        {"stopTimes": [None]},
+        {"stopTimes": [_row(), {}]},
+        {"stopTimes": [_row(cancelled="false")]},
+        {"stopTimes": [_row(pickupDropoffType="unknown")]},
+        {"stopTimes": [_row(place={"stopId": "pole", "scheduledDeparture": "2026-12-24T06:00:00"})]},
+        {"stopTimes": [_row(tripId="")]},
+    ],
+)
+def test_bad_data_is_never_an_empty_timetable(payload):
+    with pytest.raises(api.TransitousError):
+        api.parse_board(payload, "pole")
+
+
+@pytest.fixture
+def session(monkeypatch):
+    """Replace the shared HA session and component version lookup without opening sockets."""
+    client = MagicMock()
+    monkeypatch.setattr(api, "async_get_clientsession", lambda hass: client)
+    monkeypatch.setattr(api, "user_agent", AsyncMock(return_value="ztm_warsaw/test"))
+    response = client.get.return_value.__aenter__.return_value
+    response.status = 200
+    response.json = AsyncMock(return_value={"stopTimes": []})
+    return client, response
+
+
+async def test_exact_pole_on_christmas_eve(session):
+    client, _ = session
+    board = await api.async_board(None, "pole", when=datetime.fromisoformat("2026-12-24T06:00:00+01:00"))
+    assert board == api.BoardPage((), None)
+    client.get.assert_called_once_with(
+        "https://api.transitous.org/api/v6/stoptimes",
+        params={
+            "stopId": "pole",
+            "n": "20",
+            "radius": "0",
+            "exactRadius": "true",
+            "time": "2026-12-24T05:00:00+00:00",
+        },
+        headers={"User-Agent": "ztm_warsaw/test"},
+        allow_redirects=False,
+    )
+
+
+async def test_station_includes_only_its_own_platforms(session):
+    client, response = session
+    row = _row("platform", routeShortName="S3")
+    row["place"]["parentId"] = "station"
+    response.json.return_value = {"stopTimes": [_row("other"), row]}
+    page = await api.async_board(None, "station", station=True, cursor="later")
+    assert [d.stop_id for d in page.departures] == ["platform"]
+    assert client.get.call_args.kwargs["params"] == {"stopId": "station", "pageCursor": "later", "n": "20"}
+
+
+async def test_invalid_page_arguments_do_not_contact_provider(session):
+    client, _ = session
+    with pytest.raises(ValueError):
+        await api.async_board(None, "pole", when=datetime(2026, 12, 24))
+    with pytest.raises(ValueError):
+        await api.async_board(None, "pole", when=datetime.now(UTC), cursor="next")
+    client.get.assert_not_called()
+
+
+async def test_retry_after_is_passed_up_without_retry(session):
+    client, response = session
+    response.status = 429
+    response.headers = {"Retry-After": "180"}
+    with pytest.raises(api.RateLimited) as error:
+        await api.async_board(None, "pole")
+    assert error.value.retry_after == "180"
+    client.get.assert_called_once()
+
+
+async def test_http_and_transport_errors(session):
+    _, response = session
+    response.status = 503
+    with pytest.raises(api.TransitousError, match="503"):
+        await api.async_board(None, "pole")
+    response.status = 200
+    response.json.side_effect = TimeoutError
+    with pytest.raises(api.TransitousError, match="request failed"):
+        await api.async_board(None, "pole")
