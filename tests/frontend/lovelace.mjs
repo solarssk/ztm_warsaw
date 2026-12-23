@@ -2,7 +2,8 @@
 // Only this loopback origin is available to the isolated browser test.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,5 +93,7 @@ try {
   server.closeAllConnections();
   const closed = once(chrome, "close");
   if (chrome.kill()) await closed;
-  rmSync(profile, { recursive:true, force:true, maxRetries:3 });
+  // A Chrome helper can finish writing after the parent exits. Retry the whole
+  // profile asynchronously and still fail the job if cleanup never succeeds.
+  await rm(profile, { recursive:true, force:true, maxRetries:7, retryDelay:200 });
 }
