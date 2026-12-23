@@ -12,6 +12,14 @@ class Element extends EventTarget {
   attachShadow() { this.shadowRoot = new Element(); }
   querySelectorAll(tag) { return this.all().filter(n => n.tag === tag); }
   focus(options) { this.focusOptions = options; }
+  removeChild(node) {
+    assert.ok(this.children.includes(node));
+    this.children.splice(this.children.indexOf(node), 1);
+  }
+  insertBefore(node, next) {
+    if (this.children.includes(node)) this.removeChild(node);
+    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, node);
+  }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }
   all() { return [this, ...this.children.flatMap(n => typeof n === "string" ? [] : n.all())]; }
@@ -199,8 +207,9 @@ test("automatic redraw restores keyboard focus only on the same departure withou
   const second = buttons()[1];
   card.shadowRoot.activeElement = second;
   card.render();
-  assert.notEqual(buttons()[1], second);
-  assert.deepEqual(buttons()[1].focusOptions, {preventScroll:true});
+  assert.equal(buttons()[1], second);
+  assert.equal(card.shadowRoot.activeElement, second);
+  assert.equal(second.focusOptions, undefined);
   assert.equal(buttons()[0].focusOptions, undefined);
   card.setConfig({entity:"demo", realtime:false, limit:1});
   assert.equal(buttons().length, 1);
@@ -271,11 +280,11 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   card.setConfig({entity:"demo"});
   card.isConnected = true;
   card.connectedCallback();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 1);
   assert.equal(card.failed, false);
   t.mock.timers.tick(90000);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 2);
   document.hidden = true;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -283,7 +292,7 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   assert.equal(calls, 2);
   document.hidden = false;
   document.dispatchEvent(new Event("visibilitychange"));
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 3);
   card.setConfig({entity:"demo", compact:true});
   assert.equal(calls, 3);
@@ -291,7 +300,7 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   t.mock.timers.tick(180000);
   assert.equal(calls, 3);
   card.setConfig({entity:"demo"});
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   card.disconnectedCallback();
   t.mock.timers.tick(180000);
   assert.equal(calls, 4);
@@ -400,13 +409,17 @@ test("HA grid and offscreen polling survive a redraw without a dashboard footer"
   card.connectedCallback();
   assert.equal(calls, 0);
   visibility([{isIntersecting:true}]);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 1);
   assert.ok(card.shadowRoot.text().includes("N00"));
   card.render();
   assert.ok(!card.shadowRoot.all().some(n => n.tag === "details" || n.icon === "mdi:information-outline"));
   visibility([{isIntersecting:false}]);
   assert.equal(calls, 1);
+  card.hass = {...card._hass,states:{demo:sensor("N01",at(12),"09:30")}};
+  assert.ok(card.shadowRoot.text().includes("N00"));
+  visibility([{isIntersecting:true}]);
+  assert.ok(card.shadowRoot.text().includes("N01"));
 });
 
 test("missing times cannot hide a valid later row or keep a stale live page", () => {
@@ -500,4 +513,137 @@ test("invalid live pages leave the timetable with an explicit outage and recover
   await card.refresh();
   assert.equal(card.failed, false);
   assert.equal(card.shadowRoot.querySelectorAll("button")[0].text().includes("Cancelled"),true);
+});
+
+test("each switch uses native helper text in all eight languages", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo"});
+  const translations = new Set();
+  for (const language of ["pl-PL","en","de","fr","es","it","ru","uk"]) {
+    editor.hass = {language, states};
+    const hints = [];
+    for (const form of editor.forms.values()) {
+      const field = form.schema[0];
+      const hint = form.computeHelper(field);
+      if (field.selector.boolean) {
+        assert.ok(hint.length > 10);
+        hints.push(hint);
+      } else assert.equal(hint, "");
+    }
+    assert.equal(new Set(hints).size, 7);
+    translations.add(hints.join());
+  }
+  assert.equal(translations.size, 8);
+});
+
+test("preview remounts share the same in-flight request and start with the live time", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  let calls = 0;
+  const pending = Promise.withResolvers();
+  const hass = {states, language:"en", connection:{}, user:{id:"test"}, callWS:() => {
+    calls++;
+    return pending.promise;
+  }};
+  const mount = (options = {}) => {
+    const card = document.createElement("ztm-warsaw-card");
+    card.setConfig({entity:"demo", ...options});
+    card.hass = hass;
+    card.isConnected = true;
+    card.connectedCallback();
+    t.after(() => card.disconnectedCallback());
+    return card;
+  };
+  const first = mount();
+  first.disconnectedCallback();
+  const second = mount({compact:true});
+  assert.equal(calls, 1);
+  pending.resolve({age:40,rows:[{scheduled:at(10),estimated:at(15),headsign:"Test A"}]});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(second.shadowRoot.text().includes("+5 min"));
+  const preview = mount({icons:false});
+  assert.ok(preview.shadowRoot.text().includes("+5 min"));
+  assert.equal(calls, 1);
+  assert.equal(mount({realtime:false}).shadowRoot.text().includes("+5 min"),false);
+  stamp += 21000;
+  assert.equal(mount().shadowRoot.text().includes("+5 min"),false);
+  assert.equal(calls, 2);
+});
+
+test("a new user, connection or sensor never inherits a cached preview", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  let calls = 0;
+  const hass = {states:structuredClone(states),connection:{},user:{id:"one"},callWS:async () => {
+    calls++;
+    return {age:0,rows:sample.get("demo").rows};
+  }};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  for (const change of [{},{user:{id:"two"}},{connection:{}},{states:structuredClone(states)}]) {
+    const before = calls;
+    card.disconnectedCallback();
+    card.isConnected = false;
+    Object.assign(hass,change);
+    card.hass = {...hass};
+    card.setConfig({entity:"demo",realtime:false});
+    card.setConfig({entity:"demo"});
+    card.isConnected = true;
+    card.connectedCallback();
+    assert.equal(card.shadowRoot.text().includes("+11 min"),false);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls, before+1);
+    assert.ok(card.shadowRoot.text().includes("+11 min"));
+  }
+});
+
+test("editing appearance preserves the shell, rows, clock and icons across unchanged updates", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states};
+  const base = {entity:"demo",realtime:false};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  const root = card.shadowRoot;
+  const shell = root.querySelectorAll("ha-card")[0];
+  const [first,second] = root.querySelectorAll("button");
+  const [icon,badge,direction,trip] = first.children;
+  card.setConfig({...base,compact:true,colors:false,title:"Test"});
+  assert.equal(root.querySelectorAll("ha-card")[0],shell);
+  assert.equal(root.querySelectorAll("button")[0],first);
+  assert.equal(first.children[0],icon);
+  assert.equal(first.children[1].style.background,"");
+  assert.equal(first.children[3],trip);
+  card.setConfig({...base,icons:false,limit:1});
+  assert.deepEqual(first.children,[badge,direction,trip]);
+  assert.ok(!root.all().includes(second));
+  assert.equal(root.querySelectorAll("h2").length,0);
+  assert.equal(root.querySelectorAll("ha-icon").length,0);
+});
+
+test("reordering live times restores lost focus to the same scheduled trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states,callWS:async () => ({age:0,rows:[{scheduled:at(10),estimated:at(90),headsign:"Test A"}]})};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  const buttons = () => card.shadowRoot.querySelectorAll("button");
+  const second = buttons()[1];
+  card.shadowRoot.activeElement = second;
+  const move = card.content.insertBefore.bind(card.content);
+  card.content.insertBefore = (node,next) => {
+    if (node === second) card.shadowRoot.activeElement = null;
+    move(node,next);
+  };
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(buttons()[0],second);
+  assert.deepEqual(second.focusOptions, {preventScroll:true});
+  assert.equal(buttons()[1].focusOptions, undefined);
 });

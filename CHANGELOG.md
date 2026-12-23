@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Card settings**: Each switch explains what it does and the preview keeps fresh predictions as you edit.
 - **Departure times**: See the countdown and clock together, with tomorrow clearly marked and later days hidden.
 - **Data sources**: Open the source links in the card editor without adding a footer to each departure board.
 - **Departure board**: Spot changes beside each departure time and adjust the layout and predictions in two collapsible sections.

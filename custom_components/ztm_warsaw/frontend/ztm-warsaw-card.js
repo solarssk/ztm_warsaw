@@ -57,6 +57,24 @@ const labels = {
   ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений|Внешний вид|Прогнозы",
 };
 
+const hints = {
+  en: "Reduce the space between departures.|Show the type of vehicle on wider cards.|Colour each badge by line type.|Use live estimates when available.|Keep cancelled trips without a countdown.|Show the original time beside a changed departure.|Hide trips you cannot reach on foot in time.",
+  pl: "Zmniejsza odstępy między odjazdami.|Na szerszej karcie pokazuje rodzaj pojazdu.|Kolor numeru zależy od rodzaju linii.|Uwzględnia prognozy, gdy są dostępne.|Zostawia odwołane kursy bez odliczania.|Obok zmienionej godziny pokazuje przekreśloną godzinę z rozkładu.|Ukrywa kursy, na które nie zdążysz dojść.",
+  de: "Verringert den Abstand zwischen den Abfahrten.|Zeigt auf breiteren Karten das Verkehrsmittel an.|Die Farbe kennzeichnet die Linienart.|Nutzt Echtzeitprognosen, wenn sie verfügbar sind.|Zeigt ausgefallene Fahrten ohne Countdown an.|Zeigt bei Änderungen auch die ursprüngliche Abfahrtszeit an.|Blendet Fahrten aus, die du zu Fuß nicht mehr erreichst.",
+  es: "Reduce el espacio entre salidas.|Muestra el tipo de vehículo en tarjetas anchas.|El color indica el tipo de línea.|Usa las previsiones en tiempo real cuando estén disponibles.|Mantiene los viajes cancelados sin cuenta atrás.|Si cambia la hora, muestra también la hora prevista inicialmente.|Oculta las salidas a las que no llegarás a pie.",
+  fr: "Réduit l’espace entre les départs.|Indique le mode de transport sur les cartes larges.|La couleur indique le type de ligne.|Utilise les prévisions en temps réel si elles sont disponibles.|Affiche les départs supprimés sans compte à rebours.|Si l’heure change, affiche aussi l’heure initialement prévue.|Masque les départs que vous ne pouvez plus rejoindre à pied.",
+  it: "Riduce lo spazio tra le partenze.|Mostra il tipo di mezzo nelle schede più larghe.|Il colore indica il tipo di linea.|Usa le previsioni in tempo reale quando disponibili.|Mostra le corse soppresse senza conto alla rovescia.|Se l’orario cambia, mostra anche quello inizialmente previsto.|Nasconde le corse che non fai in tempo a raggiungere a piedi.",
+  ru: "Уменьшает расстояние между строками.|Показывает вид транспорта на широких карточках.|Цвет номера зависит от типа маршрута.|Использует прогнозы в реальном времени, когда они доступны.|Показывает отменённые рейсы без обратного отсчёта.|При изменении времени показывает и время по расписанию.|Скрывает рейсы, на которые вы не успеете дойти пешком.",
+  uk: "Зменшує відстань між рядками.|Показує вид транспорту на широких картках.|Колір номера залежить від типу маршруту.|Використовує прогнози в реальному часі, коли вони доступні.|Показує скасовані рейси без зворотного відліку.|Якщо час зміниться, показує також час за розкладом.|Приховує рейси, на які ви не встигнете дійти пішки.",
+};
+
+const switches = ["compact", "icons", "colors", "realtime", "show_cancelled", "show_plan", "walking"];
+
+function switchHints(hass) {
+  const values = (hints[hass.language?.split("-")[0]] || hints.en).split("|");
+  return Object.fromEntries(switches.map((name, i) => [name, values[i]]));
+}
+
 const fields = ["title", "stops", "entities", "direction", "limit", "compact", "realtime",
   "show_cancelled", "show_plan", "icons", "colors", "walking", "all", "credits", "cancelled",
   "onTime", "offline", "select", "appearance", "predictions"];
@@ -89,7 +107,7 @@ const editorStyles = `
   :host { display:block; container-type:inline-size; }
   .settings, .filters, .group { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
   ha-form, details { min-width:0; }
-  .group { gap:2px; padding-block-end:6px; }
+  .group { gap:8px; padding-block-end:8px; }
   .group ha-form { min-height:44px; display:grid; align-items:center; }
   .groups { border-block:1px solid var(--divider-color,#aaa5); }
   details + details { border-top:1px solid var(--divider-color,#aaa5); }
@@ -185,6 +203,7 @@ class ZtmEditor extends HTMLElement {
     if (!this.isConnected || !this.config || !this._hass) return;
     if (!this.forms) this.build();
     const t = translate(this._hass);
+    const helpers = switchHints(this._hass);
     this.items = items ?? sources(this._hass);
     directions ??= this.directions();
     this.optionsKey = JSON.stringify([this._hass.language, this.items, directions]);
@@ -202,13 +221,14 @@ class ZtmEditor extends HTMLElement {
       select("entities", lines.map(s => ({ value: s.id, label: this.stops.length === 1 ? String(s.line) : s.line + " · " + s.name })), true),
       select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
       { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-      ...fields.slice(5, 12).map(name => ({ name, selector: { boolean: {} } })),
+      ...switches.map(name => ({ name, selector: { boolean: {} } })),
     ];
     const data = { ...this.config, direction: this.config.direction || "*", stops: this.stops };
     for (const field of schema) {
       const form = this.forms.get(field.name);
       form.hass = this._hass;
       form.computeLabel = item => t[item.name];
+      form.computeHelper = item => helpers[item.name] || "";
       form.schema = [field];
       form.data = { [field.name]: data[field.name] };
     }
@@ -384,8 +404,14 @@ function lineCode(line) {
   return line[0].toUpperCase();
 }
 
+let formatters = {};
+
 function durationText(minutes, language) {
-  const format = (value, unit) => new Intl.NumberFormat(language, { style: "unit", unit }).format(value);
+  const format = (value, unit) => {
+    if (formatters.language !== language) formatters = { language };
+    formatters[unit] ??= new Intl.NumberFormat(language, { style: "unit", unit });
+    return formatters[unit].format(value);
+  };
   if (minutes < 60) return format(minutes, "minute");
   const hours = format(Math.floor(minutes / 60), "hour");
   return minutes % 60 ? hours + " " + format(minutes % 60, "minute") : hours;
@@ -403,8 +429,12 @@ function deviation(delta, language, t) {
 }
 
 function tomorrowLabel(language) {
-  const day = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day");
-  return day[0].toLocaleUpperCase(language) + day.slice(1);
+  if (formatters.language !== language) formatters = { language };
+  if (!formatters.tomorrow) {
+    const day = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day");
+    formatters.tomorrow = day[0].toLocaleUpperCase(language) + day.slice(1);
+  }
+  return formatters.tomorrow;
 }
 
 function departureTime(row, now, language, showPlan, t) {
@@ -443,7 +473,7 @@ const styles = `
     }
     .ztm-entry + .ztm-entry { border-top:1px solid var(--divider-color,#aaa5); }
     .status { margin:0; line-height:1.5; padding-block:12px; }
-    .ztm-icon { flex:none; color:var(--secondary-text-color); --mdc-icon-size:21px; }
+    .ztm-icon { flex:none; width:21px; height:21px; color:var(--secondary-text-color); --mdc-icon-size:21px; }
     .ztm-line {
       flex:none; min-width:2.2em; text-align:center; font-size:15px;
       font-weight:700; line-height:1.4; padding:4px 6px; border-radius:7px;
@@ -499,6 +529,60 @@ const styles = `
     }
   `;
 
+// HA recreates a card on each preview edit. Share only fresh results for the
+// same authenticated connection, user and unchanged sensor state in this tab.
+const snapshots = new WeakMap();
+
+function snapshot(hass, entity) {
+  const state = hass.states[entity];
+  if (!state || !hass.connection || !hass.user?.id || state.state === "unavailable") return {};
+  const current = snapshots.get(state);
+  if (current?.connection === hass.connection && current.user === hass.user.id && current.entity === entity) {
+    return current;
+  }
+  const slot = { connection: hass.connection, user: hass.user.id, entity };
+  snapshots.set(state, slot);
+  return slot;
+}
+
+async function requestPage(hass, entity, slot) {
+  const page = await hass.callWS({ type: "ztm_warsaw/board", entity_id: entity });
+  if (!Array.isArray(page?.rows) || !Number.isFinite(page.age) || page.age < 0) {
+    throw new TypeError("Invalid departure page");
+  }
+  const rows = page.rows.filter(validPrediction);
+  const result = { rows, expires: Date.now() + (120 - page.age) * 1000, partial: rows.length !== page.rows.length };
+  if (!result.partial) slot.page = result;
+  return result;
+}
+
+function freshPage(slot) {
+  return slot.page?.expires > Date.now() + 60000 ? slot.page : undefined;
+}
+
+function loadPage(hass, entity) {
+  const slot = snapshot(hass, entity);
+  const cached = freshPage(slot);
+  if (cached) return cached;
+  slot.page = undefined;
+  slot.pending ??= requestPage(hass, entity, slot).finally(() => { slot.pending = undefined; });
+  return slot.pending;
+}
+
+// Avoid detaching unchanged buttons, including the one with keyboard focus.
+function reconcile(parent, nodes) {
+  for (const child of Array.from(parent.children)) {
+    if (!nodes.includes(child)) parent.removeChild(child);
+  }
+  for (const [index, node] of nodes.entries()) {
+    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);
+  }
+}
+
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
 class ZtmWarsawCard extends HTMLElement {
   static getConfigElement() { return document.createElement("ztm-warsaw-editor"); }
 
@@ -519,14 +603,9 @@ class ZtmWarsawCard extends HTMLElement {
     for (const entity of new Set(this.config.entities)) {
       if (request !== this.request) return;
       try {
-        const page = await this._hass.callWS({ type: "ztm_warsaw/board", entity_id: entity });
-        if (!Array.isArray(page?.rows) || !Number.isFinite(page.age) || page.age < 0) {
-          throw new TypeError("Invalid departure page");
-        }
-        const rows = page.rows.filter(validPrediction);
-        if (rows.length !== page.rows.length) failed = true;
-        pages.set(entity, { rows, expires: Date.now() + (120 - page.age) * 1000 });
-
+        const page = await loadPage(this._hass, entity);
+        if (page.partial) failed = true;
+        pages.set(entity, page);
       } catch {
         failed = true;
       }
@@ -542,6 +621,14 @@ class ZtmWarsawCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this.views = new Map();
+    const card = document.createElement("ha-card");
+    this.content = element("div", "card-content");
+    this.heading = element("h2", "");
+    this.status = element("p", "status");
+    this.offline = element("p", "status");
+    card.append(this.content);
+    this.shadowRoot.append(element("style", "", styles), card);
     this.visibilityChanged = () => this.sync();
     if (globalThis.IntersectionObserver) {
       this.observer = new IntersectionObserver(entries => {
@@ -554,14 +641,18 @@ class ZtmWarsawCard extends HTMLElement {
   set hass(value) {
     const old = this._hass;
     this._hass = value;
-    const changed = !old || old.user?.id !== value.user?.id;
+    const changed = !old || old.user?.id !== value.user?.id || old.connection !== value.connection;
     if (changed) {
       this.request++;
       this.busy = this.failed = false;
       this.pages.clear();
     }
-    if (changed) this.sync();
-    else if (old.language !== value.language ||
+    if (changed) {
+      this.sync();
+      return;
+    }
+    if (!this.inView || document.hidden) return;
+    if (old.language !== value.language ||
         this.config?.entities.some(id => old.states[id] !== value.states[id])) this.render();
   }
 
@@ -605,9 +696,15 @@ class ZtmWarsawCard extends HTMLElement {
 
   sync() {
     this.stop();
+    if (!this.isConnected || !this._hass || !this.config) return;
+    if (this.config.realtime) {
+      for (const entity of this.config.entities) {
+        const cached = freshPage(snapshot(this._hass, entity));
+        if (cached) this.pages.set(entity, cached);
+      }
+    }
     this.render();
-    if (!this.isConnected || !this._hass || !this.config?.realtime || !this.config.entities.length) return;
-    if (this.inView && !document.hidden) void this.refresh();
+    if (this.inView && !document.hidden && this.config.realtime && this.config.entities.length) void this.refresh();
   }
 
   schedule() {
@@ -629,46 +726,88 @@ class ZtmWarsawCard extends HTMLElement {
     clearTimeout(this.timer);
     if (!this.isConnected || !this.config || !this._hass) return;
     const now = Date.now();
-    const { entities, limit, title } = this.config;
+    const { entities, limit, title, compact } = this.config;
     const { rows, unavailable } = board(this._hass.states, entities, limit, now, this.config, this.pages);
     const t = translate(this._hass);
-    const language = this._hass.language?.split("-")[0];
-    const strings = messages[language] ?? messages.en;
-    const card = document.createElement("ha-card");
-    const content = element("div", "card-content");
-    if (this.config.compact) content.classList.add("compact");
-    if (title) content.append(element("h2", "", title));
-    for (const row of rows) content.append(this.row(row, now, t));
-    if (!entities.length) content.append(element("p", "status", t.select));
-    else if (!rows.length || unavailable) content.append(element("p", "status", strings[Number(unavailable)]));
-    if (this.failed) content.append(element("p", "status", t.offline));
-    card.append(content);
-    const focused = this.shadowRoot.activeElement?.dataset.key;
-    this.shadowRoot.replaceChildren(element("style", "", styles), card);
-    if (focused) Array.from(content.querySelectorAll("button")).find(child => child.dataset.key === focused)?.focus({ preventScroll: true });
+    const nodes = [];
+    const layout = compact ? "card-content compact" : "card-content";
+    if (this.content.className !== layout) this.content.className = layout;
+    if (title) {
+      setText(this.heading, title);
+      nodes.push(this.heading);
+    }
+    const focused = this.shadowRoot.activeElement;
+    nodes.push(...this.departures(rows, now, t));
+    const status = this.statusText(rows.length, unavailable, t);
+    if (status) {
+      setText(this.status, status);
+      nodes.push(this.status);
+    }
+    if (this.failed) {
+      setText(this.offline, t.offline);
+      nodes.push(this.offline);
+    }
+    reconcile(this.content, nodes);
+    if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
+      focused.focus({ preventScroll: true });
+    }
     const wake = Math.min(rows.length ? now + 60001 - now % 60000 : Infinity,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
 
-  row(row, now, t) {
-    const { line, at, headsign, entity } = row;
+  statusText(count, unavailable, t) {
+    if (!this.config.entities.length) return t.select;
+    if (count && !unavailable) return "";
+    const language = this._hass.language?.split("-")[0];
+    return (messages[language] ?? messages.en)[Number(unavailable)];
+  }
+
+  departures(rows, now, t) {
+    const next = new Map();
+    const counts = new Map();
+    for (const row of rows) {
+      const key = JSON.stringify([row.entity, row.line, row.planned ?? row.at, row.headsign]);
+      const count = counts.get(key) ?? 0;
+      counts.set(key, count + 1);
+      const id = key + count;
+      const view = this.views.get(id) ?? this.createRow(row);
+      this.updateRow(view, row, now, t);
+      next.set(id, view);
+    }
+    this.views = next;
+    return Array.from(next.values(), view => view.button);
+  }
+
+  createRow({ line, headsign, entity }) {
     const code = lineCode(line);
     const button = element("button", "ztm-entry");
     button.type = "button";
-    button.dataset.key = entity + "/" + at;
     button.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", {
       bubbles: true, composed: true, detail: { entityId: entity },
     })));
     const icon = element("ha-icon", "ztm-icon");
     icon.icon = codeToIcon[code] ?? codeToIcon.default;
     const badge = element("span", "ztm-line", line);
-    if (this.config.colors) badge.style.background = codeToColor[code] ?? codeToColor.default;
     const direction = element("span", "ztm-direction", headsign);
     direction.title = headsign;
-    if (this.config.icons) button.append(icon);
-    button.append(badge, direction, departureTime(row, now, this._hass.language, this.config.show_plan, t));
-    return button;
+    return { button, icon, badge, direction, color: codeToColor[code] ?? codeToColor.default };
+  }
+
+  updateRow(view, row, now, t) {
+    const { button, badge, direction, icon } = view;
+    const { colors, icons, show_plan: plan } = this.config;
+    const minutes = Math.ceil((row.at - now) / 60000);
+    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan]);
+    if (signature !== view.signature) {
+      view.signature = signature;
+      view.time = departureTime(row, now, this._hass.language, plan, t);
+    }
+    if (view.colors !== colors) {
+      badge.style.background = colors ? view.color : "";
+      view.colors = colors;
+    }
+    reconcile(button, icons ? [icon, badge, direction, view.time] : [badge, direction, view.time]);
   }
 }
 
