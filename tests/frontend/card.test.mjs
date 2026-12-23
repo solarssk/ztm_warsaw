@@ -123,8 +123,8 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   editor.setConfig({entity:"sensor.a",direction:"Test A"});
   editor.isConnected = true;
   editor.connectedCallback();
-  const form = editor.form;
-  assert.equal(form.computeLabel(form.schema[1]), "Przystanki");
+  const form = editor.forms.get("stops");
+  assert.equal(form.computeLabel(form.schema[0]), "Przystanki");
   assert.deepEqual(form.data.stops, ["TEST/01"]);
   let change;
   editor.addEventListener("config-changed", event => { change = event.detail.config; });
@@ -152,15 +152,21 @@ test("visible card automatically shows distinct statuses, opens more-info and fa
   assert.equal(rows().length, 2);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(rows().length, 5);
-  for (const [index, label] of ["Odwołany","-2 min","+11 min","9 min","Punktualnie"].entries()) {
+  for (const [index, label] of ["Odwołany","-2 min","+11 min","9 min","10 min"].entries()) {
     assert.ok(rows()[index].text().includes(label), rows()[index].text());
   }
+  const dot = rows()[4].all().find(n => n.className === "on-time");
+  assert.equal(dot.ariaLabel, "Punktualnie");
+  assert.equal(rows()[3].all().some(n => n.className === "on-time"), false);
+  assert.equal(rows()[2].all().find(n => n.tag === "s").textContent, "08:12");
+  assert.equal(rows()[2].all().find(n => n.className === "clock").textContent, "08:23");
   for (const row of rows()) {
-    assert.equal(row.children[1].children.length, 2);
+    assert.equal(row.all().find(n => n.className === "trip").children.length, 2);
+    assert.ok(!row.text().includes("Punktualnie"));
     assert.ok(!row.text().includes("Rozkład"));
   }
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "button").length, 5);
-  assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 2);
+  assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 0);
   let opened;
   card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
   rows()[2].dispatchEvent(new Event("click"));
@@ -254,24 +260,54 @@ test("open HA form updates stops and destinations without resetting other fields
   editor.isConnected = true;
   editor.setConfig({entity:"sensor.a", title:"Test"});
   editor.hass = {language:"pl", states:{"sensor.a":a}};
-  const {form} = editor;
+  const form = editor.forms.get("stops");
   const {schema} = form;
   editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.other":states.demo}};
   assert.equal(form.schema, schema);
   const b = structuredClone(a);
   b.attributes["Stop, Number"] = "02";
   editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.b":b}};
-  const values = index => form.schema[index].selector.select.options.map(o => o.value);
-  assert.deepEqual(values(1), ["TEST/01","TEST/02"]);
+  const values = name => editor.forms.get(name).schema[0].selector.select.options.map(o => o.value);
+  assert.deepEqual(values("stops"), ["TEST/01","TEST/02"]);
   const updated = structuredClone(a);
   updated.attributes["Upcoming, Headsign"] = "New";
   editor.hass = {language:"pl", states:{"sensor.a":updated, "sensor.b":b}};
-  assert.deepEqual(values(3), ["*", "New", "Test B"]);
-  assert.equal(editor.form, form);
-  assert.equal(form.data.title, "Test");
+  assert.deepEqual(values("direction"), ["*", "New", "Test B"]);
+  assert.equal(editor.forms.get("stops"), form);
+  assert.equal(editor.forms.get("title").data.title, "Test");
+  assert.equal(editor.shadowRoot.all().filter(n => n.tag === "a").length, 2);
+  assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000");
 });
 
-test("HA grid, source credits and offscreen polling survive a redraw", async t => {
+test("native editor changes one field at a time without closing groups or dropping options", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo", title:"Test", direction:"Test A", limit:4, icons:false});
+  editor.hass = {language:"pl", states};
+  const groups = editor.shadowRoot.all().filter(n => n.tag === "details");
+  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy"]);
+  groups[0].open = true;
+  const change = (name, value) => editor.forms.get(name).dispatchEvent(
+    new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  for (const invalid of [undefined,0,1.2,21]) change("limit",invalid);
+  assert.equal(editor.config.limit, 4);
+  change("limit", 6);
+  change("compact", true);
+  assert.equal(editor.config.direction, "Test A");
+  change("direction", "*");
+  assert.equal(editor.config.direction, "");
+  change("title", "Test B");
+  assert.equal(editor.config.limit, 6);
+  assert.equal(editor.config.icons, false);
+  assert.equal(editor.config.compact, true);
+  assert.deepEqual(editor.config.entities, ["demo"]);
+  editor.hass = {language:"en", states};
+  assert.equal(groups[0].children[0].textContent, "Appearance");
+  assert.equal(groups[0].open, true);
+  assert.equal(editor.forms.get("title").data.title, "Test B");
+});
+
+test("HA grid and offscreen polling survive a redraw without a dashboard footer", async t => {
   t.mock.method(Date, "now", () => now);
   let visibility;
   globalThis.IntersectionObserver = class {
@@ -297,13 +333,8 @@ test("HA grid, source credits and offscreen polling survive a redraw", async t =
   await Promise.resolve();
   assert.equal(calls, 1);
   assert.ok(card.shadowRoot.text().includes("N00"));
-  const details = () => card.shadowRoot.all().find(n => n.tag === "details");
-  const info = details();
-  info.open = true;
-  info.dispatchEvent(new Event("toggle"));
   card.render();
-  assert.equal(details().open, true);
-  assert.equal(card.shadowRoot.all().find(n => n.className === "credits").hidden, false);
+  assert.ok(!card.shadowRoot.all().some(n => n.tag === "details" || n.icon === "mdi:information-outline"));
   visibility([{isIntersecting:false}]);
   assert.equal(calls, 1);
 });

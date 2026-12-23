@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Departure board**: Spot changes beside each departure time and adjust the layout and predictions in two collapsible sections.
 - **Later departures**: The card keeps later scheduled departures when predictions cover only the first few trips.
 - **Clock changes**: Each later departure now has a timestamp so you can tell the two autumn hours apart.
 - **Daily status**: The status shows when today’s service ends even if tomorrow’s timetable is already available.

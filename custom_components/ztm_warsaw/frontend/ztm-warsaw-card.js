@@ -47,19 +47,19 @@ const defaults = {
 };
 
 const labels = {
-  en: "Title|Stops|Lines|Destination|Departures|Compact layout|Show live predictions|Show cancelled trips|Show scheduled times|Transport icons|Line colours|Allow for walking time|All destinations|Data sources|Cancelled|On time|Live data unavailable|Select a departure sensor",
-  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów",
-  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen",
-  fr: "Titre|Arrêts|Lignes|Direction|Nombre de départs|Affichage compact|Afficher les prévisions en temps réel|Afficher les départs supprimés|Afficher les horaires prévus|Icônes de transport|Couleurs des lignes|Tenir compte du trajet à pied|Toutes les directions|Sources des données|Supprimé|À l’heure|Prévisions indisponibles|Sélectionnez un capteur de départs",
-  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas",
-  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze",
-  uk: "Заголовок|Зупинки|Маршрути|Напрямок|Кількість відправлень|Компактний вигляд|Показувати прогнози в реальному часі|Показувати скасовані рейси|Показувати час за розкладом|Значки транспорту|Кольори маршрутів|Урахувати час до зупинки|Усі напрямки|Джерела даних|Скасовано|Вчасно|Прогнози недоступні|Виберіть сенсор відправлень",
-  ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений",
+  en: "Title|Stops|Lines|Destination|Departures|Compact layout|Show live predictions|Show cancelled trips|Show scheduled times|Transport icons|Line colours|Allow for walking time|All destinations|Data sources|Cancelled|On time|Live data unavailable|Select a departure sensor|Appearance|Predictions",
+  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów|Wygląd|Prognozy",
+  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen|Darstellung|Prognosen",
+  fr: "Titre|Arrêts|Lignes|Direction|Nombre de départs|Affichage compact|Afficher les prévisions en temps réel|Afficher les départs supprimés|Afficher les horaires prévus|Icônes de transport|Couleurs des lignes|Tenir compte du trajet à pied|Toutes les directions|Sources des données|Supprimé|À l’heure|Prévisions indisponibles|Sélectionnez un capteur de départs|Apparence|Prévisions",
+  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas|Aspecto|Previsiones",
+  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze|Aspetto|Previsioni",
+  uk: "Заголовок|Зупинки|Маршрути|Напрямок|Кількість відправлень|Компактний вигляд|Показувати прогнози в реальному часі|Показувати скасовані рейси|Показувати час за розкладом|Значки транспорту|Кольори маршрутів|Урахувати час до зупинки|Усі напрямки|Джерела даних|Скасовано|Вчасно|Прогнози недоступні|Виберіть сенсор відправлень|Вигляд|Прогнози",
+  ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений|Внешний вид|Прогнозы",
 };
 
 const fields = ["title", "stops", "entities", "direction", "limit", "compact", "realtime",
   "show_cancelled", "show_plan", "icons", "colors", "walking", "all", "credits", "cancelled",
-  "onTime", "offline", "select"];
+  "onTime", "offline", "select", "appearance", "predictions"];
 
 function translate(hass) {
   const values = (labels[hass.language?.split("-")[0]] || labels.en).split("|");
@@ -85,10 +85,30 @@ export function sources(hass) {
   return result.sort((a, b) => a.name.localeCompare(b.name) || String(a.line).localeCompare(String(b.line), undefined, { numeric: true }));
 }
 
+const editorStyles = `
+  :host { display:block; container-type:inline-size; }
+  .settings, .filters, .group { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+  ha-form, details { min-width:0; }
+  .group { gap:2px; padding-block-end:6px; }
+  .group ha-form { min-height:44px; display:grid; align-items:center; }
+  .groups { border-block:1px solid var(--divider-color,#aaa5); }
+  details + details { border-top:1px solid var(--divider-color,#aaa5); }
+  summary { display:flex; align-items:center; justify-content:space-between;
+    font-weight:500; cursor:pointer; min-height:48px; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:""; width:7px; height:7px; margin-inline-end:12px;
+    border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  details[open] summary::after { transform:rotate(225deg); }
+  .credits { display:block; color:var(--secondary-text-color); line-height:1.6; }
+  @container (min-width:400px) {
+    .filters { grid-template-columns:minmax(0,1fr) minmax(150px,34%); }
+  }
+`;
+
 class ZtmEditor extends HTMLElement {
   set hass(value) {
     this._hass = value;
-    if (this.form) this.form.hass = value;
+    this.forms?.forEach(form => { form.hass = value; });
     if (!this.config || !this.isConnected) return;
     const items = sources(value);
     const directions = this.directions();
@@ -114,13 +134,42 @@ class ZtmEditor extends HTMLElement {
 
   connectedCallback() { this.draw(); }
 
+  build() {
+    this.attachShadow({ mode: "open" });
+    this.forms = new Map();
+    const field = name => {
+      // One native form per control lets the editor own spacing without
+      // reaching into HA's shadow DOM. Keep controls mounted while typing.
+      const form = element("ha-form", name);
+      this.forms.set(name, form);
+      form.addEventListener("value-changed", event => this.change(event, name));
+      return form;
+    };
+    const settings = element("div", "settings");
+    const filters = element("div", "filters");
+    filters.append(field("direction"), field("limit"));
+    const groups = element("div", "groups");
+    this.headings = new Map();
+    for (const [name, keys] of [
+      ["appearance", ["title", "compact", "icons", "colors"]],
+      ["predictions", ["realtime", "show_cancelled", "show_plan", "walking"]],
+    ]) {
+      const section = element("details", name);
+      const heading = element("summary", "");
+      this.headings.set(name, heading);
+      const body = element("div", "group");
+      body.append(...keys.map(field));
+      section.append(heading, body);
+      groups.append(section);
+    }
+    this.credits = attribution();
+    settings.append(field("stops"), field("entities"), filters, groups, this.credits);
+    this.shadowRoot.append(element("style", "", editorStyles), settings);
+  }
+
   draw(items, directions) {
     if (!this.isConnected || !this.config || !this._hass) return;
-    if (!this.form) {
-      this.form = document.createElement("ha-form");
-      this.form.addEventListener("value-changed", event => this.change(event));
-      this.append(this.form, attribution());
-    }
+    if (!this.forms) this.build();
     const t = translate(this._hass);
     this.items = items ?? sources(this._hass);
     directions ??= this.directions();
@@ -130,31 +179,40 @@ class ZtmEditor extends HTMLElement {
     const stops = new Map(this.items.map(s => [s.stop, s.name]));
     const lines = this.items.filter(s => !this.stops.length || this.stops.includes(s.stop));
     const select = (name, options, multiple) => ({ name, selector: { select: { options, multiple, mode: "dropdown" } } });
-    this.form.hass = this._hass;
-    this.form.computeLabel = field => t[field.name];
-    this.form.schema = [
+    this.headings.forEach((heading, name) => { heading.textContent = t[name]; });
+    this.credits.ariaLabel = t.credits;
+    const schema = [
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
-      select("entities", lines.map(s => ({ value: s.id, label: s.line + " · " + s.name })), true),
+      select("entities", lines.map(s => ({ value: s.id, label: this.stops.length === 1 ? String(s.line) : s.line + " · " + s.name })), true),
       select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
-      { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "slider" } } },
+      { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
       ...fields.slice(5, 12).map(name => ({ name, selector: { boolean: {} } })),
     ];
-    this.form.data = { ...this.config, direction: this.config.direction || "*", stops: this.stops };
+    const data = { ...this.config, direction: this.config.direction || "*", stops: this.stops };
+    for (const field of schema) {
+      const form = this.forms.get(field.name);
+      form.hass = this._hass;
+      form.computeLabel = item => t[item.name];
+      form.schema = [field];
+      form.data = { [field.name]: data[field.name] };
+    }
   }
 
-  change(event) {
+  change(event, name) {
     event.stopPropagation();
-    const { stops = [], ...value } = event.detail.value;
+    const next = event.detail.value[name];
+    if (name === "limit" && (!Number.isInteger(next) || next < 1 || next > 20)) return;
+    const { stops = [], ...value } = { ...this.config, stops: this.stops, [name]: next };
     value.type = this.config.type || "custom:ztm-warsaw-card";
-    if (value.direction === "*") value.direction = "";
+    if (!value.direction || value.direction === "*") value.direction = "";
     delete value.entity;
     if (stops.length !== this.stops.length || stops.some(s => !this.stops.includes(s))) {
       value.entities = this.items.filter(item => stops.includes(item.stop) &&
         (!this.stops.includes(item.stop) || this.config.entities.includes(item.id))).map(item => item.id);
     }
-    if (!value.entities || value.entities.join() !== this.config.entities.join()) value.direction = "";
     value.entities ??= [];
+    if (value.entities.join() !== this.config.entities.join()) value.direction = "";
     this.setConfig(value);
     this.dispatchEvent(new CustomEvent("config-changed", {
       bubbles: true, composed: true, detail: { config: value },
@@ -284,98 +342,77 @@ function lineCode(line) {
 }
 
 function deviation(delta, duration, t) {
-  if (delta === 0) return element("small", "on-time", t.onTime);
+  if (delta === 0) {
+    const dot = element("span", "on-time");
+    dot.role = "img";
+    dot.title = dot.ariaLabel = t.onTime;
+    return dot;
+  }
   const prefix = delta > 0 ? "+" : "";
   return element("small", delta > 0 ? "late" : "early", prefix + duration.format(delta));
 }
 
 const styles = `
-    :host {
-      display:block;
-    }
+    :host { display:block; container-type:inline-size; }
+    ha-card .card-content { padding:4px 16px; }
     .ztm-entry {
-      display: flex;
-      width: 100%; border: 0; background: transparent; color: inherit;
-      cursor: pointer; font: inherit; text-align: left;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 0;
-      font-size: 1rem;
+      display:flex; gap:12px; align-items:center; width:100%;
+      padding:11px 0; min-height:48px; border:0; background:transparent;
+      color:inherit; font:inherit; text-align:start; cursor:pointer;
+      font-variant-numeric:tabular-nums;
     }
-    .ztm-entry + .ztm-entry {
-      border-top: 1px solid var(--divider-color, #e0e0e0);
+    .ztm-entry:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+    @media (hover:hover) {
+      .ztm-entry:hover .ztm-direction { text-decoration:underline; text-underline-offset:3px; }
     }
-    .status {
-      margin: 0;
-      line-height: 1.5;
-    }
-    .status:only-child {
-      padding-top: 16px;
-    }
-    .ztm-left {
-      display: flex;
-      align-items: center;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-    .ztm-right {
-      display: flex;
-      flex: none;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-      flex-direction: column;
-      align-items: flex-end;
-      margin-left: 8px;
-    }
-    .ztm-icon {
-      flex: 0 0 24px;
-      margin-right: 10px;
-    }
+    .ztm-entry + .ztm-entry { border-top:1px solid var(--divider-color,#aaa5); }
+    .status { margin:0; line-height:1.5; padding-block:12px; }
+    .ztm-icon { flex:none; color:var(--secondary-text-color); --mdc-icon-size:21px; }
     .ztm-line {
-      flex: none;
-      min-width: 2em;
-      text-align: center;
-      font-weight: bold;
-      margin-right: 8px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: white;
-      background: #555; /* slightly darker neutral */
+      flex:none; min-width:2.2em; text-align:center; font-size:15px;
+      font-weight:700; line-height:1.4; padding:4px 6px; border-radius:7px;
+      color:white; background:#555;
     }
-    .ztm-direction {
-      flex-grow: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      min-width: 0;
+    .trip { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:3px; }
+    .ztm-direction, .ztm-time, .cancelled {
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3;
     }
-
-    .compact .ztm-entry { padding-block: 4px; }
-    .ztm-right .detail { line-height: 1.35; }
-    .ztm-right small:not(.detail) { opacity: 1; font-weight: 500; }
-    .ztm-right s { margin-inline-end: 4px; }
-    .ztm-right s:only-child { margin-inline-end: 0; }
-    .late, .cancelled { color: var(--error-color, #b52727); }
-    .early { color: var(--warning-color, #b86900); }
-    .on-time { color: var(--success-color, #167342); }
-    .summary { display:flex; align-items:baseline; gap:6px; }
-    details { text-align:end; }
-    .card-content > details { margin: -4px -6px -12px 0; }
-    .card-content > details summary { --mdc-icon-size: 18px; }
-    .card-content > details[open] { margin-bottom:0; }
-    .heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .heading h2 { font-size:var(--ha-card-header-font-size, 1.4rem); margin:0; font-weight:400;
+    .ztm-direction { font-size:16px; font-weight:500; }
+    .ztm-time { font-size:19px; font-weight:600; }
+    .detail { display:flex; align-items:center; gap:7px; white-space:nowrap;
+      color:var(--secondary-text-color,#777); font-size:13px; line-height:19px; }
+    .detail s { text-decoration-thickness:1px; }
+    .on-time { width:7px; height:7px; flex:none; border-radius:50%;
+      background:var(--success-color,#168052); }
+    .early, .late { border-radius:5px; padding-inline:5px; font-weight:500; font-size:12px;
+      background:color-mix(in srgb,currentColor 11%,transparent); }
+    .late, .cancelled { color:color-mix(in srgb,var(--error-color,#b52727) 62%,var(--primary-text-color)); }
+    .early { color:color-mix(in srgb,var(--warning-color,#b86900) 62%,var(--primary-text-color)); }
+    .cancelled { font-size:14px; font-weight:500; }
+    .compact .ztm-entry { padding-block:5px; gap:8px; }
+    .compact .trip { gap:0; }
+    .compact .ztm-direction { font-size:15px; }
+    h2 { font-size:var(--ha-card-header-font-size,1.4rem); margin:10px 0 2px; font-weight:400;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    summary { cursor:pointer; display:inline-flex; padding:6px; color:var(--secondary-text-color, #727272); }
-    summary::-webkit-details-marker { display:none; }
-    .credits:not([hidden]) { display:block; line-height:1.8; text-align:end; }
-    .ztm-time {
-      font-weight: 600;
-      font-size: 1.05em;
+    @container (max-width:359px) {
+      ha-card .card-content { padding-inline:10px; }
+      .ztm-entry { gap:8px; }
+      .ztm-icon { display:none; }
+      .ztm-time { font-size:17px; }
+      .detail { gap:4px; }
     }
-    .ztm-right .detail {
-      opacity: 0.75;
-      line-height: 1.1;
+    @container (max-width:299px) {
+      .detail s:not(:only-child) { display:none; }
+      .ztm-line { padding-inline:3px; font-size:13px; }
+      .ztm-direction { font-size:14px; }
+    }
+    @container (max-width:239px) {
+      .ztm-entry { display:grid; grid-template-columns:auto minmax(0,1fr) auto; row-gap:0; }
+      .trip { display:contents; }
+      .ztm-line { grid-row:1 / 3; }
+      .ztm-time, .cancelled { grid-area:1 / 3; justify-self:end; font-size:14px; }
+      .ztm-direction { grid-area:1 / 2; }
+      .detail { grid-area:2 / 2 / 3 / 4; }
     }
   `;
 
@@ -500,33 +537,6 @@ class ZtmWarsawCard extends HTMLElement {
     return { columns: 12, min_columns: 6, max_columns: 12 };
   }
 
-  heading(content, title, t) {
-    const header = element("div", "heading");
-    if (title) header.append(element("h2", "", title));
-    if (this.config.realtime && this.config.entities.length) {
-      const details = element("details", "");
-      details.open = this.creditsOpen ?? false;
-      const summary = element("summary", "");
-      summary.title = t.credits;
-      summary.ariaLabel = t.credits;
-      summary.dataset.key = "credits";
-      const icon = element("ha-icon", "");
-      icon.icon = "mdi:information-outline";
-      summary.append(icon);
-      details.append(summary);
-      details.addEventListener("toggle", () => {
-        this.creditsOpen = details.open;
-        links.hidden = !details.open;
-      });
-      const links = attribution();
-      links.hidden = !details.open;
-      if (title) header.append(details);
-      else content.append(details);
-      content.append(links);
-    }
-    if (title) content.prepend(header);
-  }
-
   render() {
     clearTimeout(this.timer);
     if (!this.isConnected || !this.config || !this._hass) return;
@@ -539,16 +549,15 @@ class ZtmWarsawCard extends HTMLElement {
     const card = document.createElement("ha-card");
     const content = element("div", "card-content");
     if (this.config.compact) content.classList.add("compact");
-    if (title) this.heading(content, title, t);
+    if (title) content.append(element("h2", "", title));
     for (const row of rows) content.append(this.row(row, now, t));
     if (!entities.length) content.append(element("p", "status", t.select));
     else if (!rows.length || unavailable) content.append(element("p", "status", strings[Number(unavailable)]));
     if (this.failed) content.append(element("p", "status", t.offline));
-    if (!title) this.heading(content, title, t);
     card.append(content);
     const focused = this.shadowRoot.activeElement?.dataset.key;
     this.shadowRoot.replaceChildren(element("style", "", styles), card);
-    if (focused) Array.from(content.querySelectorAll("button,summary")).find(child => child.dataset.key === focused)?.focus({ preventScroll: true });
+    if (focused) Array.from(content.querySelectorAll("button")).find(child => child.dataset.key === focused)?.focus({ preventScroll: true });
     const wake = Math.min(rows.length ? now + 60001 - now % 60000 : Infinity,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
@@ -562,32 +571,29 @@ class ZtmWarsawCard extends HTMLElement {
     button.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", {
       bubbles: true, composed: true, detail: { entityId: entity },
     })));
-    const left = element("span", "ztm-left");
     const icon = element("ha-icon", "ztm-icon");
     icon.icon = codeToIcon[code] ?? codeToIcon.default;
     const badge = element("span", "ztm-line", line);
     if (this.config.colors) badge.style.background = codeToColor[code] ?? codeToColor.default;
-    const direction = element("span", "ztm-direction", "→ " + headsign);
+    const direction = element("span", "ztm-direction", headsign);
     direction.title = headsign;
-    if (this.config.icons) left.append(icon);
-    left.append(badge, direction);
-    const right = element("span", "ztm-right");
+    if (this.config.icons) button.append(icon);
+    const trip = element("span", "trip");
     const minutes = Math.ceil((at - now) / 60000);
     const duration = new Intl.NumberFormat(this._hass.language, { style: "unit", unit: "minute" });
     const time = stamp => warsaw.format(stamp).slice(-5);
     const delta = live ? Math.round((at - planned) / 60000) : 0;
-    const summary = element("span", "summary");
-    if (live) summary.append(deviation(delta, duration, t));
-    const countdown = cancelled ? t.cancelled : duration.format(minutes);
-    summary.append(element("span", cancelled ? "cancelled" : "ztm-time", countdown));
-    right.append(summary);
     const times = element("small", "detail");
-    if (cancelled || (this.config.show_plan && planned && at !== planned)) {
-      times.append(element("s", "", time(planned)), " ");
+    if (cancelled || (this.config.show_plan && planned && time(at) !== time(planned))) {
+      times.append(element("s", "", time(planned)));
     }
-    if (!cancelled) times.append(time(at));
-    right.append(times);
-    button.append(left, right);
+    if (!cancelled) {
+      times.append(element("span", "clock", time(at)));
+      if (live) times.append(deviation(delta, duration, t));
+    }
+    trip.append(direction, times);
+    const countdown = cancelled ? t.cancelled : duration.format(minutes);
+    button.append(badge, trip, element("span", cancelled ? "cancelled" : "ztm-time", countdown));
     return button;
   }
 }
