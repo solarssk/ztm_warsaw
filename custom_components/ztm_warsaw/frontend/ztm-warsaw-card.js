@@ -572,7 +572,7 @@ function loadPage(hass, entity) {
 // Avoid detaching unchanged buttons, including the one with keyboard focus.
 function reconcile(parent, nodes) {
   for (const child of Array.from(parent.children)) {
-    if (!nodes.includes(child)) parent.removeChild(child);
+    if (!nodes.includes(child)) child.remove();
   }
   for (const [index, node] of nodes.entries()) {
     if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);

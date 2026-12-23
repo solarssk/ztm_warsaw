@@ -12,12 +12,15 @@ class Element extends EventTarget {
   attachShadow() { this.shadowRoot = new Element(); }
   querySelectorAll(tag) { return this.all().filter(n => n.tag === tag); }
   focus(options) { this.focusOptions = options; }
-  removeChild(node) {
-    assert.ok(this.children.includes(node));
-    this.children.splice(this.children.indexOf(node), 1);
+  remove() {
+    const siblings = this.parent.children;
+    assert.ok(siblings.includes(this));
+    siblings.splice(siblings.indexOf(this), 1);
+    this.parent = undefined;
   }
   insertBefore(node, next) {
-    if (this.children.includes(node)) this.removeChild(node);
+    if (node.parent) node.remove();
+    node.parent = this;
     this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, node);
   }
   append(...items) { this.children.push(...items); }
@@ -646,4 +649,43 @@ test("reordering live times restores lost focus to the same scheduled trip", asy
   assert.equal(buttons()[0],second);
   assert.deepEqual(second.focusOptions, {preventScroll:true});
   assert.equal(buttons()[1].focusOptions, undefined);
+});
+
+test("clearing the preview restores the selection prompt and unsupported languages use English hints", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entities:[]});
+  editor.hass = {language:"nl",states:{}};
+  const form = editor.forms.get("compact");
+  assert.equal(form.computeHelper(form.schema[0]),"Reduce the space between departures.");
+  const card = document.createElement("ztm-warsaw-card");
+  card.hass = editor._hass;
+  card.setConfig({entities:[]});
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(card.shadowRoot.text().includes("Select a departure sensor"));
+  card.disconnectedCallback();
+});
+
+test("a delay crossing midnight moves the day label and keeps an unfamiliar route readable", async t => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-31T22:54Z"));
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const scheduled = "2026-12-31T22:58Z";
+  const estimated = "2026-12-31T23:03Z";
+  card.hass = {language:"pl",states:{demo:sensor("X01",scheduled)},callWS:async () => ({
+    age:0, rows:[{scheduled,estimated,headsign:"Test A"}],
+  })};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  const [button] = card.shadowRoot.querySelectorAll("button");
+  const [icon,badge] = button.children;
+  assert.equal(icon.icon,"mdi:bus");
+  assert.ok(badge.style.background);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(card.shadowRoot.querySelectorAll("button")[0],button);
+  assert.equal(button.text(),"X01 Test A 9 min +5 min 23:58 Jutro 00:03");
+  card.setConfig({entity:"demo",show_plan:false});
+  assert.equal(button.text(),"X01 Test A 9 min +5 min Jutro 00:03");
 });
