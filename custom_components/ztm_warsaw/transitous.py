@@ -135,15 +135,37 @@ async def async_board(
     if cursor is not None:
         params["pageCursor"] = _text(cursor)
 
+    payload = await _request(hass, _URL, params)
+    return parse_board(payload, stop_id, station=station)
+
+
+async def async_nearby(hass: HomeAssistant, lat: float, lon: float) -> list[dict[str, Any]]:
+    """Find individual stops around a public boarding place without grouping opposite poles."""
+    payload = await _request(
+        hass,
+        "https://api.transitous.org/api/v6/map/stops",
+        {
+            "min": f"{lat - 0.0015:.6f},{lon - 0.0025:.6f}",
+            "max": f"{lat + 0.0015:.6f},{lon + 0.0025:.6f}",
+            "grouped": "false",
+        },
+    )
+    if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
+        raise TransitousError("Invalid stop list")
+    return payload
+
+
+async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> object:
+    """Identify this integration on both endpoints and never forward a city key."""
     session = async_get_clientsession(hass)
     headers = {"User-Agent": await user_agent(hass)}
     try:
         async with asyncio.timeout(12):
-            async with session.get(_URL, params=params, headers=headers, allow_redirects=False) as response:
+            async with session.get(url, params=params, headers=headers, allow_redirects=False) as response:
                 if response.status == 429:
                     raise RateLimited(response.headers.get("Retry-After"))
                 if response.status != 200:
                     raise TransitousError(f"Transitous HTTP {response.status}")
-                return parse_board(await response.json(), stop_id, station=station)
+                return await response.json()
     except (aiohttp.ClientError, TimeoutError, ValueError):
         raise TransitousError("Transitous request failed") from None

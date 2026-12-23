@@ -8,6 +8,11 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ## [Unreleased]
 
+### Added
+
+- **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.
+- **Check predictions**: Tap the card’s button to see available Transitous estimates, early departures and cancellations for your lines.
+
 ## [1.2.1] - 2026-11-04
 
 Update through Marketplace or HACS and restart Home Assistant. No reconfiguration is needed.

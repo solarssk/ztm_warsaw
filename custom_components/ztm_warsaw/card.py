@@ -1,0 +1,76 @@
+"""Serve the bundled Lovelace card and read a single authorised entity's live board."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.components import websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+
+from .board import Boards, Stop
+from .const import DOMAIN
+from .transitous import TransitousError
+
+_URL = "/ztm_warsaw/ztm-warsaw-card.js"
+_CACHE = f"{DOMAIN}_boards"
+
+
+async def async_register_card(hass: HomeAssistant, component: str) -> None:
+    """Register once when HA has a frontend, including when it loads after this integration."""
+    from homeassistant.components.frontend import add_extra_js_url
+
+    if _CACHE in hass.data:
+        return
+    path = Path(__file__).parent / "frontend" / "ztm-warsaw-card.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(_URL, str(path), False)])
+    hass.data[_CACHE] = Boards()
+    websocket_api.async_register_command(hass, websocket_board)
+    add_extra_js_url(hass, _URL)
+
+
+@websocket_api.websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})
+@websocket_api.async_response
+async def websocket_board(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Never accept user-supplied coordinates or return another line's departures."""
+    entity = msg.get("entity_id")
+    if not entity:
+        connection.send_error(msg["id"], "invalid_format", "Missing entity_id")
+        return
+    entry = er.async_get(hass).async_get(entity)
+    if not (
+        connection.user.permissions.check_entity(entity, POLICY_READ)
+        and entry
+        and entry.domain == "sensor"
+        and entry.platform == DOMAIN
+    ):
+        connection.send_error(msg["id"], "unauthorized", "Access denied")
+        return
+    state = hass.states.get(entity)
+    if state is None or state.state == "unavailable":
+        connection.send_error(msg["id"], "unavailable", "Sensor unavailable")
+        return
+    attrs = state.attributes
+    try:
+        stop = Stop.from_sensor(attrs)
+        boards: Boards = hass.data[_CACHE]
+        page, age = await boards.get(hass, stop)
+    except TransitousError:
+        connection.send_error(msg["id"], "unavailable", "Board unavailable")
+        return
+    rows = [
+        {
+            "scheduled": d.scheduled.isoformat(),
+            "estimated": d.estimated.isoformat() if d.estimated else None,
+            "headsign": d.headsign,
+            "cancelled": d.cancelled,
+        }
+        for d in page.departures
+        if d.line == str(attrs["Line, Number"])
+    ]
+    connection.send_result(msg["id"], {"rows": rows, "age": age})

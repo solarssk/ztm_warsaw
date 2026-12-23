@@ -12,6 +12,9 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from homeassistant.setup import async_when_setup
+
+from .card import async_register_card
 from .const import DOMAIN, KEY_PORTAL_URL, PLATFORMS, legacy_api_retired
 from .client import StopCatalogue, ZTMStopClient, key_kind, user_agent
 from homeassistant.helpers import issue_registry as ir
@@ -42,6 +45,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:  # NOSONAR
     """Before any entry is set up: the entries of 1.1.x (one stop each) become lines (see migration.py)."""
     await async_migrate_to_lines(hass)
+    async_when_setup(hass, "frontend", async_register_card)
     return True
 
 

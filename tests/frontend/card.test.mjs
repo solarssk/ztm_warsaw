@@ -51,3 +51,41 @@ test("Warsaw spring gap and autumn fold match the legacy sensor", () => {
   assert.equal(board({spring}, ["spring"], 4, 0).rows.length, 1);
   assert.equal(board({autumn}, ["autumn"], 4, 0).rows[1].at, Date.parse("2026-10-25T00:20Z"));
 });
+
+const now = Date.parse("2026-01-03T07:15:00Z");
+const at = minutes => new Date(now + minutes * 60000).toISOString();
+const states = { demo: sensor("000", at(10), "09:30") };
+const sample = new Map([["demo", {expires: now + 60000, rows: [
+  {scheduled: at(-3), estimated: at(8), headsign: "A"},
+  {scheduled: at(6), estimated: at(4), headsign: "B"},
+  {scheduled: at(2), estimated: null, headsign: "C", cancelled: true},
+  {scheduled: at(9), estimated: null, headsign: "D"},
+  {scheduled: at(10), estimated: at(10), headsign: "E"},
+]}]]);
+
+test("predictions reorder the board, including delayed trips past their scheduled time", () => {
+  const page = board(states, ["demo"], 5, now, {}, sample);
+  assert.deepEqual(page.rows.map(r => r.headsign), ["C","B","A","D","E"]);
+  assert.equal(page.rows[0].cancelled, true);
+  assert.equal(page.rows[3].live, false);
+  assert.equal(page.rows[4].live, true);
+  assert.equal(board(states, ["demo"], 1, now, {show_cancelled:false}, sample).rows[0].headsign,"B");
+  assert.equal(board(states, ["demo"], 1, now, {direction:"A"}, sample).rows[0].at, now+480000);
+});
+
+test("walk filtering uses live departure and expired estimates revert to sensor data", () => {
+  const data = structuredClone(states);
+  data.demo.attributes["Walking time, Minutes"] = 5;
+  assert.equal(board(data, ["demo"], 1, now, {show_cancelled:false}, sample).rows[0].headsign,"A");
+  assert.equal(board(data, ["demo"], 1, now+60001, {}, sample).rows[0].headsign,"Test A");
+});
+
+test("picker chooses the first configured pole and ignores unrelated sensors", () => {
+  const Card = tags.get("ztm-warsaw-card");
+  const data = structuredClone(states.demo);
+  Object.assign(data.attributes, {"Stop, ID":"TEST","Stop, Number":"01"});
+  const hass = {states:{"sensor.a":data,"sensor.b":data,"sensor.other":states.demo}};
+  assert.deepEqual(Card.getStubConfig(hass).entities, ["sensor.a","sensor.b"]);
+  assert.deepEqual(Card.getStubConfig({states:{}}).entities, []);
+  assert.ok(tags.has("ztm-warsaw-editor"));
+});

@@ -147,3 +147,12 @@ async def test_http_and_transport_errors(session):
     response.json.side_effect = TimeoutError
     with pytest.raises(api.TransitousError, match="request failed"):
         await api.async_board(None, "pole")
+
+async def test_nearby_requests_ungrouped_stops_and_rejects_bad_lists(session):
+    client, response = session
+    response.json.return_value = [{"name": "Test 01"}]
+    assert await api.async_nearby(None, 0, 0) == response.json.return_value
+    assert client.get.call_args.kwargs["params"]["grouped"] == "false"
+    response.json.return_value = [None]
+    with pytest.raises(api.TransitousError):
+        await api.async_nearby(None, 0, 0)
