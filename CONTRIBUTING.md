@@ -24,7 +24,7 @@ change. The rules the checks enforce, and the list of identifiers that must not 
 ## Development setup
 
 You need Python 3.14.2 or newer. The tests run a real Home Assistant, whose release and minimum Python are
-pinned by `pytest-homeassistant-custom-component` in `requirements_test.txt`.
+pinned by `pytest-homeassistant-custom-component` in `.github/locks/test.in`.
 
 ```bash
 python3 -m venv .venv
@@ -32,8 +32,10 @@ source .venv/bin/activate
 python -m pip install --require-hashes -r .github/locks/test.txt
 ```
 
-CI installs from the hash-locked files in `.github/locks/` (Scorecard's Pinned-Dependencies check, and a changed package on PyPI cannot slip in). `requirements_test.txt` and `.github/compat/min-ha.txt` stay the files you edit; after changing a pin, copy it to the matching `.in` file and regenerate the lock, for example
-`uv pip compile --generate-hashes --python-platform linux --python-version 3.14.2 .github/locks/test.in -o .github/locks/test.txt` (the minimum-Home-Assistant lock uses `--python-version 3.13.2`). `tests/test_locks.py` fails when they disagree.
+CI installs from the hash-locked files in `.github/locks/` (Scorecard's Pinned-Dependencies check, and a changed package on PyPI cannot slip in). The editable tooling pins live in `.github/locks/test.in`, `ruff.in` and `pip-audit.in`; `test.in` includes the other two, and `requirements_test.txt` includes `test.in` for compatibility with existing developer commands and the audit. Dependabot scans `.github/locks/` directly, so it can update the inputs and their compiled hash locks together. It does not update the Home Assistant compatibility locks or the pytest plugin by itself.
+
+For a manual tooling update, edit the pin once and regenerate each affected lock (both the individual tool lock, if any, and `test.txt`), for example
+`uv pip compile --generate-hashes --python-platform linux --python-version 3.14.2 .github/locks/test.in -o .github/locks/test.txt`. Keep `.github/locks/.python-version` in sync with CI when raising its Python version. For minimum Home Assistant, edit `.github/compat/min-ha.txt` and `.github/locks/min-ha.in` together and regenerate `min-ha.txt` with `--python-version 3.13.2`. `tests/test_locks.py` fails when the inputs, the lock files or Dependabot's scope disagree.
 
 The additional `Compat smoke (current Home Assistant)` job boots Core 2026.11.0 directly, configures a line against the local fake City, checks its sensor and unloads the entry. It uses `.github/locks/ha-current.in` and its complete hash lock, independently of the pytest plugin, which still pins Core 2026.10.4. Run it with `python -m tests.compat.native_smoke` in an environment installed from that lock. Regenerate the lock with the same compile command above, replacing `test.in` and `test.txt` with `ha-current.in` and `ha-current.txt`. This smoke check does not replace the full pytest suite.
 

@@ -11,7 +11,15 @@ updates:
       default-days: 7
 
   - package-ecosystem: "pip"
-    directory: "/"
+    # The .in manifests and their matching hash-locked .txt files must be
+    # visible to the same updater. A root-only scan misses this nested directory.
+    directory: "/.github/locks"
+    # Home Assistant compatibility versions are deliberately maintained by hand.
+    exclude-paths:
+      - "min-ha.in"
+      - "min-ha.txt"
+      - "ha-current.in"
+      - "ha-current.txt"
     schedule:
       interval: "monthly"
     cooldown:
