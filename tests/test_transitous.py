@@ -17,8 +17,8 @@ def _row(stop: str = "pole", **changes):
             "departure": "2026-12-23T23:04:00Z",
             "departureTimestampReason": "NO_RT_DATA",
         },
-        "routeShortName": "N64",
-        "headsign": "Dw. Centralny",
+        "routeShortName": "N00",
+        "headsign": "Test terminus",
         "tripId": "night",
         "realTime": False,
         "cancelled": False,
@@ -36,7 +36,7 @@ def test_only_the_requested_pole_and_no_false_zero_delay():
     assert page.next_cursor == "later"
     assert page.departures == (
         api.Departure(
-            "pole", "night", "N64", "Dw. Centralny", datetime(2026, 12, 23, 23, 3, tzinfo=UTC), None, False
+            "pole", "night", "N00", "Test terminus", datetime(2026, 12, 23, 23, 3, tzinfo=UTC), None, False
         ),
     )
 
@@ -111,7 +111,7 @@ async def test_exact_pole_on_christmas_eve(session):
 
 async def test_station_includes_only_its_own_platforms(session):
     client, response = session
-    row = _row("platform", routeShortName="S3")
+    row = _row("platform", routeShortName="S00")
     row["place"]["parentId"] = "station"
     response.json.return_value = {"stopTimes": [_row("other"), row]}
     page = await api.async_board(None, "station", station=True, cursor="later")
