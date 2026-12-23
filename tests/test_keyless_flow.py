@@ -1,0 +1,139 @@
+"""Exercise the keyless setup, upgrade and repair paths without a live provider."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.ztm_warsaw import config_flow as flows, migration, picker, transitous as api
+from tests.compat.transitous_fixture import respond
+from tests.test_timetable import STOP
+
+
+@pytest.fixture
+def line():
+    """Represent an upgraded line with an existing numeric stop ID."""
+    sub = SimpleNamespace(subentry_id="original", data={"busstop_id": "1234", "busstop_nr": "01", "walking_time": 8})
+    return SimpleNamespace(version=2, data={"line": "151"}, options={}, subentries={"original": sub})
+
+
+@pytest.fixture
+def flow(monkeypatch):
+    """Drive the HA step methods with only the HTTP boundary replaced."""
+    monkeypatch.setattr(api, "_request", respond)
+    instance = flows.ZtmWarsawConfigFlow()
+    instance.hass = MagicMock(data={})
+    instance._entry_of_line = MagicMock(return_value=None)
+    return instance
+
+
+async def _select(flow):
+    """Choose the synthetic pole in either the line or subentry dialog."""
+    assert (await flow.async_step_search({"query": "Test"}))["step_id"] == "boarding"
+    return await flow.async_step_boarding({"stop": "Test 01"})
+
+
+async def test_lookup_failures_have_distinct_messages(flow, monkeypatch):
+    await flow.async_step_user()
+    assert (await flow.async_step_search())["step_id"] == "search"
+    assert (await flow.async_step_search({"query": " "}))["errors"] == {"base": "no_stop_found"}
+    with monkeypatch.context() as patch:
+        patch.setattr(api, "_request", AsyncMock(return_value={"bad": True}))
+        assert (await flow.async_step_search({"query": "Test"}))["errors"] == {"base": "transitous_unavailable"}
+    await flow.async_step_search({"query": "Test"})
+    assert (await flow.async_step_boarding())["step_id"] == "boarding"
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(side_effect=api.TransitousError("offline")))
+    result = await flow.async_step_boarding({"stop": "Test 01"})
+    assert result["errors"] == {"base": "transitous_unavailable"}
+
+
+async def test_route_is_revalidated_before_writing(flow, monkeypatch):
+    await flow.async_step_user()
+    assert (await _select(flow))["step_id"] == "route"
+    assert (await flow.async_step_route({"line": "000"}))["errors"] == {"base": "no_match"}
+    monkeypatch.setattr(picker, "schedule", AsyncMock(side_effect=api.TransitousError("offline")))
+    assert (await flow.async_step_route({"line": "151"}))["errors"] == {"base": "transitous_unavailable"}
+    flow.hass.config_entries.async_add_subentry.assert_not_called()
+
+
+async def test_existing_line_add_and_duplicate(flow, line):
+    flow._entry_of_line.return_value = line
+    await flow.async_step_user()
+    await _select(flow)
+    assert (await flow.async_step_route({"line": "151"}))["reason"] == "stop_added_transitous"
+    add = flow.hass.config_entries.async_add_subentry
+    add.assert_called_once()
+    sub = add.call_args.args[1]
+    line.subentries[sub.subentry_id] = sub
+    assert (await flow.async_step_route({"line": "151"}))["reason"] == "already_configured"
+    add.assert_called_once()
+
+
+async def test_no_city_prompts(flow, line):
+    assert (await flow.async_step_reauth({}))["reason"] == "reauth_successful"
+    assert (await flow.async_step_reconfigure())["reason"] == "manage_stops"
+    assert (await flows.ZtmWarsawOptionsFlow(line).async_step_init())["reason"] == "manage_stops"
+
+
+@pytest.fixture
+def subflow(flow, line):
+    """Hold the original subentry stable until the repair has been validated."""
+    instance = flows.ZtmStopSubentryFlow()
+    instance.hass = flow.hass
+    instance.context = {"source": "user"}
+    instance._get_entry = MagicMock(return_value=line)
+    instance._get_reconfigure_subentry = MagicMock(return_value=line.subentries["original"])
+    instance.async_update_and_abort = MagicMock()
+    return instance
+
+
+async def test_add_stop_only_on_selected_line(subflow, line):
+    line.data["line"] = "000"
+    await subflow.async_step_user()
+    assert (await _select(subflow))["errors"] == {"base": "no_match"}
+    line.data["line"] = "151"
+    await subflow.async_step_user()
+    result = await _select(subflow)
+    assert result["type"] == "create_entry"
+    assert result["data"]["transitous"]["Stop, Name"] == "Test"
+
+
+@pytest.mark.parametrize("minutes", [0, 12])
+async def test_remap_commits_walk_and_location_together(subflow, line, minutes):
+    sub = line.subentries["original"]
+    sub.data["busstop_nr"] = "02"
+    result = await subflow.async_step_reconfigure({"remap": True, "walking_time": minutes})
+    assert result["step_id"] == "search"
+    assert (await _select(subflow))["errors"] == {"base": "no_match"}
+    subflow.async_update_and_abort.assert_not_called()
+    assert sub.data["walking_time"] == 8
+    sub.data["busstop_nr"] = "01"
+    await _select(subflow)
+    subflow.async_update_and_abort.assert_called_once_with(
+        line, sub, data={**sub.data, "walking_time": minutes, "transitous": picker.stop_data(STOP, "151")["transitous"]},
+    )
+
+
+async def test_migration_uses_newest_valid_place_and_never_resurrects_bad_remap(line, monkeypatch):
+    hass = MagicMock()
+    unit = SimpleNamespace(subentry_id="original", stop_nr="01", line="151", ref="synthetic")
+    sub = line.subentries["original"]
+    load = AsyncMock(return_value={"answers": [
+        {"stop_info": {"nazwa_zespolu": STOP.name, "szer_geo": STOP.lat, "dlug_geo": STOP.lon}},
+        {"stop_info": {"szer_geo": "invalid"}}, {}, None,
+    ]})
+    monkeypatch.setattr(migration.Store, "async_load", load)
+    assert await migration.async_stop_location(hass, line, unit) == STOP
+    save = hass.config_entries.async_update_subentry
+    save.assert_called_once()
+    sub.data = save.call_args.kwargs["data"]
+    assert sub.data["walking_time"] == 8
+    assert set(sub.data["transitous"]) == {"Stop, Name", "Stop, Number", "Line, Number", "Stop, Latitude", "Stop, Longitude"}
+    assert await migration.async_stop_location(hass, line, unit) == STOP
+    sub.data["transitous"] = {}
+    assert await migration.async_stop_location(hass, line, unit) is None
+    load.assert_awaited_once()
+    del sub.data["transitous"]
+    load.return_value = {"answers": [None]}
+    assert await migration.async_stop_location(hass, line, unit) is None
+    save.assert_called_once()

@@ -35,7 +35,10 @@ class Stop:
             line = str(attrs["Line, Number"])
             if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
                 raise ValueError
-            return cls(lat, lon, name, pole.zfill(2), pole[0].isalpha() or pole == "00" or (line.startswith("S") and line[1:].isdigit()))
+            station = attrs.get("station")
+            if not isinstance(station, bool):
+                station = pole[0].isalpha() or pole == "00" or (line.startswith("S") and line[1:].isdigit())
+            return cls(lat, lon, name, pole.zfill(2), station)
         except (ValueError, KeyError, TypeError):
             raise api.TransitousError("Stop metadata unavailable") from None
 
@@ -82,8 +85,9 @@ class Boards:
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
         self._locks: dict[Stop, asyncio.Lock] = {}
-        self._schedules: dict[Stop, tuple[float, datetime, api.BoardPage]] = {}
+        self._schedules: dict[Stop, tuple[float, tuple[datetime, datetime], api.BoardPage]] = {}
         self._blocked_until = 0.0
+        self._live_blocked_until = 0.0
 
     async def get(self, hass: HomeAssistant, stop: Stop) -> tuple[api.BoardPage, float]:
         """Fetch current estimates for visible cards only."""
@@ -95,14 +99,14 @@ class Boards:
         return page
 
     def _cached(self, stop: Stop, now: float, window: tuple[datetime, datetime] | None) -> tuple[api.BoardPage, float] | None:
-        """Keep live estimates for a minute and today's schedule for at most one hour."""
+        """Keep live estimates for a minute and reuse the exact timetable during a live rate limit."""
         if window is None:
             cached = self._pages.get(stop)
             if cached and now - cached[0] < 60:
                 return cached[1], now - cached[0]
         else:
             saved = self._schedules.get(stop)
-            if saved and saved[1] == window[0] and now - saved[0] < 3600:
+            if saved and saved[1] == window and (now - saved[0] < 3600 or now < self._live_blocked_until):
                 return saved[2], now - saved[0]
         return None
 
@@ -121,7 +125,7 @@ class Boards:
             now = monotonic()
             if cached := self._cached(stop, now, window):
                 return cached
-            if now < self._blocked_until:
+            if now < max(self._blocked_until, self._live_blocked_until):
                 raise api.TransitousError("Provider cooling down")
             try:
                 ident = await self._resolve(hass, stop, now)
@@ -130,9 +134,13 @@ class Boards:
                     self._pages[stop] = (monotonic(), page)
                 else:
                     page = await api.async_schedule(hass, ident, stop.station, *window)
-                    self._schedules[stop] = (monotonic(), window[0], page)
+                    self._schedules[stop] = (monotonic(), window, page)
             except api.RateLimited as err:
-                self._blocked_until = max(self._blocked_until, monotonic() + _retry_seconds(err.retry_after))
+                until = monotonic() + _retry_seconds(err.retry_after)
+                if window is None:
+                    self._live_blocked_until = max(self._live_blocked_until, until)
+                else:
+                    self._blocked_until = max(self._blocked_until, until)
                 raise
             except api.TransitousError:
                 self._locations.pop(stop, None)

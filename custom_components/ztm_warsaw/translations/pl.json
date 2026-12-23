@@ -145,7 +145,7 @@
       "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza.",
       "no_lines": "Dziś żadna linia nie zatrzymuje się na tym przystanku. Wybierz inny.",
       "cannot_load_lines": "Nie udało się pobrać linii dla tego przystanku. Spróbuj ponownie albo wróć i wpisz numery sam.",
-      "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
+      "no_stop_found": "Nie znaleziono przystanku. Spróbuj wpisać inny fragment nazwy.",
       "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy.",
       "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
       "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
@@ -154,6 +154,7 @@
       "reauth_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
       "unknown": "Wystąpił nieznany błąd.",
       "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
+      "stop_added_transitous": "Dodano przystanek do istniejącej linii.",
       "stop_added": "Dodano przystanek do istniejącej konfiguracji linii. Będzie korzystać z zapisanych dla niej danych dostępu. Aby je zmienić, wybierz **Konfiguruj**.",
       "reconfigure_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
       "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token.",
@@ -430,7 +431,7 @@
         "cannot_load_stops": "Nie udało się pobrać listy przystanków, więc wpisz numery sam (a jeśli to się powtarza, sprawdź klucz lub token).",
         "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza.",
         "choose_a_stop": "Wybierz przystanek albo zaznacz „Znam numery”.",
-        "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
+        "no_stop_found": "Nie znaleziono przystanku. Spróbuj wpisać inny fragment nazwy.",
         "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy.",
         "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
         "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."

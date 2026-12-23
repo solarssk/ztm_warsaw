@@ -220,3 +220,90 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   t.mock.timers.tick(180000);
   assert.equal(calls, 4);
 });
+
+test("a partial page preserves later services but never revives a cancelled or early trip", () => {
+  const data = structuredClone(states);
+  data.demo.attributes["Walking time, Minutes"] = 10;
+  const row = {scheduled:at(10), headsign:"Test A"};
+  for (const change of [{estimated:at(5)}, {cancelled:true}]) {
+    const page = new Map([["demo", {expires:now + 60000, rows:[{...row, ...change}]}]]);
+    const result = board(data, ["demo"], 4, now, {show_cancelled:false}, page);
+    assert.deepEqual(result.rows.map(r => r.headsign), ["Test B"]);
+  }
+  const page = new Map([["demo", {expires:now + 60000, rows:[{...row, estimated:at(80)}]}]]);
+  const result = board(data, ["demo"], 4, now, {}, page);
+  assert.deepEqual(result.rows.map(r => r.headsign), ["Test B", "Test A"]);
+  assert.equal(result.rows[1].at, Date.parse(at(80)));
+  assert.equal(board(data, ["demo"], 1, now, {direction:"Test B"}, page).rows[0].headsign, "Test B");
+});
+
+test("absolute timestamps distinguish both autumn hours and legacy rows stay ordered", () => {
+  const a = sensor("N00", "2026-10-25T01:15Z", "02:20");
+  const times = () => board({a}, ["a"], 4, Date.parse("2026-10-25T01:10Z"), {realtime:false}).rows.map(r => r.at);
+  const second = Date.parse("2026-10-25T01:20Z");
+  assert.deepEqual(times(), [Date.parse(a.state), second]);
+  a.state = "2026-10-25T00:15Z";
+  a.attributes["Next 1, Departure Timestamp"] = "2026-10-25T01:20Z";
+  assert.deepEqual(times(), [second]);
+});
+
+test("open HA form updates stops and destinations without resetting other fields", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  const a = structuredClone(states.demo);
+  Object.assign(a.attributes, {"Stop, ID":"TEST","Stop, Number":"01"});
+  editor.isConnected = true;
+  editor.setConfig({entity:"sensor.a", title:"Test"});
+  editor.hass = {language:"pl", states:{"sensor.a":a}};
+  const {form} = editor;
+  const {schema} = form;
+  editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.other":states.demo}};
+  assert.equal(form.schema, schema);
+  const b = structuredClone(a);
+  b.attributes["Stop, Number"] = "02";
+  editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.b":b}};
+  const values = index => form.schema[index].selector.select.options.map(o => o.value);
+  assert.deepEqual(values(1), ["TEST/01","TEST/02"]);
+  const updated = structuredClone(a);
+  updated.attributes["Upcoming, Headsign"] = "New";
+  editor.hass = {language:"pl", states:{"sensor.a":updated, "sensor.b":b}};
+  assert.deepEqual(values(3), ["*", "New", "Test B"]);
+  assert.equal(editor.form, form);
+  assert.equal(form.data.title, "Test");
+});
+
+test("HA grid, source credits and offscreen polling survive a redraw", async t => {
+  t.mock.method(Date, "now", () => now);
+  let visibility;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { visibility = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  t.after(() => { delete globalThis.IntersectionObserver; });
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  let calls = 0;
+  card.hass = {states:{demo:sensor("N00", at(5), "09:30")}, callWS:async () => {
+    calls++;
+    return {age:0, rows:[]};
+  }};
+  card.setConfig({entity:"demo", limit:3});
+  assert.equal(card.getCardSize(), 3);
+  assert.equal(card.getGridOptions().columns, 12);
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.equal(calls, 0);
+  visibility([{isIntersecting:true}]);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  assert.ok(card.shadowRoot.text().includes("N00"));
+  const details = () => card.shadowRoot.all().find(n => n.tag === "details");
+  const info = details();
+  info.open = true;
+  info.dispatchEvent(new Event("toggle"));
+  card.render();
+  assert.equal(details().open, true);
+  assert.equal(card.shadowRoot.all().find(n => n.className === "credits").hidden, false);
+  visibility([{isIntersecting:false}]);
+  assert.equal(calls, 1);
+});

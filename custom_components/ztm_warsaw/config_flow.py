@@ -405,11 +405,14 @@ class KeyChoice:
 class TransitousSteps:
     """Shared UI for a new line, adding a stop and repairing a missing location."""
 
-    def _begin_search(self, fixed_line: str | None = None, repair: ConfigSubentry | None = None) -> Any:
+    def _begin_search(
+        self, fixed_line: str | None = None, repair: ConfigSubentry | None = None, walking_minutes: int = 0,
+    ) -> Any:
         """A remap keeps the entry, subentry and registry identities intact."""
         self._selection = Picker()
         self._fixed_line = fixed_line
         self._repair = repair
+        self._pending_walk = walking_minutes
         return self._search_form()
 
     def _search_form(self, error: str | None = None) -> Any:
@@ -430,7 +433,7 @@ class TransitousSteps:
         except TransitousError:
             return self._search_form("transitous_unavailable")
         if not self._selection.choices:
-            return self._search_form("no_match")
+            return self._search_form("no_stop_found")
         return self._boarding_form()
 
     def _boarding_form(self, error: str | None = None) -> Any:
@@ -484,7 +487,7 @@ class TransitousSteps:
         if self._repair:
             if self._repair.data.get(CONF_BUSSTOP_NR) != stop.pole and stop.pole != "00":
                 return self._boarding_form("no_match")
-            updated = {**self._repair.data, "transitous": data["transitous"]}
+            updated = {**self._repair.data, CONF_WALKING_TIME: self._pending_walk, "transitous": data["transitous"]}
             return flow.async_update_and_abort(existing, self._repair, data=updated)
         title = f"{stop.name} {stop.pole}" if stop.pole != "00" else stop.name
         uid = _stop_unique_id(data[CONF_BUSSTOP_ID], stop.pole)
@@ -493,7 +496,7 @@ class TransitousSteps:
         sub = ConfigSubentryData(subentry_type=SUBENTRY_STOP, title=title, data=data, unique_id=uid)
         if existing:
             flow.hass.config_entries.async_add_subentry(existing, _subentry(sub))
-            return flow.async_abort(reason="stop_added")
+            return flow.async_abort(reason="stop_added_transitous")
         return flow.async_create_entry(
             title=f"Line {line}", subentries=[sub],
             data={CONF_LINE: line, CONF_API_KEY: "", CONF_DEPARTURES: NEXT_DEPARTURES, "provider": "transitous"},
@@ -1084,7 +1087,7 @@ class ZtmStopSubentryFlow(TransitousSteps, ConfigSubentryFlow):
         entry = self._get_entry()
         subentry = self._get_reconfigure_subentry()
         if const.TRANSITOUS_ONLY and user_input and user_input.get("remap"):
-            return self._begin_search(line_of(entry), subentry)  # type: ignore[no-any-return]
+            return self._begin_search(line_of(entry), subentry, int(user_input[CONF_WALKING_TIME]))  # type: ignore[no-any-return]
         if user_input is not None:
             data = {**subentry.data, CONF_WALKING_TIME: int(user_input[CONF_WALKING_TIME])}
             return self.async_update_and_abort(entry, subentry, data=data)

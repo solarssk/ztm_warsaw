@@ -1,12 +1,12 @@
 """Verify stop resolution, request sharing and the Lovelace permission boundary offline."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.ztm_warsaw import board, card, transitous as api
+from custom_components.ztm_warsaw import board, card, timetable, transitous as api
 
 ATTRS = {
     "Stop, Latitude": "0",
@@ -148,3 +148,54 @@ async def test_failed_board_discards_stale_stop_identifier(monkeypatch):
     await cache.get(None, POLE)
     fetch.assert_awaited_with(None, fresh["stopId"], station=False)
     assert lookup.await_count == 2
+
+
+async def test_live_limit_reuses_only_an_identical_verified_window(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[MATCH]))
+    monkeypatch.setattr(api, "async_board", AsyncMock(side_effect=api.RateLimited("120")))
+    fetch = AsyncMock(return_value=api.BoardPage((), None))
+    monkeypatch.setattr(api, "async_schedule", fetch)
+    cache = board.Boards()
+    start, end = timetable.window(datetime(2026, 12, 24, tzinfo=UTC))
+    page = await cache.timetable(None, POLE, start, end)
+    clock[0] = 3599
+    with pytest.raises(api.RateLimited):
+        await cache.get(None, POLE)
+    clock[0] += 5
+    assert await cache.timetable(None, POLE, start, end) is page
+    day = timedelta(days=1)
+    for window in [(start, end + day), (start + day, end + day)]:
+        with pytest.raises(api.TransitousError, match="cooling"):
+            await cache.timetable(None, POLE, *window)
+    fetch.assert_awaited_once()
+    clock[0] += 120
+    fetch.side_effect = api.RateLimited("60")
+    with pytest.raises(api.RateLimited):
+        await cache.timetable(None, POLE, start, end)
+    with pytest.raises(api.TransitousError, match="cooling"):
+        await cache.timetable(None, POLE, start, end)
+    assert fetch.await_count == 2
+
+
+async def test_ws_uses_remapped_station_even_if_original_pole_is_numeric(client):
+    hass, connection, registry = client
+    entry = registry.async_get.return_value
+    entry.config_entry_id, entry.config_subentry_id = "line", "original"
+    config = hass.config_entries.async_get_entry.return_value
+    station = board.Stop(0, 0, "Test", "00", True)
+    unit = {"client": timetable.TransitousSource(hass, station, "000")}
+    config.runtime_data = {"units": {"original": unit}}
+    get = hass.data[card._CACHE].get
+    get.return_value = api.BoardPage((), None), 0
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    get.assert_awaited_once_with(hass, station)
+    unit["client"] = timetable.TransitousSource(hass, None, "000")
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    connection.send_error.assert_called_once()
+    get.assert_awaited_once()
+
+
+def test_malformed_coordinates_cannot_mask_a_valid_pole():
+    assert POLE.resolve([dict(MATCH, lat=None), MATCH]) == MATCH["stopId"]

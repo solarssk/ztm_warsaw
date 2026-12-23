@@ -145,7 +145,7 @@
       "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé.",
       "no_lines": "Aucune ligne ne s’arrête aujourd’hui à cet arrêt. Choisissez-en un autre.",
       "cannot_load_lines": "Les lignes de cet arrêt n’ont pas pu être chargées. Réessayez ou revenez en arrière et saisissez les numéros vous-même.",
-      "no_stop_found": "Aucun arrêt ne correspond. Essayez une autre partie du nom ou l’ID de l’arrêt.",
+      "no_stop_found": "Aucun arrêt trouvé. Essayez une autre partie du nom.",
       "too_many_matches": "Trop d’arrêts correspondent. Tapez un peu plus du nom.",
       "no_match": "Aucun départ ne correspond à votre recherche. Vérifiez le nom et le numéro de l’arrêt ou choisissez-en un autre.",
       "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."
@@ -154,6 +154,7 @@
       "reauth_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
       "unknown": "Une erreur inconnue s’est produite.",
       "already_configured": "La ligne sélectionnée est déjà configurée pour ce point d’arrêt.",
+      "stop_added_transitous": "L’arrêt a été ajouté à la ligne existante.",
       "stop_added": "L’arrêt a été ajouté à la configuration existante de la ligne. Il utilisera les identifiants d’accès enregistrés pour cette ligne. Pour les modifier, choisissez **Configurer**.",
       "reconfigure_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
       "reuse_rejected": "La ville n’a pas accepté ce jeton pour cette ligne. Collez plutôt un jeton.",
@@ -430,7 +431,7 @@
         "cannot_load_stops": "La liste des arrêts n’a pas pu être chargée, saisissez donc les numéros vous-même (et vérifiez votre clé ou jeton si cela persiste).",
         "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé.",
         "choose_a_stop": "Choisissez un arrêt ou cochez « Je connais les numéros ».",
-        "no_stop_found": "Aucun arrêt ne correspond. Essayez une autre partie du nom ou l’ID de l’arrêt.",
+        "no_stop_found": "Aucun arrêt trouvé. Essayez une autre partie du nom.",
         "too_many_matches": "Trop d’arrêts correspondent. Tapez un peu plus du nom.",
         "no_match": "Aucun départ ne correspond à votre recherche. Vérifiez le nom et le numéro de l’arrêt ou choisissez-en un autre.",
         "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."

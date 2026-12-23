@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.ztm_warsaw import board, picker, timetable, transitous as api
+from custom_components.ztm_warsaw import board, coordinator, geo_location, picker, sensor, timetable, transitous as api
 from custom_components.ztm_warsaw.client import ZTMApiError, ZTMStopClient
 from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
@@ -116,3 +116,118 @@ async def test_city_transport_is_disabled_even_for_an_old_client():
     with pytest.raises(ZTMApiError):
         await client._attempt("unused", None, True, "GET", None, None, False, 1, 1)
     session.request.assert_not_called()
+
+
+async def test_picker_groups_all_directions_and_persists_pole_kind(monkeypatch):
+    search = picker.Picker()
+    with pytest.raises(api.TransitousError, match="selected"):
+        await search.refresh(None)
+    search.stop = STOP
+    rows = tuple(api.Departure("test", str(i), "S3", name, NOW, None, name == "C")
+                 for i, name in enumerate(["B", "A", "A", "C"]))
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=api.BoardPage(rows, None)))
+    await search.refresh(None)
+    assert search.lines == {"S3": "S3 → A, B"}
+    data = picker.stop_data(STOP, "S3")
+    assert board.Stop.from_sensor(data["transitous"]) == STOP
+    entry = SimpleNamespace(version=2, data={"line": "S3"}, options={}, subentries={
+        "existing": SimpleNamespace(data={"busstop_id": data["busstop_id"], "busstop_nr": "01"})
+    })
+    assert picker.configured(entry, STOP)
+
+
+@pytest.fixture
+def scheduled():
+    """Run the actual coordinator logic without starting HA's background tasks."""
+    instance = object.__new__(coordinator.ZTMStopCoordinator)
+    instance.client = timetable.TransitousSource(None, STOP, "151")
+    instance.stop_id, instance.stop_nr, instance.line = "1234", "01", "151"
+    instance.walking_minutes = 2
+    instance._previous = None
+    instance._started = False
+    instance._api_error = False
+    instance.last_update_success = True
+    instance.data = timetable.ZTMDepartureData([], {}, NOW.date())
+    return instance
+
+
+async def test_initial_wait_for_a_busy_pole_has_a_deadline(scheduled, monkeypatch):
+    lock = asyncio.Lock()
+
+    async def blocked(_coordinator):
+        """Stand in for an initial refresh queued behind another line."""
+        await lock.acquire()
+
+    monkeypatch.setattr(coordinator, "SETUP_DEADLINE", 0)
+    monkeypatch.setattr(coordinator.DataUpdateCoordinator, "async_config_entry_first_refresh", blocked)
+    async with lock:
+        with pytest.raises(coordinator.ConfigEntryNotReady, match="Transitous"):
+            await scheduled.async_config_entry_first_refresh()
+    assert not scheduled._started
+
+
+async def test_provider_failure_never_becomes_an_empty_schedule(scheduled, monkeypatch):
+    monkeypatch.setattr(timetable, "schedule", AsyncMock(side_effect=api.TransitousError("invalid")))
+    scheduled._retry_soon = MagicMock()
+    for started in (False, True):
+        scheduled._started = started
+        with pytest.raises(coordinator.UpdateFailed):
+            await scheduled._fetch()
+        assert scheduled.api_error
+        assert scheduled._retry_soon.call_count == int(started)
+
+
+def test_status_is_local_to_today_and_recomputes_at_midnight(scheduled, monkeypatch):
+    status = sensor.ZTMStatusSensor(scheduled, "151", "1234", "01")
+    status.hass = MagicMock()
+    track = MagicMock()
+    monkeypatch.setattr(sensor, "async_track_point_in_time", track)
+    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: NOW)
+    scheduled.data.departures = [timetable.ZTMDepartureDataReading(dt=NOW + timedelta(minutes=10))]
+    status._refresh()
+    assert status.native_value == "no_service_today"
+    track.assert_called_once_with(status.hass, status._wake_up, datetime(2026, 12, 23, 23, 0, 1, tzinfo=UTC))
+    assert status._compute(NOW + timedelta(minutes=2)) == "running"
+    scheduled.data.departures.append(timetable.ZTMDepartureDataReading(dt=NOW))
+    assert status._compute(NOW) == "after_last_departure"
+    assert status._compute(NOW - timedelta(minutes=1)) == "cannot_catch"
+    scheduled.last_update_success = False
+    assert status._compute(NOW) == "waiting"
+
+
+def test_repeated_hour_timestamps_survive_the_sensor(scheduled):
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    first = datetime(2026, 10, 25, 0, 20, tzinfo=UTC)
+    rows = [timetable.ZTMDepartureDataReading(dt=first + timedelta(hours=i)) for i in range(2)]
+    entity._update_departure_info(rows, first)
+    assert entity.native_value == first
+    assert entity.extra_state_attributes["Next 1, Departure Time"] == "02:20"
+    assert entity.extra_state_attributes["Next 1, Departure Timestamp"] == rows[1].moment.isoformat()
+
+
+async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monkeypatch, scheduled):
+    hass = MagicMock(data={})
+    entry = MagicMock(options={"show_vehicles": True})
+    entry.runtime_data = {"units": {"stop": {"client": scheduled.client, "coordinator": scheduled}}}
+    registry, devices = MagicMock(), MagicMock()
+    monkeypatch.setattr(sensor.er, "async_get", lambda _: registry)
+    monkeypatch.setattr(geo_location.dr, "async_get", lambda _: devices)
+    monkeypatch.setattr(geo_location, "MapLayers", MagicMock())
+    records = [SimpleNamespace(
+        unique_id=uid, domain=domain, entity_id=f"{domain}.{uid}", device_id=uid,
+        platform="ztm_warsaw", name=name, icon=None, disabled_by=None,
+    ) for uid, domain, name in [
+        ("vehicle_151_test", "geo_location", None), ("stop_test", "geo_location", None),
+        ("a_vehicle_distance", "sensor", None), ("b_vehicle_distance", "sensor", "Custom"),
+    ]]
+    monkeypatch.setattr(sensor.er, "async_entries_for_config_entry", lambda *_: records)
+    monkeypatch.setattr(sensor.er, "async_entries_for_device", lambda *_: [])
+    await geo_location.async_setup_entry(hass, entry, MagicMock())
+    await sensor.async_setup_entry(hass, entry, MagicMock())
+    devices.async_remove_device.assert_called_once_with("vehicle_151_test")
+    assert [call.args[0] for call in registry.async_remove.call_args_list] == [
+        "geo_location.vehicle_151_test", "sensor.a_vehicle_distance",
+    ]
+    registry.async_update_entity.assert_called_once_with(
+        "sensor.b_vehicle_distance", disabled_by=sensor.er.RegistryEntryDisabler.INTEGRATION,
+    )

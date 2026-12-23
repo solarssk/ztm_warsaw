@@ -401,8 +401,6 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
     from .timetable import TransitousSource
 
     clients = [r["client"] for r in runtimes(config_entry).values()]
-    if any(isinstance(c, TransitousSource) for c in clients):
-        return
     stops = [c for c in clients if not isinstance(c, TransitousSource) and c.uses_token]
     if not shows_vehicles(config_entry) or not stops:
         _forget_vehicles(hass, config_entry, set())  # the vehicles are off, or need a token: nothing of them stays in the registry

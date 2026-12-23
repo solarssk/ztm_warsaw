@@ -100,7 +100,11 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
         """First refresh of the entry: a failure or a missing answer within the deadline makes Home Assistant retry the
         setup (ConfigEntryNotReady) instead of leaving an entity that waits for the next hourly refresh."""
         if isinstance(self.client, TransitousSource):
-            await super().async_config_entry_first_refresh()
+            try:
+                async with asyncio.timeout(SETUP_DEADLINE):
+                    await super().async_config_entry_first_refresh()
+            except TimeoutError as err:
+                raise ConfigEntryNotReady("Transitous timetable timed out") from err
             self._started = True
             return
         await self._restore()

@@ -249,6 +249,8 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         # Add information about next departures
         for seq, dep in enumerate(future_departures[1:self._max_departures + 1], start=1):
             try:
+                if isinstance(self.coordinator.client, TransitousSource):
+                    self._attributes[f"Next {seq}, Departure Timestamp"] = dep.moment.isoformat()
                 local_dt = dep.moment.astimezone(WARSAW)
                 self._attributes.update(
                     _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"))
@@ -473,6 +475,18 @@ class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
         """The attribution only."""
         return {ATTR_ATTRIBUTION: _attribution()}
 
+    def _today(self, now: datetime, walk: timedelta) -> str:
+        """Only today's final departure can change the daily status before midnight."""
+        if not self.coordinator.is_fresh(now):
+            return "waiting"
+        today = now.astimezone(WARSAW).date()
+        last = max((d.moment for d in self.coordinator.known() if d.moment.astimezone(WARSAW).date() == today), default=None)
+        if last is None:
+            return "no_service_today"
+        if last <= now:
+            return "after_last_departure"
+        return "running" if last > now + walk else "cannot_catch"
+
     def _compute(self, now: datetime) -> str:
         """The status at ``now`` from what the coordinator holds."""
         coordinator = self.coordinator
@@ -481,11 +495,13 @@ class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
         if coordinator.api_error:
             return "city_error"
         walk = timedelta(minutes=coordinator.walking_minutes)
+        if isinstance(coordinator.client, TransitousSource):
+            return self._today(now, walk)
         if coordinator.upcoming(now + walk):
             return "running"
         if coordinator.upcoming(now):
             return "cannot_catch"
-        if not isinstance(coordinator.client, TransitousSource) and in_swap_window(now):
+        if in_swap_window(now):
             return "city_updating"
         data = coordinator.data
         if data is None or not coordinator.is_fresh(now):
@@ -503,7 +519,9 @@ class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
         walk = timedelta(minutes=self.coordinator.walking_minutes)
         moments = [d.moment - walk for d in self.coordinator.upcoming(now + walk)] + [d.moment for d in self.coordinator.upcoming(now)]
         moments = [m for m in moments if m > now]
-        if not isinstance(self.coordinator.client, TransitousSource):
+        if isinstance(self.coordinator.client, TransitousSource):
+            moments.append(next_warsaw_midnight(now))
+        else:
             moments.append(next_swap_boundary(now))
         if moments:
             self._scheduled_unsub = async_track_point_in_time(self.hass, self._wake_up, min(moments))
@@ -571,10 +589,8 @@ def _retire_distance_sensors(hass: HomeAssistant, config_entry: ZtmConfigEntry) 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
     """Set up the ZTM sensors of a config entry: those of every stop it runs, and with a token and *Show the vehicles of this line on the
     map* ticked, the distance of the vehicle of the next departure of each stop (a line that does not show its vehicles has none)."""
-    shows_vehicles = bool(config_entry.options.get(CONF_SHOW_VEHICLES, False))
-    if const.TRANSITOUS_ONLY:
-        shows_vehicles = False
-    elif shows_vehicles:
+    shows_vehicles = not const.TRANSITOUS_ONLY and bool(config_entry.options.get(CONF_SHOW_VEHICLES, False))
+    if shows_vehicles:
         _enable_distance_sensors(hass, config_entry)
     else:
         _retire_distance_sensors(hass, config_entry)

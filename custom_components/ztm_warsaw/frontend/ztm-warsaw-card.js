@@ -89,7 +89,22 @@ class ZtmEditor extends HTMLElement {
   set hass(value) {
     this._hass = value;
     if (this.form) this.form.hass = value;
-    if (!this.form || this.language !== value.language) this.draw();
+    if (!this.config || !this.isConnected) return;
+    const items = sources(value);
+    const directions = this.directions();
+    const key = JSON.stringify([value.language, items, directions]);
+    if (this.optionsKey !== key) this.draw(items, directions);
+  }
+
+  directions() {
+    const values = new Set([this.config.direction]);
+    for (const id of this.config.entities) {
+      const attrs = this._hass.states[id]?.attributes || {};
+      for (const [key, value] of Object.entries(attrs)) {
+        if (key.endsWith(", Headsign") && value && value !== "No service") values.add(value);
+      }
+    }
+    return [...values].filter(Boolean);
   }
 
   setConfig(config) {
@@ -99,7 +114,7 @@ class ZtmEditor extends HTMLElement {
 
   connectedCallback() { this.draw(); }
 
-  draw() {
+  draw(items, directions) {
     if (!this.isConnected || !this.config || !this._hass) return;
     if (!this.form) {
       this.form = document.createElement("ha-form");
@@ -107,19 +122,13 @@ class ZtmEditor extends HTMLElement {
       this.append(this.form, attribution());
     }
     const t = translate(this._hass);
-    this.language = this._hass.language;
-    this.items = sources(this._hass);
+    this.items = items ?? sources(this._hass);
+    directions ??= this.directions();
+    this.optionsKey = JSON.stringify([this._hass.language, this.items, directions]);
     const ids = this.config.entities;
     this.stops = [...new Set(this.items.filter(s => ids.includes(s.id)).map(s => s.stop))];
     const stops = new Map(this.items.map(s => [s.stop, s.name]));
     const lines = this.items.filter(s => !this.stops.length || this.stops.includes(s.stop));
-    const directions = new Set([this.config.direction]);
-    for (const id of ids) {
-      const attrs = this._hass.states[id]?.attributes || {};
-      for (const [key, value] of Object.entries(attrs)) {
-        if (key.endsWith(", Headsign") && value && value !== "No service") directions.add(value);
-      }
-    }
     const select = (name, options, multiple) => ({ name, selector: { select: { options, multiple, mode: "dropdown" } } });
     this.form.hass = this._hass;
     this.form.computeLabel = field => t[field.name];
@@ -127,7 +136,7 @@ class ZtmEditor extends HTMLElement {
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
       select("entities", lines.map(s => ({ value: s.id, label: s.line + " · " + s.name })), true),
-      select("direction", [{value: "*", label: t.all}, ...[...directions].filter(Boolean).map(value => ({ value, label: value }))], false),
+      select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
       { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "slider" } } },
       ...fields.slice(5, 12).map(name => ({ name, selector: { boolean: {} } })),
     ];
@@ -161,7 +170,9 @@ const warsaw = new Intl.DateTimeFormat("sv-SE", {
 // The legacy sensor supplies a timestamp for the first departure and Warsaw
 // wall times for the next three. Anchor day labels to the first departure,
 // even when HA hasn't refreshed the sensor yet at midnight.
-function nextInstant(first, attributes, label) {
+function nextInstant(first, attributes, label, previous) {
+  const instant = attributes[label + ", Departure Timestamp"];
+  if (instant) return Date.parse(instant);
   const day = attributes[label + ", Departure Day"];
   const firstDay = attributes["Upcoming, Departure Day"];
   const time = attributes[label + ", Departure Time"];
@@ -171,10 +182,10 @@ function nextInstant(first, attributes, label) {
   const date = warsaw.format(first).slice(0, 10);
   const local = Date.parse(date + "T" + time + ":00Z") + delta * 86400000;
   // Match Warsaw's summer or winter offset. A skipped spring hour has no
-  // match. The existing timetable chooses the first occurrence in autumn.
+  // match. Legacy rows must stay in chronological order across a fold.
   for (const offset of [2, 1]) {
     const candidate = local - offset * 3600000;
-    if (warsaw.format(candidate) === new Date(local).toISOString().slice(0, 16).replace("T", " ")) {
+    if (candidate >= previous && warsaw.format(candidate) === new Date(local).toISOString().slice(0, 16).replace("T", " ")) {
       return candidate;
     }
   }
@@ -203,13 +214,29 @@ function sensorRows(entity, sensor, now) {
   const line = String(attrs["Line, Number"] || "");
   if (!line || !Number.isFinite(first)) return null;
   const rows = [];
+  let previous = first;
   for (const label of ["Upcoming", "Next 1", "Next 2", "Next 3"]) {
-    const at = label === "Upcoming" ? first : nextInstant(first, attrs, label);
-    if (at >= now && at >= first) {
+    const at = label === "Upcoming" ? first : nextInstant(first, attrs, label, previous);
+    if (!(at >= previous)) continue;
+    previous = at;
+    if (at >= now) {
       rows.push({ entity, line, at, headsign: attrs[label + ", Headsign"] || "" });
     }
   }
   return rows;
+}
+
+function mergedRows(entity, sensor, scheduled, page, options, now) {
+  if (options.realtime === false || !(page?.expires > now) || !page.rows.length) return scheduled;
+  // Match before filtering so an early or cancelled trip cannot reappear as scheduled.
+  const live = predictedRows(entity, sensor.attributes, page.rows, options, now);
+  const remaining = [...scheduled];
+  for (const dep of page.rows) {
+    const planned = Date.parse(dep.scheduled);
+    const index = remaining.findIndex(row => row.at === planned && row.headsign === dep.headsign);
+    if (index >= 0) remaining.splice(index, 1);
+  }
+  return live.concat(remaining);
 }
 
 export function board(states, entities, limit, now, options = {}, pages = new Map()) {
@@ -221,14 +248,9 @@ export function board(states, entities, limit, now, options = {}, pages = new Ma
       unavailable = true;
       continue;
     }
-    const page = pages.get(entity);
-    if (options.realtime !== false && page?.expires > now && page.rows.length) {
-      rows.push(...predictedRows(entity, sensor.attributes, page.rows, options, now));
-      continue;
-    }
     const scheduled = sensorRows(entity, sensor, now);
-    if (scheduled) rows.push(...scheduled);
-    else unavailable = true;
+    if (!scheduled) unavailable = true;
+    rows.push(...mergedRows(entity, sensor, scheduled ?? [], pages.get(entity), options, now));
   }
   rows.sort((a, b) => a.at - b.at);
   return { rows: rows.filter(r => !options.direction || r.headsign === options.direction).slice(0, limit), unavailable };

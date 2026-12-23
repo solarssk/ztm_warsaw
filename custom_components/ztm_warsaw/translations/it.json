@@ -145,7 +145,7 @@
       "old_api_retired": "La vecchia API della città di Varsavia non funziona più. Ottieni un token su dane.um.warszawa.pl/pl/key-api e inseriscilo al posto della vecchia chiave.",
       "no_lines": "Oggi nessuna linea ferma a questa fermata. Scegline un’altra.",
       "cannot_load_lines": "Non è stato possibile caricare le linee di questa fermata. Riprova oppure torna indietro e inserisci i numeri tu.",
-      "no_stop_found": "Nessuna fermata corrisponde. Prova un’altra parte del nome o l’ID della fermata.",
+      "no_stop_found": "Nessuna fermata trovata. Prova con un’altra parte del nome.",
       "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome.",
       "no_match": "Nessuna partenza corrisponde alla ricerca. Controlla il nome e il numero della fermata o scegline un’altra.",
       "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
@@ -154,6 +154,7 @@
       "reauth_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
       "unknown": "Si è verificato un errore sconosciuto.",
       "already_configured": "La linea selezionata è già configurata per questo punto di fermata.",
+      "stop_added_transitous": "La fermata è stata aggiunta alla linea esistente.",
       "stop_added": "La fermata è stata aggiunta alla configurazione esistente della linea. Utilizzerà le credenziali salvate per quella linea. Per modificarle, scegli **Configura**.",
       "reconfigure_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
       "reuse_rejected": "La città non ha accettato quel token per questa linea. Incolla invece un token.",
@@ -430,7 +431,7 @@
         "cannot_load_stops": "Non è stato possibile caricare l’elenco delle fermate, quindi inserisci tu i numeri (e controlla la chiave o il token se continua a fallire).",
         "old_api_retired": "La vecchia API della città di Varsavia non funziona più. Ottieni un token su dane.um.warszawa.pl/pl/key-api e inseriscilo al posto della vecchia chiave.",
         "choose_a_stop": "Scegli una fermata oppure seleziona «Conosco i numeri».",
-        "no_stop_found": "Nessuna fermata corrisponde. Prova un’altra parte del nome o l’ID della fermata.",
+        "no_stop_found": "Nessuna fermata trovata. Prova con un’altra parte del nome.",
         "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome.",
         "no_match": "Nessuna partenza corrisponde alla ricerca. Controlla il nome e il numero della fermata o scegline un’altra.",
         "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
