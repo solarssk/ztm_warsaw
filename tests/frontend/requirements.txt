@@ -1,0 +1,2 @@
+# Only the isolated browser test uses this wheel. Upgrade with the bootstrap in lovelace.mjs.
+home-assistant-frontend==20261125.7 --hash=sha256:2b39eb9d0d38b666a9b793fc3943f9da1437c30af509e4e266cc5beb0c4760c5

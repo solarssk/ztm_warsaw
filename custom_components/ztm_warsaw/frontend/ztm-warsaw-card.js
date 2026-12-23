@@ -42,33 +42,33 @@ const messages = {
 };
 
 const defaults = {
-  title: "", limit: 5, compact: false, fixed_height: true, realtime: true, show_cancelled: true,
+  title: "", limit: 5, compact: false, fixed_height: true, show_tomorrow: true, realtime: true, show_cancelled: true,
   show_plan: true, icons: true, colors: true, walking: true, direction: "",
 };
 
 const labels = {
-  en: "Title|Stops|Lines|Destination|Departures|Compact layout|Show live predictions|Show cancelled trips|Show scheduled times|Transport icons|Line colours|Allow for walking time|All destinations|Data sources|Cancelled|On time|Live data unavailable|Select a departure sensor|Appearance|Predictions|Fixed height",
-  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów|Wygląd|Prognozy|Stała wysokość",
-  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen|Darstellung|Prognosen|Feste Höhe",
-  fr: "Titre|Arrêts|Lignes|Direction|Nombre de départs|Affichage compact|Afficher les prévisions en temps réel|Afficher les départs supprimés|Afficher les horaires prévus|Icônes de transport|Couleurs des lignes|Tenir compte du trajet à pied|Toutes les directions|Sources des données|Supprimé|À l’heure|Prévisions indisponibles|Sélectionnez un capteur de départs|Apparence|Prévisions|Hauteur fixe",
-  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas|Aspecto|Previsiones|Altura fija",
-  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze|Aspetto|Previsioni|Altezza fissa",
-  uk: "Заголовок|Зупинки|Маршрути|Напрямок|Кількість відправлень|Компактний вигляд|Показувати прогнози в реальному часі|Показувати скасовані рейси|Показувати час за розкладом|Значки транспорту|Кольори маршрутів|Урахувати час до зупинки|Усі напрямки|Джерела даних|Скасовано|Вчасно|Прогнози недоступні|Виберіть сенсор відправлень|Вигляд|Прогнози|Фіксована висота",
-  ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений|Внешний вид|Прогнозы|Фиксированная высота",
+  en: "Title|Stops|Lines|Destination|Departures|Compact layout|Show live predictions|Show cancelled trips|Show scheduled times|Transport icons|Line colours|Allow for walking time|All destinations|Data sources|Cancelled|On time|Live data unavailable|Select a departure sensor|Appearance|Predictions|Fixed height|Include tomorrow’s departures|That’s all for today|No matching departures|No matching departures today",
+  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów|Wygląd|Prognozy|Stała wysokość|Pokaż też jutrzejsze odjazdy|Na dziś to już wszystko|Brak pasujących odjazdów|Brak pasujących odjazdów na dziś",
+  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen|Darstellung|Prognosen|Feste Höhe|Morgige Abfahrten anzeigen|Für heute war’s das|Keine passenden Abfahrten|Heute keine passenden Abfahrten",
+  fr: "Titre|Arrêts|Lignes|Direction|Nombre de départs|Affichage compact|Afficher les prévisions en temps réel|Afficher les départs supprimés|Afficher les horaires prévus|Icônes de transport|Couleurs des lignes|Tenir compte du trajet à pied|Toutes les directions|Sources des données|Supprimé|À l’heure|Prévisions indisponibles|Sélectionnez un capteur de départs|Apparence|Prévisions|Hauteur fixe|Inclure les départs de demain|C’est tout pour aujourd’hui|Aucun départ correspondant|Aucun départ correspondant aujourd’hui",
+  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas|Aspecto|Previsiones|Altura fija|Incluir las salidas de mañana|Por hoy no hay más salidas|No hay salidas que coincidan|Hoy no hay salidas que coincidan",
+  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze|Aspetto|Previsioni|Altezza fissa|Includi le partenze di domani|Per oggi è tutto|Nessuna partenza corrispondente|Nessuna partenza corrispondente per oggi",
+  uk: "Заголовок|Зупинки|Маршрути|Напрямок|Кількість відправлень|Компактний вигляд|Показувати прогнози в реальному часі|Показувати скасовані рейси|Показувати час за розкладом|Значки транспорту|Кольори маршрутів|Урахувати час до зупинки|Усі напрямки|Джерела даних|Скасовано|Вчасно|Прогнози недоступні|Виберіть сенсор відправлень|Вигляд|Прогнози|Фіксована висота|Показувати й завтрашні відправлення|На сьогодні це все|Немає відповідних відправлень|На сьогодні немає відповідних відправлень",
+  ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений|Внешний вид|Прогнозы|Фиксированная высота|Показывать и завтрашние отправления|На сегодня всё|Нет подходящих отправлений|Сегодня нет подходящих отправлений",
 };
 
 const hints = {
-  en: "Reduce the space between departures.|Show the type of vehicle on wider cards.|Colour each badge by line type.|Use live estimates when available.|Keep cancelled trips without a countdown.|Show the original time beside a changed departure.|Hide trips you cannot reach on foot in time.|Reserve space for the selected number of departures.",
-  pl: "Zmniejsza odstępy między odjazdami.|Na szerszej karcie pokazuje rodzaj pojazdu.|Kolor numeru zależy od rodzaju linii.|Uwzględnia prognozy, gdy są dostępne.|Zostawia odwołane kursy bez odliczania.|Obok zmienionej godziny pokazuje przekreśloną godzinę z rozkładu.|Ukrywa kursy, na które nie zdążysz dojść.|Zachowuje miejsce na wybraną liczbę odjazdów.",
-  de: "Verringert den Abstand zwischen den Abfahrten.|Zeigt auf breiteren Karten das Verkehrsmittel an.|Die Farbe kennzeichnet die Linienart.|Nutzt Echtzeitprognosen, wenn sie verfügbar sind.|Zeigt ausgefallene Fahrten ohne Countdown an.|Zeigt bei Änderungen auch die ursprüngliche Abfahrtszeit an.|Blendet Fahrten aus, die du zu Fuß nicht mehr erreichst.|Hält Platz für die gewählte Anzahl an Abfahrten frei.",
-  es: "Reduce el espacio entre salidas.|Muestra el tipo de vehículo en tarjetas anchas.|El color indica el tipo de línea.|Usa las previsiones en tiempo real cuando estén disponibles.|Mantiene los viajes cancelados sin cuenta atrás.|Si cambia la hora, muestra también la hora prevista inicialmente.|Oculta las salidas a las que no llegarás a pie.|Reserva espacio para el número de salidas elegido.",
-  fr: "Réduit l’espace entre les départs.|Indique le mode de transport sur les cartes larges.|La couleur indique le type de ligne.|Utilise les prévisions en temps réel si elles sont disponibles.|Affiche les départs supprimés sans compte à rebours.|Si l’heure change, affiche aussi l’heure initialement prévue.|Masque les départs que vous ne pouvez plus rejoindre à pied.|Réserve la place pour le nombre de départs choisi.",
-  it: "Riduce lo spazio tra le partenze.|Mostra il tipo di mezzo nelle schede più larghe.|Il colore indica il tipo di linea.|Usa le previsioni in tempo reale quando disponibili.|Mostra le corse soppresse senza conto alla rovescia.|Se l’orario cambia, mostra anche quello inizialmente previsto.|Nasconde le corse che non fai in tempo a raggiungere a piedi.|Riserva lo spazio per il numero di partenze scelto.",
-  ru: "Уменьшает расстояние между строками.|Показывает вид транспорта на широких карточках.|Цвет номера зависит от типа маршрута.|Использует прогнозы в реальном времени, когда они доступны.|Показывает отменённые рейсы без обратного отсчёта.|При изменении времени показывает и время по расписанию.|Скрывает рейсы, на которые вы не успеете дойти пешком.|Оставляет место для выбранного числа отправлений.",
-  uk: "Зменшує відстань між рядками.|Показує вид транспорту на широких картках.|Колір номера залежить від типу маршруту.|Використовує прогнози в реальному часі, коли вони доступні.|Показує скасовані рейси без зворотного відліку.|Якщо час зміниться, показує також час за розкладом.|Приховує рейси, на які ви не встигнете дійти пішки.|Залишає місце для вибраної кількості відправлень.",
+  en: "Reduce the space between departures.|Show the type of vehicle on wider cards.|Colour each badge by line type.|Use live estimates when available.|Keep cancelled trips without a countdown.|Show the original time beside a changed departure.|Hide trips you cannot reach on foot in time.|Reserve space for the selected number of departures.|Continue the list with tomorrow’s trips after today’s last departure.",
+  pl: "Zmniejsza odstępy między odjazdami.|Na szerszej karcie pokazuje rodzaj pojazdu.|Kolor numeru zależy od rodzaju linii.|Uwzględnia prognozy, gdy są dostępne.|Zostawia odwołane kursy bez odliczania.|Obok zmienionej godziny pokazuje przekreśloną godzinę z rozkładu.|Ukrywa kursy, na które nie zdążysz dojść.|Zachowuje miejsce na wybraną liczbę odjazdów.|Po ostatnim kursie kontynuuj listę odjazdami na jutro.",
+  de: "Verringert den Abstand zwischen den Abfahrten.|Zeigt auf breiteren Karten das Verkehrsmittel an.|Die Farbe kennzeichnet die Linienart.|Nutzt Echtzeitprognosen, wenn sie verfügbar sind.|Zeigt ausgefallene Fahrten ohne Countdown an.|Zeigt bei Änderungen auch die ursprüngliche Abfahrtszeit an.|Blendet Fahrten aus, die du zu Fuß nicht mehr erreichst.|Hält Platz für die gewählte Anzahl an Abfahrten frei.|Nach der letzten Fahrt heute folgen die Abfahrten von morgen.",
+  es: "Reduce el espacio entre salidas.|Muestra el tipo de vehículo en tarjetas anchas.|El color indica el tipo de línea.|Usa las previsiones en tiempo real cuando estén disponibles.|Mantiene los viajes cancelados sin cuenta atrás.|Si cambia la hora, muestra también la hora prevista inicialmente.|Oculta las salidas a las que no llegarás a pie.|Reserva espacio para el número de salidas elegido.|Después de la última salida de hoy, muestra las de mañana.",
+  fr: "Réduit l’espace entre les départs.|Indique le mode de transport sur les cartes larges.|La couleur indique le type de ligne.|Utilise les prévisions en temps réel si elles sont disponibles.|Affiche les départs supprimés sans compte à rebours.|Si l’heure change, affiche aussi l’heure initialement prévue.|Masque les départs que vous ne pouvez plus rejoindre à pied.|Réserve la place pour le nombre de départs choisi.|Après le dernier départ du jour, afficher ceux de demain.",
+  it: "Riduce lo spazio tra le partenze.|Mostra il tipo di mezzo nelle schede più larghe.|Il colore indica il tipo di linea.|Usa le previsioni in tempo reale quando disponibili.|Mostra le corse soppresse senza conto alla rovescia.|Se l’orario cambia, mostra anche quello inizialmente previsto.|Nasconde le corse che non fai in tempo a raggiungere a piedi.|Riserva lo spazio per il numero di partenze scelto.|Dopo l’ultima corsa di oggi, mostra le partenze di domani.",
+  ru: "Уменьшает расстояние между строками.|Показывает вид транспорта на широких карточках.|Цвет номера зависит от типа маршрута.|Использует прогнозы в реальном времени, когда они доступны.|Показывает отменённые рейсы без обратного отсчёта.|При изменении времени показывает и время по расписанию.|Скрывает рейсы, на которые вы не успеете дойти пешком.|Оставляет место для выбранного числа отправлений.|После последнего рейса за сегодня показывать завтрашние рейсы.",
+  uk: "Зменшує відстань між рядками.|Показує вид транспорту на широких картках.|Колір номера залежить від типу маршруту.|Використовує прогнози в реальному часі, коли вони доступні.|Показує скасовані рейси без зворотного відліку.|Якщо час зміниться, показує також час за розкладом.|Приховує рейси, на які ви не встигнете дійти пішки.|Залишає місце для вибраної кількості відправлень.|Після останнього рейсу сьогодні показувати завтрашні рейси.",
 };
 
-const switches = ["compact", "icons", "colors", "realtime", "show_cancelled", "show_plan", "walking", "fixed_height"];
+const switches = ["compact", "icons", "colors", "realtime", "show_cancelled", "show_plan", "walking", "fixed_height", "show_tomorrow"];
 
 function switchHints(hass) {
   const values = (hints[hass.language?.split("-")[0]] || hints.en).split("|");
@@ -77,7 +77,8 @@ function switchHints(hass) {
 
 const fields = ["title", "stops", "entities", "direction", "limit", "compact", "realtime",
   "show_cancelled", "show_plan", "icons", "colors", "walking", "all", "credits", "cancelled",
-  "onTime", "offline", "select", "appearance", "predictions", "fixed_height"];
+  "onTime", "offline", "select", "appearance", "predictions", "fixed_height",
+  "show_tomorrow", "finished", "noMatch", "noMatchToday"];
 
 function translate(hass) {
   const values = (labels[hass.language?.split("-")[0]] || labels.en).split("|");
@@ -183,7 +184,7 @@ class ZtmEditor extends HTMLElement {
     const groups = element("div", "groups");
     this.headings = new Map();
     for (const [name, keys] of [
-      ["appearance", ["title", "compact", "fixed_height", "icons", "colors"]],
+      ["appearance", ["title", "compact", "fixed_height", "show_tomorrow", "icons", "colors"]],
       ["predictions", ["realtime", "show_cancelled", "show_plan", "walking"]],
     ]) {
       const section = element("details", name);
@@ -475,6 +476,15 @@ const styles = `
     .compact .fixed { --ztm-row:56px; }
     .fixed .ztm-entry { flex:0 1 var(--ztm-row); box-sizing:border-box; padding-block:0; align-content:center; }
     .fixed .status { flex:none; padding-block:3px; font-size:13px; overflow-wrap:anywhere; }
+    .day-end { display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:6px; min-height:104px; text-align:center; font-weight:500; line-height:1.35; }
+    .fixed .day-end { flex:1; min-height:0; }
+    .day-end ha-icon { color:var(--secondary-text-color); --mdc-icon-size:26px; }
+    .day-end small { color:var(--secondary-text-color); font-size:14px; font-weight:400;
+      font-variant-numeric:tabular-nums; }
+    .day-end.short { min-height:48px; display:grid; grid-template-columns:auto minmax(0,auto);
+      align-content:center; gap:0 10px; text-align:start; font-size:14px; }
+    .day-end.short ha-icon { grid-row:1 / 3; --mdc-icon-size:21px; }
     .fixed .status:only-child { margin-block:auto; text-align:center; }
     .fixed .ztm-entry:focus-visible { outline-offset:-2px; }
     .ztm-entry:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
@@ -755,16 +765,15 @@ class ZtmWarsawCard extends HTMLElement {
     if (!this.isConnected || !this.config || !this._hass) return;
     const now = Date.now();
     const { entities, limit } = this.config;
-    const { rows, unavailable } = board(this._hass.states, entities, limit, now, this.config, this.pages);
+    const { rows: upcoming, unavailable } = board(this._hass.states, entities, limit, now, this.config, this.pages);
+    const today = localDate(now);
+    const rows = this.config.show_tomorrow ? upcoming : upcoming.filter(row => localDate(row.at) === today);
     const t = translate(this._hass);
     const nodes = [];
     this.#applyLayout();
     const focused = this.shadowRoot.activeElement;
-    const status = this.statusText(rows.length, unavailable, t);
-    if (status) {
-      setText(this.status, status);
-      nodes.push(this.status);
-    }
+    const notice = this.notice(rows, upcoming, unavailable, now, t);
+    if (notice) nodes.push(notice);
     if (this.failed) {
       setText(this.offline, t.offline);
       nodes.push(this.offline);
@@ -774,16 +783,67 @@ class ZtmWarsawCard extends HTMLElement {
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
     }
-    const wake = Math.min(rows.length ? now + 60001 - now % 60000 : Infinity,
+    const wake = Math.min(this.nextTick(now, rows.length, upcoming.length),
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
 
-  statusText(count, unavailable, t) {
-    if (!this.config.entities.length) return t.select;
-    if (count && !unavailable) return "";
+  nextTick(now, visible, upcoming) {
+    if (visible) return now + 60001 - now % 60000;
+    if (!upcoming) return Infinity;
+    // A hidden next-day row only needs to wake at Warsaw midnight. The UTC
+    // offset there is the same at 00:00 UTC, before either DST transition.
+    const midnight = Date.parse(tomorrowInWarsaw(now) + "T00:00Z");
+    const hour = Number(warsaw.format(midnight).slice(-5, -3));
+    return midnight - hour * 3600000;
+  }
+
+  notice(rows, upcoming, unavailable, now, t) {
+    const { entities, direction, show_tomorrow: continuous } = this.config;
     const language = this._hass.language?.split("-")[0];
-    return (messages[language] ?? messages.en)[Number(unavailable)];
+    const strings = messages[language] ?? messages.en;
+    if (!entities.length) setText(this.status, t.select);
+    else if (unavailable) setText(this.status, strings[1]);
+    else if (rows.length || this.failed) return null;
+    else if (direction || this.hasWalk()) setText(this.status, continuous ? t.noMatch : t.noMatchToday);
+    else if (this.dayFinished(now)) return this.endOfDay(upcoming[0], t);
+    else setText(this.status, continuous ? strings[0] : t.noMatchToday);
+    return this.status;
+  }
+
+  hasWalk() {
+    // Scheduled sensors already exclude departures inside the walk to the stop.
+    return this.config.entities.some(id => Number(this._hass.states[id].attributes?.["Walking time, Minutes"]) > 0);
+  }
+
+  dayFinished(now) {
+    const tomorrow = tomorrowInWarsaw(now);
+    return this.config.entities.every(id => {
+      const { state, attributes } = this._hass.states[id];
+      if (state === "unknown") return attributes?.["Upcoming, Headsign"] === "No service";
+      return localDate(Date.parse(state)) === tomorrow;
+    });
+  }
+
+  endOfDay(next, t) {
+    if (!this.finished) {
+      this.finished = element("div", "day-end");
+      this.moon = element("ha-icon", "");
+      this.moon.icon = "mdi:weather-night";
+      this.moon.ariaHidden = "true";
+      this.goodnight = element("span", "");
+      this.nextDay = element("small", "");
+    }
+    const layout = this.config.fixed_height && this.config.limit === 1 ? "day-end short" : "day-end";
+    if (this.finished.className !== layout) this.finished.className = layout;
+    setText(this.goodnight, t.finished);
+    const nodes = [this.moon, this.goodnight];
+    if (next && !next.cancelled) {
+      setText(this.nextDay, tomorrowLabel(this._hass.language) + " · " + warsaw.format(next.at).slice(-5));
+      nodes.push(this.nextDay);
+    }
+    reconcile(this.finished, nodes);
+    return this.finished;
   }
 
   departures(rows, now, t) {

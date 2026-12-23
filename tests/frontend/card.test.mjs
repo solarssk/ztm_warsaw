@@ -542,7 +542,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 8);
+    assert.equal(new Set(hints).size, 9);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -722,7 +722,7 @@ test("reserve the chosen number of rows through departures, outages and filters 
   assert.ok(card.content.text().includes("Departure data unavailable"));
   card.hass = {states:{demo:{state:"unknown"}}};
   reserved(0);
-  assert.ok(card.content.text().includes("No more departures"));
+  assert.ok(card.content.text().includes("No matching departures"));
   card.hass = {states};
   card.setConfig({...base,limit:2});
   assert.equal(card.content.style.getPropertyValue("--ztm-slots"),"2");
@@ -756,4 +756,60 @@ test("Lovelace owns layout before connection and can change it without collapsin
     assert.equal(card.content.className, "departures");
     assert.equal(card.layout, "grid");
   }
+});
+
+test("today-only mode wakes at Warsaw midnight and keeps the first estimated time", async t => {
+  const before = Date.parse("2026-12-31T22:58Z");
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:before});
+  const scheduled = "2026-12-31T23:10Z";
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"pl",states:{demo:sensor("N00",scheduled)},callWS:async () => ({
+    age:0,rows:[{scheduled,estimated:"2026-12-31T23:12Z",headsign:"Test A"}],
+  })};
+  card.setConfig({entity:"demo",show_tomorrow:false,limit:1});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,0);
+  assert.equal(card.content.text(),"Na dziś to już wszystko Jutro · 00:12");
+  assert.equal(card.content.children[0].className,"day-end short");
+  assert.equal(card.content.querySelectorAll("ha-icon")[0].icon,"mdi:weather-night");
+  card.setConfig({entity:"demo",realtime:false,show_tomorrow:false});
+  assert.equal(card.content.text(),"Na dziś to już wszystko Jutro · 00:10");
+  assert.equal(card.content.children[0].className,"day-end");
+  t.mock.timers.tick(120001);
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(card.content.text().includes("10 min"));
+  assert.ok(!card.content.text().includes("Jutro"));
+});
+
+test("only a confirmed end of service can show the moon, never a filter, outage or hidden cancellation time", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const empty = {state:"unknown",attributes:{"Upcoming, Headsign":"No service","Line, Number":"N00"}};
+  const base = {entities:["a","b"],realtime:false};
+  const isFinished = () => card.content.text().includes("That’s all for today");
+  card.hass = {states:{a:empty,b:empty}};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(isFinished());
+  assert.equal(card.content.querySelectorAll("small").length,0);
+  card.setConfig({...base,direction:"Test"});
+  assert.equal(card.content.text(),"No matching departures");
+  card.setConfig({...base,show_tomorrow:false});
+  card.hass = {states:{a:empty,b:{...empty,attributes:{...empty.attributes,"Walking time, Minutes":5}}}};
+  assert.equal(card.content.text(),"No matching departures today");
+  card.hass = {states:{a:empty,b:{state:"unavailable"}}};
+  assert.equal(card.content.text(),"Departure data unavailable");
+  card.hass = {states:{a:empty,b:empty},callWS:async()=>{throw new Error("offline");}};
+  card.setConfig({...base,realtime:true,show_tomorrow:false});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.text(),"Live data unavailable");
+  card.hass = {...card._hass,callWS:async()=>({age:0,rows:[{scheduled:at(1440),cancelled:true}]})};
+  await card.refresh();
+  assert.ok(isFinished());
+  assert.equal(card.content.querySelectorAll("small").length,0);
 });
