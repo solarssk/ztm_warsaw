@@ -274,7 +274,8 @@ async def test_departed_line_cannot_reuse_a_poll_while_another_stays(runtime, mo
     leave = feed.subscribe(lambda: "151", MagicMock())
     other = feed.subscribe(lambda: "152", MagicMock())
     await asyncio.sleep(0)
-    assert feed.has_polled("151") and feed.has_polled("152")
+    assert feed.has_polled("151")
+    assert feed.has_polled("152")
     clock[0] = 30
     request = asyncio.create_task(feed.poll())
     await asyncio.sleep(0)
