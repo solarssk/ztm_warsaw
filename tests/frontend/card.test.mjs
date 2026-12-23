@@ -7,7 +7,10 @@ import test from "node:test";
 class Element extends EventTarget {
   children = [];
   dataset = {};
-  style = {};
+  style = {
+    getPropertyValue(key) { return this[key] ?? ""; },
+    setProperty(key, value) { this[key] = value; },
+  };
   classList = { add: name => { this.className += " " + name; } };
   attachShadow() { this.shadowRoot = new Element(); }
   querySelectorAll(tag) { return this.all().filter(n => n.tag === tag); }
@@ -373,6 +376,10 @@ test("native editor changes one field at a time without closing groups or droppi
     new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
   for (const invalid of [undefined,0,1.2,21]) change("limit",invalid);
   assert.equal(editor.config.limit, 4);
+  const fixed = editor.forms.get("fixed_height");
+  assert.equal(fixed.computeLabel(fixed.schema[0]), "Stała wysokość");
+  assert.equal(fixed.data.fixed_height, true);
+  change("fixed_height", false);
   change("limit", 6);
   change("compact", true);
   assert.equal(editor.config.direction, "Test A");
@@ -380,6 +387,7 @@ test("native editor changes one field at a time without closing groups or droppi
   assert.equal(editor.config.direction, "");
   change("title", "Test B");
   assert.equal(editor.config.limit, 6);
+  assert.equal(editor.config.fixed_height, false);
   assert.equal(editor.config.icons, false);
   assert.equal(editor.config.compact, true);
   assert.deepEqual(editor.config.entities, ["demo"]);
@@ -534,7 +542,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 7);
+    assert.equal(new Set(hints).size, 8);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -688,4 +696,39 @@ test("a delay crossing midnight moves the day label and keeps an unfamiliar rout
   assert.equal(button.text(),"X01 Test A 9 min +5 min 23:58 Jutro 00:03");
   card.setConfig({entity:"demo",show_plan:false});
   assert.equal(button.text(),"X01 Test A 9 min +5 min Jutro 00:03");
+});
+
+test("reserve the chosen number of rows through departures, outages and filters without fake trips", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  card.hass = {states};
+  t.after(() => card.disconnectedCallback());
+  const base = {entity:"demo",limit:4,realtime:false};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  const reserved = count => {
+    assert.equal(card.content.className, "departures fixed");
+    assert.equal(card.content.style.getPropertyValue("--ztm-slots"), "4");
+    assert.equal(card.content.querySelectorAll("button").length, count);
+  };
+  reserved(2);
+  card.setConfig({...base,title:"Test",compact:true,direction:"Test B"});
+  reserved(1);
+  assert.equal(card.frame.className,"card-content compact");
+  assert.ok(!card.content.querySelectorAll("h2").length);
+  card.hass = {states:{demo:{state:"unavailable"}}};
+  reserved(0);
+  assert.ok(card.content.text().includes("Departure data unavailable"));
+  card.hass = {states:{demo:{state:"unknown"}}};
+  reserved(0);
+  assert.ok(card.content.text().includes("No more departures"));
+  card.hass = {states};
+  card.setConfig({...base,limit:2});
+  assert.equal(card.content.style.getPropertyValue("--ztm-slots"),"2");
+  card.setConfig({...base,fixed_height:false});
+  assert.equal(card.content.className,"departures");
+  assert.equal(card.content.querySelectorAll("button").length,2);
+  card.setConfig({entities:[]});
+  assert.equal(card.content.className,"departures");
 });
