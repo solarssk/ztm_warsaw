@@ -734,7 +734,8 @@ class ZtmWarsawCard extends HTMLElement {
     return { columns: 12, min_columns: 6, max_columns: 12 };
   }
 
-  layout() {
+  // Lovelace assigns the public layout property before it connects the card.
+  #applyLayout() {
     const { compact, fixed_height: fixed, entities, limit, title } = this.config;
     const frame = compact ? "card-content compact" : "card-content";
     if (this.frame.className !== frame) this.frame.className = frame;
@@ -757,7 +758,7 @@ class ZtmWarsawCard extends HTMLElement {
     const { rows, unavailable } = board(this._hass.states, entities, limit, now, this.config, this.pages);
     const t = translate(this._hass);
     const nodes = [];
-    this.layout();
+    this.#applyLayout();
     const focused = this.shadowRoot.activeElement;
     const status = this.statusText(rows.length, unavailable, t);
     if (status) {

@@ -732,3 +732,28 @@ test("reserve the chosen number of rows through departures, outages and filters 
   card.setConfig({entities:[]});
   assert.equal(card.content.className,"departures");
 });
+
+test("Lovelace owns layout before connection and can change it without collapsing the board", t => {
+  t.mock.method(Date, "now", () => now);
+  for (const layout of [undefined, "masonry", "section"]) {
+    const card = document.createElement("ztm-warsaw-card");
+    t.after(() => card.disconnectedCallback());
+    card.setConfig({entity:"demo", limit:4, realtime:false});
+    card.hass = {states};
+    // hui-card sets all three properties, even if layout is undefined.
+    card.layout = layout;
+    card.preview = false;
+    card.editMode = false;
+    card.isConnected = true;
+    card.connectedCallback();
+    const rows = () => card.shadowRoot.querySelectorAll("button");
+    assert.equal(rows().length, 2);
+    assert.equal(card.layout, layout);
+    assert.equal(card.content.className, "departures fixed");
+    card.layout = "grid";
+    card.setConfig({entity:"demo", limit:4, realtime:false, fixed_height:false});
+    assert.equal(rows().length, 2);
+    assert.equal(card.content.className, "departures");
+    assert.equal(card.layout, "grid");
+  }
+});
