@@ -45,6 +45,9 @@ async function smoke() {
   const host = document.createElement("hui-card");
   host.hass = hass;
   const config = {type:"custom:ztm-warsaw-card",entities:Object.keys(states),limit:4};
+  const pin = "geo_location.test";
+  states[pin] = {state:"1", attributes:{"Trip ID":"example", "Position time":time(0), Line:"101", "Vehicle number":"TEST"}};
+  data["sensor.a"].rows[0].gps = {entity:pin, trip:"example"};
   host.config = config;
   document.body.append(host);
   for (const width of [320, 520]) {
@@ -61,6 +64,7 @@ async function smoke() {
       check(visible(row) && row.offsetHeight >= 44 && row.scrollWidth <= row.clientWidth + 1, "Invisible or clipped row");
       check(visible(row.querySelector(".ztm-direction")) && visible(row.querySelector(".clock")), "Missing direction or clock");
     }
+    check(visible(rows[0].querySelector(".gps")) && !rows[1].querySelector(".gps"), "GPS leaked to an estimate");
     check(rows[1].textContent.includes("Tomorrow"), "Missing next-day label");
     check(visible(rows[0].querySelector(".last-today")), "Missing final departure in continuous mode");
     const height = shell.offsetHeight;
@@ -86,7 +90,14 @@ async function smoke() {
   const tile = await settle(host);
   const target = tile.querySelector(".tile-button");
   check(visible(target) && target.offsetHeight >= 44 && target.offsetHeight <= 56, "Tile does not fit one grid row");
-  check(target.scrollWidth <= target.clientWidth + 1 && visible(target.querySelector(".tile-time")), "Clipped tile");
+  check(tile.querySelector("ha-card").offsetHeight <= 56, "Tile shell exceeds the grid row");
+  const countdown = target.querySelector(".tile-time");
+  check(target.scrollWidth <= target.clientWidth + 1 && visible(countdown), "Clipped tile");
+  check(countdown.scrollWidth <= countdown.clientWidth + 1, "Clipped countdown");
+  check(visible(target.querySelector(".gps")), "Missing tile GPS");
+  host.hass = {...hass, states:{...states, [pin]:undefined}};
+  await settle(host);
+  check(!target.querySelector(".gps"), "Stale tile GPS");
   target.click();
   const dialog = tile.querySelector("ha-dialog");
   check(customElements.get("ha-dialog") && dialog?.open, "HA trip dialog did not open");

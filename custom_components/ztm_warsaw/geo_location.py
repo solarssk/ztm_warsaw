@@ -366,6 +366,14 @@ class LineVehicles:
             self._fleet_unsub = None
         self._pins.clear()
 
+    def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
+        """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
+        if not isinstance(self._feed, GPSFeed):
+            return self._feed.details_of(self._line, vehicle.number)
+        if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id):
+            return {"Trip ID": vehicle.trip_id}
+        return {}
+
     @callback
     def _update(self) -> None:
         """Bring the pins in line with the vehicles the feed holds for this line."""
@@ -377,12 +385,7 @@ class LineVehicles:
         fresh = []
         for number, vehicle in now.items():
             planned = self._planned(vehicle.trip_id or vehicle.brigade)
-            if isinstance(self._feed, GPSFeed):
-                # A vehicle can start another trip while a card still holds its previous page.
-                matched = vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id)
-                details = {"Trip ID": vehicle.trip_id} if matched else {}
-            else:
-                details = self._feed.details_of(self._line, number)
+            details = self._details_for(vehicle)
             if number in self._pins:
                 self._pins[number].move(vehicle, planned, details)
             else:

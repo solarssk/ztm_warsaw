@@ -331,3 +331,13 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
     geo_location._forget_vehicles(hass, entry, set())
     registry.async_remove.assert_called_once_with(pin.entity_id)
     devices.async_remove_device.assert_called_once_with("test")
+
+
+def test_map_must_drop_the_trip_link_when_a_second_vehicle_claims_it(runtime):
+    hass, feed, _ = runtime
+    vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    feed._positions = (vehicle,)
+    assert pins._details_for(vehicle) == {"Trip ID": TRIP}
+    feed._positions = (vehicle, replace(vehicle, number="OTHER"))
+    assert pins._details_for(vehicle) == {}

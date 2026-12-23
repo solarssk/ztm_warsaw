@@ -228,10 +228,10 @@ class ZtmEditor extends HTMLElement {
       ...switches.map(name => ({ name, selector: { boolean: {} } })),
     ];
     const data = { ...this.config, direction: this.config.direction || "*", stops: this.stops };
-    const boardOnly = ["limit","title","fixed_height","compact","icons","show_plan","show_cancelled"];
+    const boardOnly = new Set(["limit","title","fixed_height","compact","icons","show_plan","show_cancelled"]);
     for (const field of schema) {
       const form = this.forms.get(field.name);
-      form.hidden = field.name === "navigation_path" ? !data.tile : data.tile && boardOnly.includes(field.name);
+      form.hidden = field.name === "navigation_path" ? !data.tile : data.tile && boardOnly.has(field.name);
       form.hass = this._hass;
       form.computeLabel = item => t[item.name];
       form.computeHelper = item => helpers[item.name] || "";
@@ -502,7 +502,7 @@ const styles = `
     .pair strong { font-weight:600; }
     .stop, .no-pin { color:var(--secondary-text-color); font-size:14px; padding-bottom:12px; }
     .no-pin { padding:8px 0; }
-    ha-card .tile { padding:0; }
+    ha-card .card-content.tile { padding:0; }
     .tile-button { display:grid; grid-template-columns:auto minmax(0,1fr); align-content:center;
       gap:2px 9px; width:100%; height:calc(var(--row-height,56px) - 2px); padding:0 10px;
       background:transparent; color:inherit; border:0; font:inherit; text-align:start; cursor:pointer; }
@@ -511,8 +511,9 @@ const styles = `
     .tile-button .ztm-direction { grid-area:1/2; font-size:14px; }
     .tile-meta { display:flex; align-items:center; gap:5px; font-size:12px; line-height:17px;
       white-space:nowrap; overflow:hidden; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+    .tile-time { overflow:hidden; text-overflow:ellipsis; }
     .tile-meta .early, .tile-meta .late { font-size:11px; padding-inline:3px; }
-    @container (max-width:215px) {
+    @container (max-width:235px) {
       .tile-button { padding-inline:7px; column-gap:6px; }
       .tile-meta .early, .tile-meta .late { display:none; }
     }
@@ -896,13 +897,14 @@ class ZtmWarsawCard extends HTMLElement {
     const { rows: upcoming, unavailable } = board(this._hass.states, entities, Infinity, now, this.config, this.pages);
     const today = localDate(now);
     const todayRows = upcoming.filter(row => localDate(row.at) === today);
-    const rows = (this.config.show_tomorrow ? upcoming : todayRows).slice(0, limit);
+    const visible = this.config.show_tomorrow ? upcoming : todayRows;
+    const rows = visible.slice(0, limit);
     const next = upcoming.find(row => !row.cancelled && localDate(row.at) > today);
     const t = translate(this._hass);
     this.#applyLayout();
     const focused = this.shadowRoot.activeElement;
     const nodes = this.config.tile ?
-      this.tileNodes((this.config.show_tomorrow ? upcoming : todayRows).find(r => !r.cancelled), unavailable, now, t) :
+      this.tileNodes(visible.find(r => !r.cancelled), unavailable, now, t) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, limit);
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
