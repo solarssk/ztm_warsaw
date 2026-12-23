@@ -15,6 +15,11 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
 - **Check timetable attributes**: Brigade and city route numbers are unavailable, and first and last departures refer to the Warsaw calendar day.
 
+### Added
+
+- **Departure tile**: See the next departure in one row and tap it to open your chosen dashboard view.
+- **Trip details**: Tap a departure to compare times and see the vehicle on a map when its GPS position is confirmed.
+
 ### Changed
 
 - **Map pins**: Vehicle names and settings survive GPS interruptions and line reloads.

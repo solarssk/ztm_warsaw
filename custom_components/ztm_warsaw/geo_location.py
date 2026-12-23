@@ -377,7 +377,12 @@ class LineVehicles:
         fresh = []
         for number, vehicle in now.items():
             planned = self._planned(vehicle.trip_id or vehicle.brigade)
-            details = {} if isinstance(self._feed, GPSFeed) else self._feed.details_of(self._line, number)
+            if isinstance(self._feed, GPSFeed):
+                # A vehicle can start another trip while a card still holds its previous page.
+                matched = vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id)
+                details = {"Trip ID": vehicle.trip_id} if matched else {}
+            else:
+                details = self._feed.details_of(self._line, number)
             if number in self._pins:
                 self._pins[number].move(vehicle, planned, details)
             else:

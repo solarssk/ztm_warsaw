@@ -80,6 +80,21 @@ async function smoke() {
     check(root.querySelector("ha-card").offsetHeight === height, "Empty state resized the card");
   }
 
+  document.body.style.width = "196px";
+  host.preview = false;
+  host.config = {...config, tile:true};
+  const tile = await settle(host);
+  const target = tile.querySelector(".tile-button");
+  check(visible(target) && target.offsetHeight >= 44 && target.offsetHeight <= 56, "Tile does not fit one grid row");
+  check(target.scrollWidth <= target.clientWidth + 1 && visible(target.querySelector(".tile-time")), "Clipped tile");
+  target.click();
+  const dialog = tile.querySelector("ha-dialog");
+  check(customElements.get("ha-dialog") && dialog?.open, "HA trip dialog did not open");
+  await dialog.updateComplete;
+  check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
+  dialog.open = false;
+  document.body.style.width = "420px";
+
   // Multi-select pickers obtain translations from the surrounding HA application.
   document.addEventListener("context-request", event => {
     if (event.context === "hassInternationalization") event.callback(hass);

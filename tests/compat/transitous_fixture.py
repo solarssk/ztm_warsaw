@@ -89,6 +89,7 @@ async def exercise_gps(hass, entry, entity_id):
         assert round(float(distance.state)) == 111
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
+        assert pins[0].attributes['Trip ID'] == 'synthetic'
         registry = er.async_get(hass)
         pin_id = pins[0].entity_id
         registry.async_update_entity(pin_id, name="Test pin")
