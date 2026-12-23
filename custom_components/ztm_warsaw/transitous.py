@@ -139,14 +139,15 @@ async def async_board(
     return parse_board(payload, stop_id, station=station)
 
 
-async def async_nearby(hass: HomeAssistant, lat: float, lon: float) -> list[dict[str, Any]]:
+async def async_nearby(hass: HomeAssistant, lat: float, lon: float, *, area: bool = False) -> list[dict[str, Any]]:
     """Find individual stops around a public boarding place without grouping opposite poles."""
+    dy, dx = (0.0065, 0.0105) if area else (0.0015, 0.0025)
     payload = await _request(
         hass,
         "https://api.transitous.org/api/v6/map/stops",
         {
-            "min": f"{lat - 0.0015:.6f},{lon - 0.0025:.6f}",
-            "max": f"{lat + 0.0015:.6f},{lon + 0.0025:.6f}",
+            "min": f"{lat - dy:.6f},{lon - dx:.6f}",
+            "max": f"{lat + dy:.6f},{lon + dx:.6f}",
             "grouped": "false",
         },
     )
@@ -171,3 +172,28 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
             return await response.json()
     except (aiohttp.ClientError, TimeoutError, ValueError):
         raise TransitousError("Transitous request failed") from None
+
+async def async_search(hass: HomeAssistant, query: str) -> list[dict[str, Any]]:
+    """Search transport stops near Warsaw without sending a user's home location."""
+    rows = await _request(hass, "https://api.transitous.org/api/v1/geocode", {
+        "text": query, "type": "STOP", "language": "pl", "numResults": "40",
+        "min": "51.85,20.35", "max": "52.65,21.65",
+    })
+    if not isinstance(rows, list) or not all(isinstance(item, dict) for item in rows):
+        raise TransitousError("Invalid stop search")
+    return rows
+
+
+async def async_schedule(hass: HomeAssistant, ident: str, station: bool, start: datetime, end: datetime) -> BoardPage:
+    """Get the entire requested window, including infrequent lines, in scheduled order."""
+    params = {
+        "stopId": ident, "time": start.astimezone(UTC).isoformat(timespec="seconds"),
+        "window": str(int((end - start).total_seconds())), "n": "1", "realtimeMode": "OFF",
+    }
+    if not station:
+        params.update(radius="0", exactRadius="true")
+    payload = await _request(hass, _URL, params)
+    if not isinstance(payload, dict) or not isinstance(place := payload.get("place"), dict) or place.get("stopId") != ident:
+        raise TransitousError("Wrong timetable location")
+    page = parse_board(payload, ident, station=station)
+    return BoardPage(tuple(d for d in page.departures if start <= d.scheduled < end), None)

@@ -18,6 +18,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
+from .board import Stop
+from .transitous import TransitousError
 from .client import key_kind
 from .const import CONF_API_KEY, CONF_DEPARTURES, CONF_LINE, DOMAIN, NEXT_DEPARTURES
 from .coordinator import store_key
@@ -254,3 +256,36 @@ async def _copy_store(hass: HomeAssistant, entry_id: str, subentry_id: str, *, r
         if reset_flags:
             stored = {**stored, "api_error": False, "rejections": 0}
         await new.async_save(stored)
+
+
+async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit) -> Stop | None:
+    """Carry the last known public boarding place forward without calling either city host.
+
+    Old numeric IDs have no inverse in Transitous. Keep the IDs for entity continuity
+    and ask for an explicit new match if the old installation saved no usable location.
+    """
+    sub = entry.subentries.get(unit.subentry_id) if unit.subentry_id else None
+    if sub and isinstance(saved := sub.data.get("transitous"), dict):
+        try:
+            return Stop.from_sensor(saved)
+        except TransitousError:
+            return None
+    cached = await Store[dict[str, Any]](hass, 1, store_key(unit.ref)).async_load()
+    if not isinstance(cached, dict) or not isinstance(cached.get("answers"), list):
+        return None
+    for answer in reversed(cached["answers"]):
+        info = answer.get("stop_info") if isinstance(answer, dict) else None
+        if not isinstance(info, dict):
+            continue
+        attrs = {
+            "Stop, Name": info.get("nazwa_zespolu") or "", "Stop, Number": unit.stop_nr,
+            "Line, Number": unit.line, "Stop, Latitude": info.get("szer_geo"), "Stop, Longitude": info.get("dlug_geo"),
+        }
+        try:
+            stop = Stop.from_sensor(attrs)
+        except TransitousError:
+            continue
+        if sub:
+            hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "transitous": attrs})
+        return stop
+    return None

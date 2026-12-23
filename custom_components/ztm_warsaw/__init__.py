@@ -14,6 +14,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from homeassistant.setup import async_when_setup
 
+from . import const
+from .timetable import TransitousSource
+from .migration import async_stop_location
 from .card import async_register_card
 from .const import DOMAIN, KEY_PORTAL_URL, PLATFORMS, legacy_api_retired
 from .client import StopCatalogue, ZTMStopClient, key_kind, user_agent
@@ -81,21 +84,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         return False  # said in the log, without the key
     units = stop_units(entry)
 
-    session = async_get_clientsession(hass)
-    agent = await user_agent(hass)
     catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
 
     built: dict[str | None, StopRuntime] = {}
     for unit in units:
-        client = ZTMStopClient(
-            session=session,
-            user_agent=agent,
-            catalogue=catalogue,
-            api_key=unit.api_key,
-            stop_id=unit.stop_id,
-            stop_number=unit.stop_nr,
-            line=unit.line,
-        )
+        client: TransitousSource | ZTMStopClient
+        if const.TRANSITOUS_ONLY:
+            location = await async_stop_location(hass, entry, unit)
+            client = TransitousSource(hass, location, unit.line)
+        else:
+            client = ZTMStopClient(
+                session=async_get_clientsession(hass), user_agent=await user_agent(hass), catalogue=catalogue,
+                api_key=unit.api_key, stop_id=unit.stop_id, stop_number=unit.stop_nr, line=unit.line,
+            )
         coordinator = ZTMStopCoordinator(
             hass=hass,
             client=client,
@@ -276,6 +277,10 @@ def _legacy_severity() -> ir.IssueSeverity:
 def _update_legacy_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """A notice (Repairs, can be dismissed) for an entry that still uses a key of the City's old API: it works, but the
     City publishes no date for its end and the token of the new API is its current service. Configure changes the key."""
+    if const.TRANSITOUS_ONLY:
+        ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{entry.entry_id}")
+        ir.async_delete_issue(hass, DOMAIN, merged_keys_issue_id(entry.entry_id))
+        return
     api_key = entry_api_key(entry)
     issue_id = f"legacy_key_{entry.entry_id}"
     units = stop_units(entry)

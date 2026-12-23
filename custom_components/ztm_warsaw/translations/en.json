@@ -113,6 +113,22 @@
         "data": {
           "token": "Token"
         }
+      },
+      "search": {
+        "title": "Transitous",
+        "data": {
+          "query": "Stop name"
+        }
+      },
+      "boarding": {
+        "data": {
+          "stop": "Where do you board?"
+        }
+      },
+      "route": {
+        "data": {
+          "line": "Line and destination"
+        }
       }
     },
     "error": {
@@ -130,7 +146,9 @@
       "no_lines": "No line stops at that stop today. Pick another stop.",
       "cannot_load_lines": "The lines at that stop could not be loaded. Try again, or go back and enter the numbers yourself.",
       "no_stop_found": "No stop matches that. Try another part of the name, or the stop ID.",
-      "too_many_matches": "Too many stops match that. Type a bit more of the name."
+      "too_many_matches": "Too many stops match that. Type a bit more of the name.",
+      "no_match": "No matching departures. Check the stop name and number or try another stop.",
+      "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
     },
     "abort": {
       "reauth_successful": "The new credentials have been saved and the configuration reloaded.",
@@ -138,7 +156,8 @@
       "already_configured": "The selected line is already configured for this stop point.",
       "stop_added": "The stop has been added to the existing line configuration. It will use the credentials saved for that line. To change them, choose **Configure**.",
       "reconfigure_successful": "The new credentials have been saved and the configuration reloaded.",
-      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead."
+      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead.",
+      "manage_stops": "Open the stop’s settings to change the walking time or find the stop again. No API key is needed."
     }
   },
   "options": {
@@ -187,7 +206,8 @@
     },
     "abort": {
       "unknown": "An unknown error occurred.",
-      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead."
+      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead.",
+      "manage_stops": "Open the stop’s settings to change the walking time or find the stop again. No API key is needed."
     }
   },
   "entity": {
@@ -359,7 +379,8 @@
           "title": "Walking time to {stop}",
           "description": "Enter how many minutes it takes you to walk to the stop. The sensor will skip departures that leave before you can reach the stop. Enter 0 to ignore walking time.",
           "data": {
-            "walking_time": "Walking time (minutes)"
+            "walking_time": "Walking time (minutes)",
+            "remap": "Find this stop again in Transitous"
           }
         },
         "manual": {
@@ -383,6 +404,17 @@
           "data": {
             "stop": "Stop"
           }
+        },
+        "search": {
+          "title": "Transitous",
+          "data": {
+            "query": "Stop name"
+          }
+        },
+        "boarding": {
+          "data": {
+            "stop": "Where do you board?"
+          }
         }
       },
       "error": {
@@ -399,12 +431,14 @@
         "old_api_retired": "The City of Warsaw's old API no longer works. Get a token at dane.um.warszawa.pl/pl/key-api and enter it instead of the old key.",
         "choose_a_stop": "Pick a stop, or tick “I know the numbers”.",
         "no_stop_found": "No stop matches that. Try another part of the name, or the stop ID.",
-        "too_many_matches": "Too many stops match that. Type a bit more of the name."
+        "too_many_matches": "Too many stops match that. Type a bit more of the name.",
+        "no_match": "No matching departures. Check the stop name and number or try another stop.",
+        "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
       },
       "abort": {
         "already_configured": "The selected line is already configured for this stop point.",
         "unknown": "An unknown error occurred.",
-        "reconfigure_successful": "The walking time was saved."
+        "reconfigure_successful": "The stop settings have been saved."
       }
     }
   },

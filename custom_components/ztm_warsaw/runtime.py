@@ -11,6 +11,7 @@ from typing import TypedDict
 
 from homeassistant.config_entries import ConfigEntry
 
+from .timetable import TransitousSource
 from .client import ZTMStopClient
 from .coordinator import ZTMStopCoordinator
 
@@ -19,7 +20,7 @@ class StopRuntime(TypedDict):
     """The running parts of one stop: its coordinator (the timetable) and its client (the City)."""
 
     coordinator: ZTMStopCoordinator
-    client: ZTMStopClient
+    client: ZTMStopClient | TransitousSource
 
 
 class LineRuntime(TypedDict):

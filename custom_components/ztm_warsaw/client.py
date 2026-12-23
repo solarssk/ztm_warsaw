@@ -23,6 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from . import const
 from .const import DOMAIN, REPOSITORY_URL, legacy_api_retired
 from .models import ZTMDepartureData, ZTMDepartureDataReading, service_date_at
 
@@ -579,6 +580,8 @@ class ZTMStopClient:
     async def _attempt(self, url: str, params: dict[str, Any] | None, expect_json: bool, method: str, json_body: dict[str, Any] | None,
                        headers: dict[str, str] | None, wrap: bool, attempt: int, limit: int) -> Any:
         """One request. The answer, None for a failure that is final, or _RETRY for a 5xx worth another try."""
+        if const.TRANSITOUS_ONLY:
+            raise ZTMApiError("City transport disabled")
         if self._user_agent:  # says which software asks (name, version, repository), never who
             headers = {**(headers or {}), "User-Agent": self._user_agent}
         async with (

@@ -113,6 +113,22 @@
         "data": {
           "token": "Token"
         }
+      },
+      "search": {
+        "title": "Transitous",
+        "data": {
+          "query": "Name der Haltestelle"
+        }
+      },
+      "boarding": {
+        "data": {
+          "stop": "Wo steigen Sie ein?"
+        }
+      },
+      "route": {
+        "data": {
+          "line": "Linie und Fahrtziel"
+        }
       }
     },
     "error": {
@@ -130,7 +146,9 @@
       "no_lines": "Heute hält an dieser Haltestelle keine Linie. Wähle eine andere.",
       "cannot_load_lines": "Die Linien dieser Haltestelle konnten nicht geladen werden. Versuche es erneut oder geh zurück und gib die Nummern selbst ein.",
       "no_stop_found": "Nichts gefunden. Versuche einen anderen Teil des Namens oder die Haltestellen-ID.",
-      "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein."
+      "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein.",
+      "no_match": "Keine passenden Abfahrten gefunden. Prüfen Sie den Namen und die Nummer oder wählen Sie eine andere Haltestelle.",
+      "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuchen Sie es später erneut."
     },
     "abort": {
       "reauth_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
@@ -138,7 +156,8 @@
       "already_configured": "Die gewählte Linie ist für diese Halteposition bereits eingerichtet.",
       "stop_added": "Die Haltestelle wurde zur bestehenden Konfiguration der Linie hinzugefügt. Sie verwendet die für diese Linie gespeicherten Zugangsdaten. Du kannst sie unter **Konfigurieren** ändern.",
       "reconfigure_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
-      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
+      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein.",
+      "manage_stops": "In den Einstellungen der Haltestelle können Sie die Gehzeit ändern oder erneut nach der Haltestelle suchen. Sie benötigen keinen API-Schlüssel."
     }
   },
   "options": {
@@ -187,7 +206,8 @@
     },
     "abort": {
       "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
+      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein.",
+      "manage_stops": "In den Einstellungen der Haltestelle können Sie die Gehzeit ändern oder erneut nach der Haltestelle suchen. Sie benötigen keinen API-Schlüssel."
     }
   },
   "entity": {
@@ -359,7 +379,8 @@
           "title": "Gehzeit zu {stop}",
           "description": "Gib an, wie viele Minuten du zu Fuß zur Haltestelle brauchst. Der Sensor überspringt Abfahrten, die du in dieser Zeit nicht mehr erreichen kannst. Mit 0 wird die Gehzeit nicht berücksichtigt.",
           "data": {
-            "walking_time": "Gehzeit (Minuten)"
+            "walking_time": "Gehzeit (Minuten)",
+            "remap": "Diese Haltestelle erneut in Transitous suchen"
           }
         },
         "manual": {
@@ -383,6 +404,17 @@
           "data": {
             "stop": "Haltestelle"
           }
+        },
+        "search": {
+          "title": "Transitous",
+          "data": {
+            "query": "Name der Haltestelle"
+          }
+        },
+        "boarding": {
+          "data": {
+            "stop": "Wo steigen Sie ein?"
+          }
         }
       },
       "error": {
@@ -399,12 +431,14 @@
         "old_api_retired": "Die alte API der Stadt Warschau funktioniert nicht mehr. Hole dir ein Token unter dane.um.warszawa.pl/pl/key-api und gib es statt des alten Schlüssels ein.",
         "choose_a_stop": "Wähle eine Haltestelle oder setze den Haken bei „Ich kenne die Nummern“.",
         "no_stop_found": "Nichts gefunden. Versuche einen anderen Teil des Namens oder die Haltestellen-ID.",
-        "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein."
+        "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein.",
+        "no_match": "Keine passenden Abfahrten gefunden. Prüfen Sie den Namen und die Nummer oder wählen Sie eine andere Haltestelle.",
+        "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuchen Sie es später erneut."
       },
       "abort": {
         "already_configured": "Die gewählte Linie ist für diese Halteposition bereits eingerichtet.",
         "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-        "reconfigure_successful": "Die Gehzeit wurde gespeichert."
+        "reconfigure_successful": "Die Einstellungen der Haltestelle wurden gespeichert."
       }
     }
   },

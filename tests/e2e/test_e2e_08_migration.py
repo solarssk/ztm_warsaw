@@ -402,3 +402,31 @@ async def test_e2e_33_what_a_cut_short_run_left_on_a_line_with_no_legacy_entry_l
     assert env.device_registry.async_get(leftover.id) is None
     assert await Store(env.hass, 1, store_key(old.entry_id)).async_load() is None
     assert find_devices(env.device_registry, {(DOMAIN, "line_151_7009_01")}), "the stop's own device stays"
+
+
+async def test_transitous_migration_uses_cached_pole_and_preserves_registry(env):
+    from custom_components.ztm_warsaw.coordinator import store_key
+    from tests.compat.transitous_fixture import respond
+
+    (old,) = await _as_1_1_x_left_them(env, line="151", api_key=DEFAULT_TOKEN)
+    old_ids = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)}
+    assert old_ids
+    info = {"nazwa_zespolu": "Test", "szer_geo": "52.23", "dlug_geo": "21.01"}
+    await Store(env.hass, 1, store_key(old.entry_id)).async_save({"answers": [{"stop_info": info}]})
+    before = len(env.city.calls)
+    with (
+        patch("custom_components.ztm_warsaw.const.TRANSITOUS_ONLY", True),
+        patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond),
+    ):
+        await _restart(env)
+        assert old.state is ConfigEntryState.LOADED
+        assert env.state().attributes["Upcoming, Headsign"] == "Test destination"
+        (stop,) = old.subentries.values()
+        assert stop.unique_id == "7009_01"
+        assert stop.data["transitous"]["Stop, Number"] == "01"
+        assert await env.hass.config_entries.async_reload(old.entry_id)
+        await env.settle()
+        assert env.state().attributes["Stop, ID"] == "7009"
+        assert env.state().attributes["Upcoming, Brigade"] == "Not available"
+        assert len(env.city.calls) == before
+        assert {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)} == old_ids

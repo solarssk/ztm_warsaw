@@ -10,7 +10,7 @@ rules:
     comment: The integration has no actions (services).
   appropriate-polling:
     status: done
-    comment: The timetable is fetched once an hour and again when the City has replaced it (03:06); the sensors wake up at the next departure instead of polling. The optional vehicle distance and the vehicles on the map share one poll every 30 seconds per token (the distance only while a next departure is near), slower after a failure.
+    comment: A scheduled window is shared for an hour per stop. Visible cards share live requests for a minute.
   brands:
     status: done
     comment: The icon and the logo are in the Home Assistant brands repository (custom_integrations/ztm_warsaw) and also shipped in brand/ (Home Assistant 2026.3 and newer read them from there).
@@ -53,10 +53,10 @@ rules:
     status: done
   test-before-configure:
     status: done
-    comment: The key and the stop are checked with the City before anything is saved.
+    comment: The wizard checks the exact boarding place and line in Transitous.
   test-before-setup:
     status: done
-    comment: A City that does not answer at the first load makes Home Assistant retry (ConfigEntryNotReady); a rejected key asks for a new one.
+    comment: Home Assistant retries when the provider is unavailable.
   unique-config-entry:
     status: done
     comment: A line is one entry, a stop is unique within the integration (unique ID of the stop).
@@ -72,7 +72,7 @@ rules:
     status: done
   entity-unavailable:
     status: done
-    comment: The sensors are unavailable when the City did not answer with a timetable; the Status sensor stays available and says why.
+    comment: Timetable failures make the departure sensor unavailable.
   integration-owner:
     status: done
   log-when-unavailable:
@@ -81,10 +81,11 @@ rules:
   parallel-updates:
     status: done
   reauthentication-flow:
-    status: done
+    status: exempt
+    comment: Transitous does not require credentials.
   test-coverage:
     status: done
-    comment: 97 % of the code, 100 % of the flows.
+    comment: The active provider has offline tests on minimum and current Core.
   # Gold
   devices:
     status: done
@@ -115,14 +116,14 @@ rules:
     comment: The Examples page of the wiki starts with the ideas people use it for.
   dynamic-devices:
     status: exempt
-    comment: The City has no list of the stops of a line, so the integration never discovers a stop; the user adds each one as a subentry, and the line reloads to take it (within a second or two), as Home Assistant does for any change a user makes to a config entry. A removed stop's device can be deleted from its page.
+    comment: Adding and removing a stop refreshes its line.
   entity-category:
     status: done
   entity-device-class:
     status: done
   entity-disabled-by-default:
     status: done
-    comment: The calendar, the next departures and the diagnostic sensor are off by default; the vehicles of a line on the map, and with them the vehicle distance sensors, exist only when the line's option is switched on, and are on from the start.
+    comment: The calendar and the diagnostic sensor are disabled by default.
   entity-translations:
     status: done
     comment: The names of all entities and the states of the Status sensor are translated. The entity ID is made from the English name, so it does not depend on the language.

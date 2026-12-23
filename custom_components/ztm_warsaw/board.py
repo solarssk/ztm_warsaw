@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -32,9 +33,9 @@ class Stop:
             lat, lon = float(attrs["Stop, Latitude"]), float(attrs["Stop, Longitude"])
             name, pole = str(attrs["Stop, Name"]), str(attrs["Stop, Number"])
             line = str(attrs["Line, Number"])
-            if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and pole.isdigit()):
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
                 raise ValueError
-            return cls(lat, lon, name, pole.zfill(2), line.startswith("S") and line[1:].isdigit())
+            return cls(lat, lon, name, pole.zfill(2), pole[0].isalpha() or pole == "00" or (line.startswith("S") and line[1:].isdigit()))
         except (ValueError, KeyError, TypeError):
             raise api.TransitousError("Stop metadata unavailable") from None
 
@@ -45,12 +46,12 @@ class Stop:
             try:
                 metres = distance_m(self.lat, self.lon, float(item["lat"]), float(item["lon"]))
                 name = str(item["name"]).casefold()
-                if self.station:
+                if self.station and not self.pole[0].isalpha():
                     ident = item.get("parentId")
                     matches = name == self.name.casefold() and metres <= 150
                     prefix = "pl-Polish-Trains_"
                 else:
-                    ident = item["stopId"]
+                    ident = item.get("parentId") if self.station else item["stopId"]
                     matches = name == f"{self.name} {self.pole}".casefold() and metres <= 35
                     prefix = "pl-Warszawa_"
                 if matches and isinstance(ident, str) and ident.startswith(prefix):
@@ -82,30 +83,65 @@ class Boards:
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
         self._locks: dict[Stop, asyncio.Lock] = {}
+        self._schedules: dict[Stop, tuple[float, datetime, api.BoardPage]] = {}
         self._blocked_until = 0.0
 
     async def get(self, hass: HomeAssistant, stop: Stop) -> tuple[api.BoardPage, float]:
-        """Coalesce simultaneous requests and return the page with its actual age in seconds."""
-        async with self._locks.setdefault(stop, asyncio.Lock()):
-            now = monotonic()
+        """Fetch current estimates for visible cards only."""
+        return await self._load(hass, stop, None)
+
+    async def timetable(self, hass: HomeAssistant, stop: Stop, start: datetime, end: datetime) -> api.BoardPage:
+        """Share a scheduled window across sensors and calendars at this pole."""
+        page, _ = await self._load(hass, stop, (start, end))
+        return page
+
+    def _cached(self, stop: Stop, now: float, window: tuple[datetime, datetime] | None) -> tuple[api.BoardPage, float] | None:
+        """Keep live estimates for a minute and today's schedule for at most one hour."""
+        if window is None:
             cached = self._pages.get(stop)
             if cached and now - cached[0] < 60:
                 return cached[1], now - cached[0]
+        else:
+            saved = self._schedules.get(stop)
+            if saved and saved[1] == window[0] and now - saved[0] < 3600:
+                return saved[2], now - saved[0]
+        return None
+
+    async def _resolve(self, hass: HomeAssistant, stop: Stop, now: float) -> str:
+        """Provider IDs can change with each timetable build. Revalidate daily."""
+        saved = self._locations.get(stop)
+        if saved and now - saved[0] < 86400:
+            return saved[1]
+        ident = stop.resolve(await api.async_nearby(hass, stop.lat, stop.lon))
+        self._locations[stop] = (now, ident)
+        return ident
+
+    async def _load(self, hass: HomeAssistant, stop: Stop, window: tuple[datetime, datetime] | None) -> tuple[api.BoardPage, float]:
+        """Coalesce simultaneous requests and return the page with its actual age in seconds."""
+        async with self._locks.setdefault(stop, asyncio.Lock()):
+            now = monotonic()
+            if cached := self._cached(stop, now, window):
+                return cached
             if now < self._blocked_until:
                 raise api.TransitousError("Provider cooling down")
             try:
-                saved = self._locations.get(stop)
-                if saved and now - saved[0] < 86400:
-                    ident = saved[1]
+                ident = await self._resolve(hass, stop, now)
+                if window is None:
+                    page = await api.async_board(hass, ident, station=stop.station)
+                    self._pages[stop] = (monotonic(), page)
                 else:
-                    ident = stop.resolve(await api.async_nearby(hass, stop.lat, stop.lon))
-                    self._locations[stop] = (now, ident)
-                page = await api.async_board(hass, ident, station=stop.station)
+                    page = await api.async_schedule(hass, ident, stop.station, *window)
+                    self._schedules[stop] = (monotonic(), window[0], page)
             except api.RateLimited as err:
                 self._blocked_until = max(self._blocked_until, monotonic() + _retry_seconds(err.retry_after))
                 raise
             except api.TransitousError:
                 self._locations.pop(stop, None)
                 raise
-            self._pages[stop] = (monotonic(), page)
             return page, 0.0
+
+
+def shared_boards(hass: HomeAssistant) -> Boards:
+    """Use one location cache, request lock and rate limit per Home Assistant instance."""
+    boards: Boards = hass.data.setdefault("ztm_warsaw_boards", Boards())
+    return boards

@@ -8,6 +8,8 @@ file is also the first thing to read when that job goes red; see CONTRIBUTING.md
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -27,11 +29,20 @@ async def city(socket_enabled):
     fake = FakeCity()
     await fake.start()
     try:
-        with route_to_fake_city(fake):
+        with route_to_fake_city(fake), patch("custom_components.ztm_warsaw.const.TRANSITOUS_ONLY", False):
             yield fake
         assert not fake.blocked, f"code under test tried to leave the sandbox: {fake.blocked}"
     finally:
         await fake.stop()
+
+
+async def test_transitous_without_token(hass, enable_custom_integrations):
+    from tests.compat.transitous_fixture import install
+
+    entry, entity_id = await install(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(entity_id).attributes["Upcoming, Headsign"] == "Test destination"
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_the_config_flow_creates_an_entry_that_loads(hass, enable_custom_integrations, city):

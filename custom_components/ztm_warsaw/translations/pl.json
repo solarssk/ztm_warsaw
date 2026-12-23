@@ -113,6 +113,22 @@
         "data": {
           "token": "Token"
         }
+      },
+      "search": {
+        "title": "Transitous",
+        "data": {
+          "query": "Nazwa przystanku"
+        }
+      },
+      "boarding": {
+        "data": {
+          "stop": "Z którego przystanku odjeżdżasz?"
+        }
+      },
+      "route": {
+        "data": {
+          "line": "Linia i kierunek"
+        }
       }
     },
     "error": {
@@ -130,7 +146,9 @@
       "no_lines": "Dziś żadna linia nie zatrzymuje się na tym przystanku. Wybierz inny.",
       "cannot_load_lines": "Nie udało się pobrać linii dla tego przystanku. Spróbuj ponownie albo wróć i wpisz numery sam.",
       "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
-      "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy."
+      "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy.",
+      "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
+      "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
     },
     "abort": {
       "reauth_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
@@ -138,7 +156,8 @@
       "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
       "stop_added": "Dodano przystanek do istniejącej konfiguracji linii. Będzie korzystać z zapisanych dla niej danych dostępu. Aby je zmienić, wybierz **Konfiguruj**.",
       "reconfigure_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
-      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
+      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token.",
+      "manage_stops": "W ustawieniach przystanku możesz zmienić czas dojścia lub ponownie wyszukać przystanek. Klucz API nie jest potrzebny."
     }
   },
   "options": {
@@ -187,7 +206,8 @@
     },
     "abort": {
       "unknown": "Wystąpił nieznany błąd.",
-      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
+      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token.",
+      "manage_stops": "W ustawieniach przystanku możesz zmienić czas dojścia lub ponownie wyszukać przystanek. Klucz API nie jest potrzebny."
     }
   },
   "entity": {
@@ -359,7 +379,8 @@
           "title": "Czas dojścia: {stop}",
           "description": "Podaj, ile minut zajmuje Ci dojście na przystanek. Sensor pominie odjazdy, na które nie zdążysz w tym czasie. Wpisz 0, aby nie uwzględniać czasu dojścia.",
           "data": {
-            "walking_time": "Czas dojścia (min)"
+            "walking_time": "Czas dojścia (min)",
+            "remap": "Wyszukaj ponownie ten przystanek w Transitous"
           }
         },
         "manual": {
@@ -383,6 +404,17 @@
           "data": {
             "stop": "Przystanek"
           }
+        },
+        "search": {
+          "title": "Transitous",
+          "data": {
+            "query": "Nazwa przystanku"
+          }
+        },
+        "boarding": {
+          "data": {
+            "stop": "Z którego przystanku odjeżdżasz?"
+          }
         }
       },
       "error": {
@@ -399,12 +431,14 @@
         "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza.",
         "choose_a_stop": "Wybierz przystanek albo zaznacz „Znam numery”.",
         "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
-        "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy."
+        "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy.",
+        "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
+        "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
       },
       "abort": {
         "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
         "unknown": "Wystąpił nieznany błąd.",
-        "reconfigure_successful": "Zapisano czas dojścia."
+        "reconfigure_successful": "Zapisano ustawienia przystanku."
       }
     }
   },

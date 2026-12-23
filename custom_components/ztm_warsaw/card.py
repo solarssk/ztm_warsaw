@@ -12,7 +12,7 @@ from homeassistant.components.websocket_api.decorators import async_response, we
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
-from .board import Boards, Stop
+from .board import Boards, Stop, shared_boards
 from .const import DOMAIN
 from .transitous import TransitousError
 
@@ -31,13 +31,14 @@ async def async_register_card(hass: HomeAssistant, _component: str) -> None:
     """Register once when HA has a frontend, including when it loads after this integration."""
     from homeassistant.components.frontend import add_extra_js_url
 
-    if _CACHE in hass.data:
+    if hass.data.get(f"{DOMAIN}_card_registered"):
         return
     path = Path(__file__).parent / "frontend" / "ztm-warsaw-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(_URL, str(path), False)])
-    hass.data[_CACHE] = Boards()
+    shared_boards(hass)
     websocket_api.async_register_command(hass, websocket_board)
     add_extra_js_url(hass, _URL)
+    hass.data[f"{DOMAIN}_card_registered"] = True
 
 
 @websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})

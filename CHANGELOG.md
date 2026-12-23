@@ -8,6 +8,16 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ## [Unreleased]
 
+### Adopter action
+
+- **Check your stops**: If a stop could not be matched, open its settings and look it up again by name.
+- **Check vehicle automations**: Transitous has no vehicle GPS, so vehicle pins and distance readings are unavailable.
+- **Check timetable attributes**: Brigade and city route numbers are unavailable, and first and last departures refer to the Warsaw calendar day.
+
+### Changed
+
+- **Timetables without a key**: Use Transitous for stops, scheduled departures and tomorrow’s calendar without a city API token.
+
 ### Added
 
 - **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.

@@ -113,6 +113,22 @@
         "data": {
           "token": "Token"
         }
+      },
+      "search": {
+        "title": "Transitous",
+        "data": {
+          "query": "Nome della fermata"
+        }
+      },
+      "boarding": {
+        "data": {
+          "stop": "Dove sali?"
+        }
+      },
+      "route": {
+        "data": {
+          "line": "Linea e destinazione"
+        }
       }
     },
     "error": {
@@ -130,7 +146,9 @@
       "no_lines": "Oggi nessuna linea ferma a questa fermata. Scegline un’altra.",
       "cannot_load_lines": "Non è stato possibile caricare le linee di questa fermata. Riprova oppure torna indietro e inserisci i numeri tu.",
       "no_stop_found": "Nessuna fermata corrisponde. Prova un’altra parte del nome o l’ID della fermata.",
-      "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome."
+      "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome.",
+      "no_match": "Nessuna partenza corrisponde alla ricerca. Controlla il nome e il numero della fermata o scegline un’altra.",
+      "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
     },
     "abort": {
       "reauth_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
@@ -138,7 +156,8 @@
       "already_configured": "La linea selezionata è già configurata per questo punto di fermata.",
       "stop_added": "La fermata è stata aggiunta alla configurazione esistente della linea. Utilizzerà le credenziali salvate per quella linea. Per modificarle, scegli **Configura**.",
       "reconfigure_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
-      "reuse_rejected": "La città non ha accettato quel token per questa linea. Incolla invece un token."
+      "reuse_rejected": "La città non ha accettato quel token per questa linea. Incolla invece un token.",
+      "manage_stops": "Nelle impostazioni della fermata puoi modificare il tempo a piedi o cercare di nuovo la fermata. Non serve una chiave API."
     }
   },
   "options": {
@@ -187,7 +206,8 @@
     },
     "abort": {
       "unknown": "Si è verificato un errore sconosciuto.",
-      "reuse_rejected": "La città non ha accettato quel token per questa linea. Incolla invece un token."
+      "reuse_rejected": "La città non ha accettato quel token per questa linea. Incolla invece un token.",
+      "manage_stops": "Nelle impostazioni della fermata puoi modificare il tempo a piedi o cercare di nuovo la fermata. Non serve una chiave API."
     }
   },
   "entity": {
@@ -359,7 +379,8 @@
           "title": "Tempo per raggiungere {stop} a piedi",
           "description": "Indica quanti minuti impieghi per raggiungere la fermata a piedi. Il sensore escluderà le partenze che non riusciresti a raggiungere in questo tempo. Inserisci 0 per non tenere conto del tempo di percorrenza a piedi.",
           "data": {
-            "walking_time": "Tempo di percorrenza a piedi (minuti)"
+            "walking_time": "Tempo di percorrenza a piedi (minuti)",
+            "remap": "Cerca di nuovo questa fermata su Transitous"
           }
         },
         "manual": {
@@ -383,6 +404,17 @@
           "data": {
             "stop": "Fermata"
           }
+        },
+        "search": {
+          "title": "Transitous",
+          "data": {
+            "query": "Nome della fermata"
+          }
+        },
+        "boarding": {
+          "data": {
+            "stop": "Dove sali?"
+          }
         }
       },
       "error": {
@@ -399,12 +431,14 @@
         "old_api_retired": "La vecchia API della città di Varsavia non funziona più. Ottieni un token su dane.um.warszawa.pl/pl/key-api e inseriscilo al posto della vecchia chiave.",
         "choose_a_stop": "Scegli una fermata oppure seleziona «Conosco i numeri».",
         "no_stop_found": "Nessuna fermata corrisponde. Prova un’altra parte del nome o l’ID della fermata.",
-        "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome."
+        "too_many_matches": "Troppe fermate corrispondono. Scrivi un po’ di più del nome.",
+        "no_match": "Nessuna partenza corrisponde alla ricerca. Controlla il nome e il numero della fermata o scegline un’altra.",
+        "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
       },
       "abort": {
         "already_configured": "La linea selezionata è già configurata per questo punto di fermata.",
         "unknown": "Si è verificato un errore sconosciuto.",
-        "reconfigure_successful": "Il tempo di percorrenza a piedi è stato salvato."
+        "reconfigure_successful": "Le impostazioni della fermata sono state salvate."
       }
     }
   },

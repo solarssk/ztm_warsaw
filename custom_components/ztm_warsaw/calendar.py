@@ -58,7 +58,7 @@ class ZTMCalendar(ZtmStopEntity, CalendarEntity):
             start=start,
             end=start + EVENT_LENGTH,
             summary=f"{self.coordinator.line} → {headsign}" if headsign else f"{self.coordinator.line}",
-            description=f"Brigade {departure.brygada}" if departure.brygada else None,
+            description=f"Brigade {departure.brygada}" if departure.brygada and departure.brygada != "Not available" else None,
             location=str(stop_name) if stop_name else None,
         )
 

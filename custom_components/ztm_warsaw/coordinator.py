@@ -15,6 +15,8 @@ from datetime import date, datetime, timedelta, timezone
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError
 
+from .timetable import TransitousSource
+from .transitous import TransitousError
 from .const import DOMAIN
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_point_in_utc_time
@@ -56,7 +58,7 @@ def _reason(err: BaseException) -> str:
 class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
     """Holds the timetable of one line at one pole and refreshes it; the sensors and the calendar read it from here."""
 
-    def __init__(self, hass: HomeAssistant, stop_id: str, stop_nr: str, line: str, client: ZTMStopClient, entry_id: str):
+    def __init__(self, hass: HomeAssistant, stop_id: str, stop_nr: str, line: str, client: ZTMStopClient | TransitousSource, entry_id: str):
         """Set up the refresh of the stop (hourly); ``entry_id`` names the answers kept on disk, which the first refresh loads."""
         super().__init__(
             hass,
@@ -97,6 +99,10 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
     async def async_config_entry_first_refresh(self) -> None:
         """First refresh of the entry: a failure or a missing answer within the deadline makes Home Assistant retry the
         setup (ConfigEntryNotReady) instead of leaving an entity that waits for the next hourly refresh."""
+        if isinstance(self.client, TransitousSource):
+            await super().async_config_entry_first_refresh()
+            self._started = True
+            return
         await self._restore()
         if self.client.retired:  # nothing to fetch from the City's old API: hold what was saved, entities say why there is no timetable
             self.start_without_timetable()
@@ -137,7 +143,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
     async def _load_stop_name(self) -> None:
         """The stop's name, once at startup (the client keeps it), on a short leash and never inside the City's update;
         a failure only means the sensors have no name for it."""
-        if in_swap_window(dt_util.utcnow()):
+        if isinstance(self.client, TransitousSource) or in_swap_window(dt_util.utcnow()):
             return
         try:
             async with asyncio.timeout(STOP_NAME_DEADLINE):
@@ -208,7 +214,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
 
     def _schedule_flip_refresh(self) -> None:
         """Ask again at 03:06 Warsaw time, when the update of the API is over (never for the City's old API, which is gone)."""
-        if self.client.retired:
+        if isinstance(self.client, TransitousSource) or self.client.retired:
             return
         self._flip_unsub = async_track_point_in_utc_time(self.hass, self._flip_refresh, next_flip_refresh(dt_util.utcnow()))
 
@@ -261,6 +267,8 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
 
     def is_fresh(self, now: datetime) -> bool:
         """Whether the cached timetable is the one of the service day that ``now`` is in."""
+        if isinstance(self.client, TransitousSource):
+            return self.data is not None and self.last_update_success
         return self.data is not None and self.data.service_date == service_date_at(now)
 
     def known(self) -> list[ZTMDepartureDataReading]:
@@ -371,6 +379,19 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
 
         A rejected key and an answer that is not a timetable are kept apart from a network error: they raise ``ConfigEntryAuthFailed`` or ``UpdateFailed`` instead of bringing the cached timetable back, so that a failure is never shown as an empty or healthy timetable.
         """
+        if isinstance(self.client, TransitousSource):
+            try:
+                data = await self.client.get()
+            except TransitousError as err:
+                self._api_error = True
+                if self._started:
+                    self._retry_soon()
+                raise UpdateFailed("Transitous timetable unavailable") from err
+            self.last_update_success_time = dt_util.utcnow()
+            self._api_error = False
+            self._failures = 0
+            ir.async_delete_issue(self.hass, DOMAIN, silent_issue_id(self._ref))
+            return data
         if in_swap_window(dt_util.utcnow()):
             return self._hold_during_swap()
         _LOGGER.debug("ZTM Coordinator [%s] — fetching new schedule data", self.name)
@@ -415,7 +436,8 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             return
         self._ztm_shutdown_done = True
         try:
-            await self._store.async_save(self._payload())  # also cancels a delayed write that is still pending
+            if not isinstance(self.client, TransitousSource):
+                await self._store.async_save(self._payload())  # also cancels a delayed write that is still pending
         finally:  # a failing write must not leave the 03:06 callback or the coordinator running
             self.data = None
             self._previous = None
