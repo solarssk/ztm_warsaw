@@ -163,6 +163,14 @@
   },
   "options": {
     "step": {
+      "gps": {
+        "title": "Pozycje pojazdów",
+        "description": "Dane GPS ze zbiorkom.live są wspólne dla wszystkich linii. Odległość w linii prostej dotyczy pojazdu z najbliższego kursu według rozkładu. Jeśli brakuje aktualnej pozycji, odległość pozostaje nieznana.",
+        "data": {
+          "gps_map": "Pokaż pojazdy tej linii na mapie",
+          "gps_distance": "Pokaż odległość pojazdu od przystanku"
+        }
+      },
       "init": {
         "title": "Warszawski Transport Publiczny",
         "description": "**Ta konfiguracja korzysta ze starego API m.st. Warszawy ({current}).**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nAby zacząć korzystać z nowego API:\n\n1. Pobierz token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Wklej go w polu poniżej.\n\nUstawienia linii i przystanków zostaną zachowane.",

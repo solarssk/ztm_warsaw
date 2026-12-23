@@ -430,3 +430,38 @@ async def test_transitous_migration_uses_cached_pole_and_preserves_registry(env)
         assert env.state().attributes["Upcoming, Brigade"] == "Not available"
         assert len(env.city.calls) == before
         assert {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)} == old_ids
+
+
+async def test_keyless_upgrade_after_1_2_preserves_identity_and_removes_credentials(hass, enable_custom_integrations):
+    from tests.compat.transitous_fixture import install, respond
+    from custom_components.ztm_warsaw.entries import stop_units
+
+    entry, _ = await install(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    (sub,) = entry.subentries.values()
+    metadata = sub.data["transitous"]
+    hass.config_entries.async_update_subentry(entry, sub, data={
+        "busstop_id": "1234", "busstop_nr": "01", "walking_time": 6, "apiKey": "synthetic",
+    })
+    hass.config_entries.async_update_entry(
+        entry, data={"api_key": "synthetic", "line": "151", "departures": 3},
+        options={"apikey": "synthetic", "show_vehicles": True, "gps_map": False},
+    )
+    await Store(hass, 1, store_key(sub.subentry_id)).async_save({"answers": [{"stop_info": {
+        "nazwa_zespolu": metadata["Stop, Name"], "szer_geo": metadata["Stop, Latitude"], "dlug_geo": metadata["Stop, Longitude"],
+    }}]})
+    with patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond), patch("custom_components.ztm_warsaw.ZTMStopClient") as old:
+        for _ in range(2):
+            await async_migrate_to_lines(hass)
+            assert dict(entry.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
+            assert dict(entry.options) == {"gps_map": False, "gps_distance": True}
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            (unit,) = stop_units(entry)
+            assert unit.subentry_id == sub.subentry_id
+            assert unit.walking_minutes == 6
+            assert unit.api_key == ""
+            assert "apiKey" not in entry.subentries[sub.subentry_id].data
+            assert hass.states.get("sensor.line_151_from_1234_01").attributes["Upcoming, Headsign"] == "Test destination"
+            assert await hass.config_entries.async_unload(entry.entry_id)
+        old.assert_not_called()

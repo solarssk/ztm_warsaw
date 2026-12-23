@@ -1,0 +1,123 @@
+// The only substitutes are the clock, sensor data and the backend connection.
+const errors = [];
+window.addEventListener("error", event => errors.push(event.message || "Resource error"), true);
+window.addEventListener("unhandledrejection", event => errors.push(String(event.reason)));
+
+function check(value, message) {
+  if (!value) throw new Error(message);
+}
+
+async function settle(host) {
+  await host.updateComplete;
+  for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+  check(!errors.length, errors.join("\n"));
+  const card = host.querySelector("ztm-warsaw-card");
+  check(card?.shadowRoot, "Lovelace did not mount the ZTM card");
+  return card.shadowRoot;
+}
+
+function visible(node) {
+  return node?.checkVisibility({ visibilityProperty:true, opacityProperty:true }) &&
+    node.offsetWidth > 0 && node.offsetHeight > 0;
+}
+
+async function smoke() {
+  await import("/panel.js");
+  await globalThis.loadPanel();
+  await import("/card.js");
+  check(customElements.get("hui-card"), "Missing native hui-card");
+  const base = Date.parse("2026-12-30T22:40Z");
+  Date.now = () => base;
+  const time = minutes => new Date(base + minutes * 60000).toISOString();
+  const states = {};
+  const data = {};
+  for (const [id, line, minutes] of [["sensor.a","101",3], ["sensor.b","N01",29]]) {
+    states[id] = {state:time(minutes),attributes:{
+      "Line, Number":line, "Upcoming, Headsign":"Centrum", "Upcoming, Departure Day":"today",
+      "Upcoming, Route ID":"test", "Stop, ID":"TEST", "Stop, Number":"01",
+    }};
+    data[id] = {age:0,rows:[{scheduled:time(minutes),estimated:time(minutes + 2),headsign:"Centrum"}]};
+  }
+  const hass = {
+    language:"en", locale:{language:"en"}, localize:key=>key, config:{}, entities:{},
+    user:{id:"test"}, connection:{}, states, callWS:async message=>data[message.entity_id],
+  };
+  const host = document.createElement("hui-card");
+  host.hass = hass;
+  const config = {type:"custom:ztm-warsaw-card",entities:Object.keys(states),limit:4};
+  host.config = config;
+  document.body.append(host);
+  for (const width of [320, 520]) {
+    document.body.style.width = width + "px";
+    host.layout = "sections";
+    host.preview = false;
+    host.config = {...config};
+    let root = await settle(host);
+    const shell = root.querySelector("ha-card");
+    const rows = [...root.querySelectorAll("button.ztm-entry")];
+    check(visible(shell) && shell.offsetHeight >= 4 * 48, "Collapsed card");
+    check(rows.length === 2, "Expected two departures");
+    for (const row of rows) {
+      check(visible(row) && row.offsetHeight >= 44 && row.scrollWidth <= row.clientWidth + 1, "Invisible or clipped row");
+      check(visible(row.querySelector(".ztm-direction")) && visible(row.querySelector(".clock")), "Missing direction or clock");
+    }
+    check(rows[1].textContent.includes("Tomorrow"), "Missing next-day label");
+    check(visible(rows[0].querySelector(".last-today")), "Missing final departure in continuous mode");
+    const height = shell.offsetHeight;
+    host.layout = "masonry";
+    host.config = {...config, show_tomorrow:false};
+    root = await settle(host);
+    check(root.querySelectorAll("button.ztm-entry").length === 1, "Tomorrow leaked into today");
+    check(root.querySelector("ha-card").offsetHeight === height, "Board moved as departures disappeared");
+    check(visible(root.querySelector(".day-end")) && root.textContent.includes("Last departure today"), "Missing final trip notice");
+    check(root.querySelector(".next-trip").textContent === "N01CentrumTomorrow · 00:11", "Missing next trip details");
+    host.preview = true;
+    host.config = {...config, entities:["sensor.b"], show_tomorrow:false};
+    root = await settle(host);
+    check(visible(root.querySelector(".day-end ha-icon")), "Missing end-of-day icon");
+    check(visible(root.querySelector(".next-trip .destination")) &&
+      root.querySelector(".next-trip").textContent === "N01CentrumTomorrow · 00:11", "Missing first departure tomorrow");
+    check(root.querySelector("ha-card").offsetHeight === height, "Empty state resized the card");
+  }
+
+  // Multi-select pickers obtain translations from the surrounding HA application.
+  document.addEventListener("context-request", event => {
+    if (event.context === "hassInternationalization") event.callback(hass);
+  });
+  const editor = await customElements.get("ztm-warsaw-card").getConfigElement();
+  editor.hass = hass;
+  editor.setConfig(config);
+  document.body.append(editor);
+  const control = editor.shadowRoot.querySelector("ha-form.show_tomorrow");
+  check(control, "Missing day setting");
+  control.closest("details").open = true;
+  await customElements.whenDefined("ha-switch");
+  await control.updateComplete;
+  const findSwitch = parent => {
+    for (const child of parent.querySelectorAll("*")) {
+      if (child.localName === "ha-switch") return child;
+      const found = child.shadowRoot && findSwitch(child.shadowRoot);
+      if (found) return found;
+    }
+  };
+  let toggle;
+  for (let i=0; i<120 && !toggle; i++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (control.shadowRoot) toggle = findSwitch(control.shadowRoot);
+  }
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  check(visible(toggle) && toggle.checked, "Hidden or unchecked native switch");
+  let updated;
+  editor.addEventListener("config-changed", event => { updated = event.detail.config; });
+  toggle.shadowRoot.querySelector("input").click();
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  check(updated?.show_tomorrow === false && updated.entities.length === 2, "HA editor did not save the mode");
+  check(!errors.length, errors.join("\n"));
+}
+
+try {
+  await smoke();
+  await fetch("/result", {method:"POST",body:"pass"});
+} catch (error) {
+  await fetch("/result", {method:"POST",body:String(error.stack || error)});
+}

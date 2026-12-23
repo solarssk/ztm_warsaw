@@ -30,6 +30,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -1012,11 +1013,21 @@ class ZtmWarsawOptionsFlow(KeyChoice, config_entries.OptionsFlow):
         """The step of *Configure* for an entry with an old (UUID) key: the form for the new key, nudging to a token (a menu first when
         another line has a token that could be used). An entry that has a token gets ``async_step_token``; both go through ``_change_key``."""
         if const.TRANSITOUS_ONLY:
-            return self.async_abort(reason="manage_stops")
+            return await self.async_step_gps(user_input)
         entry = self._config_entry
         if user_input is None and key_can_change(entry) and self._offers_reuse(entry):
             return self._key_menu("menu", ["paste", "reuse"], entry)
         return await self._change_key(user_input)
+
+    async def async_step_gps(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Opt into either GPS consumer for this line without touching unrelated options."""
+        options = dict(self._config_entry.options)
+        keys = (const.CONF_GPS_MAP, const.CONF_GPS_DISTANCE)
+        if user_input is not None:
+            options.update({key: user_input[key] for key in keys})
+            return self.async_create_entry(title="", data=options)
+        fields = {vol.Required(key, default=bool(options.get(key))): BooleanSelector() for key in keys}
+        return self.async_show_form(step_id="gps", data_schema=_form(fields))
 
     async def async_step_menu(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """Home Assistant wants a step for every menu it shows (a choice is routed past it): the same menu again."""

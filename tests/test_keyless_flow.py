@@ -72,7 +72,13 @@ async def test_existing_line_add_and_duplicate(flow, line):
 async def test_no_city_prompts(flow, line):
     assert (await flow.async_step_reauth({}))["reason"] == "reauth_successful"
     assert (await flow.async_step_reconfigure())["reason"] == "manage_stops"
-    assert (await flows.ZtmWarsawOptionsFlow(line).async_step_init())["reason"] == "manage_stops"
+    line.options["other"] = "keep"
+    flow_options = flows.ZtmWarsawOptionsFlow(line)
+    form = await flow_options.async_step_init()
+    assert form["step_id"] == "gps"
+    assert form["data_schema"]({}) == {"gps_map": False, "gps_distance": False}
+    selected = {"gps_map": False, "gps_distance": True}
+    assert (await flow_options.async_step_gps(selected))["data"] == {**selected, "other": "keep"}
 
 
 @pytest.fixture
@@ -150,3 +156,20 @@ async def test_single_stop_upgrade_reads_only_valid_cached_location(monkeypatch)
     assert await migration.async_stop_location(hass, line, unit) is None
     assert await migration.async_stop_location(hass, line, unit) == STOP
     hass.config_entries.async_update_subentry.assert_not_called()
+
+
+def test_legacy_vehicle_setting_migrates_once_without_overwriting_user_choices(line, monkeypatch):
+    hass = MagicMock()
+    line.entry_id = "synthetic"
+    line.data.update({"apiKey": "synthetic", "api_key": "synthetic"})
+    line.options.update({"apikey": "synthetic", "show_vehicles": True, "gps_distance": False})
+    monkeypatch.setattr(migration.ir, "async_delete_issue", MagicMock())
+    migration.migrate_transitous_line(hass, line)
+    update = hass.config_entries.async_update_entry
+    update.assert_called_once_with(
+        line, data={"line": "151", "api_key": "", "provider": "transitous"},
+        options={"gps_map": True, "gps_distance": False},
+    )
+    line.data, line.options = update.call_args.kwargs.values()
+    migration.migrate_transitous_line(hass, line)
+    update.assert_called_once()

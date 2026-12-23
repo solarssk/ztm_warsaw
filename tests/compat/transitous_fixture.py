@@ -48,3 +48,64 @@ async def install(hass):
         (stop,) = entry.subentries.values()
         assert stop.data["busstop_nr"] == "01"
         return entry, f"sensor.line_151_from_{stop.data['busstop_id']}_01"
+
+
+async def exercise_gps(hass, entry, entity_id):
+    """Enable both native selectors, verify a trip and map pin, then unload via options."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.ztm_warsaw import gps
+    from custom_components.ztm_warsaw.vehicles import Vehicle
+
+    async def positions(_hass, lines):
+        """Return a single fresh position matching the scheduled synthetic trip."""
+        assert lines == {"151"}
+        now = datetime.now(UTC)
+        vehicle = Vehicle("TEST01", "151", "", PLACE["lat"] + 0.001, PLACE["lon"], now, "synthetic")
+        return gps.Snapshot(int(now.timestamp()), 1, 1, (vehicle,))
+
+    async def select(enabled):
+        """Commit both choices through the same options flow as the HA frontend."""
+        manager = hass.config_entries.options
+        result = await manager.async_init(entry.entry_id)
+        assert result["step_id"] == "gps", result
+        result = await manager.async_configure(result["flow_id"], {"gps_map": enabled, "gps_distance": enabled})
+        assert result["type"] == "create_entry", result
+        await hass.async_block_till_done()
+
+    feed = gps.gps_feed(hass)
+    with patch.object(gps, "fetch", side_effect=positions) as fetch, patch(
+        "custom_components.ztm_warsaw.transitous._request", side_effect=respond
+    ):
+        await select(True)
+        fetch.assert_awaited_once()
+        (unit,) = entry.runtime_data["units"].values()
+        coordinator = unit["coordinator"]
+        coordinator.walking_minutes = 35
+        feed._publish()
+        await hass.async_block_till_done()
+        distance = hass.states.get(entity_id + "_vehicle_distance")
+        assert distance and distance.attributes["Status"] == "tracking", distance
+        assert round(float(distance.state)) == 111
+        pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
+        assert len(pins) == 1
+        registry = er.async_get(hass)
+        pin_id = pins[0].entity_id
+        registry.async_update_entity(pin_id, name="Test pin")
+        await hass.async_block_till_done()
+        saved = feed._positions
+        feed._positions = ()
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id) is None
+        assert registry.async_get(pin_id).name == "Test pin"
+        feed._positions = saved
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Vehicle number"] == "TEST01"
+        assert registry.async_get(pin_id).name == "Test pin"
+        await select(False)
+        assert hass.states.get(entity_id + "_vehicle_distance") is None
+        assert hass.states.get(pins[0].entity_id) is None
+        assert not feed._wants and feed._unsub is None and feed._expiry is None
+        assert hass.states.get(entity_id).attributes["Upcoming, Headsign"] == "Test destination"

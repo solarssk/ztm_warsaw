@@ -163,6 +163,14 @@
   },
   "options": {
     "step": {
+      "gps": {
+        "title": "Fahrzeugpositionen",
+        "description": "Alle Linien nutzen dieselben GPS-Daten von zbiorkom.live. Die Entfernung zur Haltestelle bezieht sich auf das Fahrzeug der nächsten planmäßigen Fahrt und wird als Luftlinie gemessen. Ohne aktuelle Position bleibt sie unbekannt.",
+        "data": {
+          "gps_map": "Fahrzeuge dieser Linie auf der Karte anzeigen",
+          "gps_distance": "Entfernung des Fahrzeugs zur Haltestelle anzeigen"
+        }
+      },
       "init": {
         "title": "Öffentlicher Nahverkehr Warschau",
         "description": "**Diese Konfiguration verwendet die alte API der Stadt Warschau ({current}).**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nSo wechselst du zur neuen API:\n\n1. Lade ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) herunter.\n2. Füge es in das Feld unten ein.\n\nDie Einstellungen für Linie und Haltestellen bleiben erhalten.",

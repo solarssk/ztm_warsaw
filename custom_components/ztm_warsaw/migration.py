@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
+from . import const
 from .board import Stop
 from .transitous import TransitousError
 from .client import key_kind
@@ -40,6 +41,32 @@ def merged_keys_issue_id(entry_id: str) -> str:
     return f"merged_keys_{entry_id}"
 
 
+_CREDENTIALS = frozenset({"api_key", "apikey", "apiKey"})
+
+
+def migrate_transitous_line(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Retire city credentials before setup, including disabled lines and spelling aliases.
+
+    Keep the historical empty api_key field for the public entry shape. No request
+    needs a secret even when the boarding place still needs manual confirmation.
+    """
+    data = {k: v for k, v in entry.data.items() if k not in _CREDENTIALS}
+    data.update({CONF_API_KEY: "", "provider": "transitous"})
+    options = {k: v for k, v in entry.options.items() if k not in _CREDENTIALS and k != "provider"}
+    if const.CONF_SHOW_VEHICLES in options:
+        previous = bool(options.pop(const.CONF_SHOW_VEHICLES))
+        options.setdefault(const.CONF_GPS_MAP, previous)
+        options.setdefault(const.CONF_GPS_DISTANCE, previous)
+    for sub in tuple(entry.subentries.values()):
+        if _CREDENTIALS.intersection(sub.data):
+            clean = {k: v for k, v in sub.data.items() if k not in _CREDENTIALS}
+            hass.config_entries.async_update_subentry(entry, sub, data=clean)
+    if entry.data != data or entry.options != options:
+        hass.config_entries.async_update_entry(entry, data=data, options=options)
+        ir.async_delete_issue(hass, DOMAIN, merged_keys_issue_id(entry.entry_id))
+        ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{entry.entry_id}")
+
+
 async def async_migrate_to_lines(hass: HomeAssistant) -> None:
     """Group the readable entries of one stop by their line. An entry that cannot be read is left as it is."""
     entries = hass.config_entries.async_entries(DOMAIN)
@@ -56,10 +83,17 @@ async def async_migrate_to_lines(hass: HomeAssistant) -> None:
         except Exception:  # noqa: BLE001
             # One line that cannot be grouped must not stop the others, or the setup.
             _LOGGER.exception("The entries of line %s could not be grouped; they keep working as they are", line)
+    await _finish_lines(hass)
+
+
+async def _finish_lines(hass: HomeAssistant) -> None:
+    """Clean up converted entries even when a previous run finished grouping them."""
     # A line whose last 1.1.x entry was converted by an earlier run that was cut short before its clean-up: nothing is left
     # to group, so the clean-up is done here, for every line that is there (it does nothing when there is nothing to clean).
     for entry in hass.config_entries.async_entries(DOMAIN):
         if is_line_entry(entry) and (converted_line := line_of(entry)):
+            if const.TRANSITOUS_ONLY and entry.version == LINE_ENTRY_VERSION:
+                migrate_transitous_line(hass, entry)
             await _clean_up(hass, entry, converted_line, [], set())
 
 

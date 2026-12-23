@@ -7,10 +7,25 @@ import test from "node:test";
 class Element extends EventTarget {
   children = [];
   dataset = {};
-  style = {};
+  style = {
+    getPropertyValue(key) { return this[key] ?? ""; },
+    setProperty(key, value) { this[key] = value; },
+  };
   classList = { add: name => { this.className += " " + name; } };
   attachShadow() { this.shadowRoot = new Element(); }
-  prepend(...items) { this.children.unshift(...items); }
+  querySelectorAll(tag) { return this.all().filter(n => n.tag === tag); }
+  focus(options) { this.focusOptions = options; }
+  remove() {
+    const siblings = this.parent.children;
+    assert.ok(siblings.includes(this));
+    siblings.splice(siblings.indexOf(this), 1);
+    this.parent = undefined;
+  }
+  insertBefore(node, next) {
+    if (node.parent) node.remove();
+    node.parent = this;
+    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, node);
+  }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }
   all() { return [this, ...this.children.flatMap(n => typeof n === "string" ? [] : n.all())]; }
@@ -64,14 +79,14 @@ test("do not move stale departures to tomorrow or show old unavailable attribute
   const states = { a: sensor("000", "2026-12-23T12:00Z", "13:10"), b: sensor("001", "unavailable", "15:00") };
   const now = Date.parse("2026-12-23T12:20Z");
   assert.deepEqual(board(states, ["a", "b"], 4, now), { rows: [], unavailable: true });
-  assert.equal(board({a: {state: "unknown"}}, ["a"], 4, now).unavailable, false);
+  assert.equal(board({a: {state: "unknown"}}, ["a"], 4, now).unavailable, true);
 });
 
 test("Warsaw spring gap and autumn fold match the legacy sensor", () => {
   const spring = sensor("N00", "2026-03-29T00:55Z", "02:20");
   const autumn = sensor("N00", "2026-10-24T23:55Z", "02:20");
-  assert.equal(board({spring}, ["spring"], 4, 0).rows.length, 1);
-  assert.equal(board({autumn}, ["autumn"], 4, 0).rows[1].at, Date.parse("2026-10-25T00:20Z"));
+  assert.equal(board({spring}, ["spring"], 4, Date.parse(spring.state)).rows.length, 1);
+  assert.equal(board({autumn}, ["autumn"], 4, Date.parse(autumn.state)).rows[1].at, Date.parse("2026-10-25T00:20Z"));
 });
 
 const now = Date.parse("2026-01-03T07:15:00Z");
@@ -123,8 +138,8 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   editor.setConfig({entity:"sensor.a",direction:"Test A"});
   editor.isConnected = true;
   editor.connectedCallback();
-  const form = editor.form;
-  assert.equal(form.computeLabel(form.schema[1]), "Przystanki");
+  const form = editor.forms.get("stops");
+  assert.equal(form.computeLabel(form.schema[0]), "Przystanki");
   assert.deepEqual(form.data.stops, ["TEST/01"]);
   let change;
   editor.addEventListener("config-changed", event => { change = event.detail.config; });
@@ -135,6 +150,76 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   assert.equal(change.direction, "");
   assert.equal("entity" in change || "stops" in change, false);
   assert.equal(change.type, "custom:ztm-warsaw-card");
+});
+
+test("source links stay visible outside collapsed settings and follow the editor language", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo"});
+  editor.hass = {language:"pl", states};
+  const [credits] = editor.shadowRoot.querySelectorAll("nav");
+  assert.equal(credits.ariaLabel, "Źródła danych");
+  assert.equal(credits.children[0].textContent, "Źródła danych");
+  assert.ok(editor.shadowRoot.querySelectorAll("details").every(group => !group.all().includes(credits)));
+  const links = credits.querySelectorAll("a");
+  assert.deepEqual(links.map(a => [a.textContent, a.href]), [
+    ["Transitous", "https://transitous.org/sources/"],
+    ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+  ]);
+  for (const link of links) {
+    assert.equal(link.target, "_blank");
+    assert.equal(link.rel, "noopener noreferrer");
+    assert.equal(link.children[0].icon, "mdi:open-in-new");
+    assert.equal(link.children[0].ariaHidden, "true");
+  }
+  editor.hass = {language:"en", states};
+  assert.equal(credits.ariaLabel, "Data sources");
+  assert.equal(credits.children[0].textContent, "Data sources");
+  assert.deepEqual(editor.shadowRoot.querySelectorAll("a"), links);
+});
+
+test("the same line at two poles stays distinguishable without repeating single-pole labels", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  const pole = number => ({...states.demo, attributes:{
+    ...states.demo.attributes, "Stop, ID":"TEST", "Stop, Number":number, "Stop, Name":"Test",
+  }});
+  editor.hass = {language:"pl", states:{"sensor.a":pole("01"),"sensor.b":pole("02")}};
+  editor.setConfig({entity:"sensor.a"});
+  const lines = editor.forms.get("entities");
+  const options = () => lines.schema[0].selector.select.options;
+  assert.deepEqual(options(), [{label:"000",value:"sensor.a"}]);
+  editor.forms.get("stops").dispatchEvent(new CustomEvent("value-changed", {
+    detail:{value:{stops:["TEST/01","TEST/02"]}},
+  }));
+  assert.deepEqual(options(), [
+    {label:"000 · Test 01",value:"sensor.a"}, {label:"000 · Test 02",value:"sensor.b"},
+  ]);
+  assert.deepEqual(lines.data.entities, ["sensor.a","sensor.b"]);
+  lines.dispatchEvent(new CustomEvent("value-changed", {detail:{value:{entities:["sensor.b"]}}}));
+  assert.deepEqual(options(), [{label:"000",value:"sensor.b"}]);
+  assert.deepEqual(editor.forms.get("stops").data.stops, ["TEST/02"]);
+});
+
+test("automatic redraw restores keyboard focus only on the same departure without scrolling", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states};
+  card.setConfig({entity:"demo", realtime:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  const buttons = () => card.shadowRoot.querySelectorAll("button");
+  const second = buttons()[1];
+  card.shadowRoot.activeElement = second;
+  card.render();
+  assert.equal(buttons()[1], second);
+  assert.equal(card.shadowRoot.activeElement, second);
+  assert.equal(second.focusOptions, undefined);
+  assert.equal(buttons()[0].focusOptions, undefined);
+  card.setConfig({entity:"demo", realtime:false, limit:1});
+  assert.equal(buttons().length, 1);
+  assert.equal(buttons()[0].focusOptions, undefined);
 });
 
 test("visible card automatically shows distinct statuses, opens more-info and falls back on failure", async t => {
@@ -152,15 +237,21 @@ test("visible card automatically shows distinct statuses, opens more-info and fa
   assert.equal(rows().length, 2);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(rows().length, 5);
-  for (const [index, label] of ["Odwołany","-2 min","+11 min","9 min","Punktualnie"].entries()) {
+  for (const [index, label] of ["Odwołany","-2 min","+11 min","9 min","10 min"].entries()) {
     assert.ok(rows()[index].text().includes(label), rows()[index].text());
   }
+  const dot = rows()[4].all().find(n => n.className === "on-time");
+  assert.equal(dot.ariaLabel, "Punktualnie");
+  assert.equal(rows()[3].all().some(n => n.className === "on-time"), false);
+  assert.equal(rows()[2].all().find(n => n.tag === "s").textContent, "08:12");
+  assert.equal(rows()[2].all().find(n => n.className === "clock").textContent, "08:23");
   for (const row of rows()) {
-    assert.equal(row.children[1].children.length, 2);
+    assert.equal(row.all().find(n => n.className === "trip").children.length, 2);
+    assert.ok(!row.text().includes("Punktualnie"));
     assert.ok(!row.text().includes("Rozkład"));
   }
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "button").length, 5);
-  assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 2);
+  assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 0);
   let opened;
   card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
   rows()[2].dispatchEvent(new Event("click"));
@@ -195,11 +286,11 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   card.setConfig({entity:"demo"});
   card.isConnected = true;
   card.connectedCallback();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 1);
   assert.equal(card.failed, false);
   t.mock.timers.tick(90000);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 2);
   document.hidden = true;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -207,7 +298,7 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   assert.equal(calls, 2);
   document.hidden = false;
   document.dispatchEvent(new Event("visibilitychange"));
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 3);
   card.setConfig({entity:"demo", compact:true});
   assert.equal(calls, 3);
@@ -215,7 +306,7 @@ test("automatic checks pause while hidden, resume and stop on detach", async t =
   t.mock.timers.tick(180000);
   assert.equal(calls, 3);
   card.setConfig({entity:"demo"});
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   card.disconnectedCallback();
   t.mock.timers.tick(180000);
   assert.equal(calls, 4);
@@ -254,24 +345,59 @@ test("open HA form updates stops and destinations without resetting other fields
   editor.isConnected = true;
   editor.setConfig({entity:"sensor.a", title:"Test"});
   editor.hass = {language:"pl", states:{"sensor.a":a}};
-  const {form} = editor;
+  const form = editor.forms.get("stops");
   const {schema} = form;
   editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.other":states.demo}};
   assert.equal(form.schema, schema);
   const b = structuredClone(a);
   b.attributes["Stop, Number"] = "02";
   editor.hass = {language:"pl", states:{"sensor.a":a, "sensor.b":b}};
-  const values = index => form.schema[index].selector.select.options.map(o => o.value);
-  assert.deepEqual(values(1), ["TEST/01","TEST/02"]);
+  const values = name => editor.forms.get(name).schema[0].selector.select.options.map(o => o.value);
+  assert.deepEqual(values("stops"), ["TEST/01","TEST/02"]);
   const updated = structuredClone(a);
   updated.attributes["Upcoming, Headsign"] = "New";
   editor.hass = {language:"pl", states:{"sensor.a":updated, "sensor.b":b}};
-  assert.deepEqual(values(3), ["*", "New", "Test B"]);
-  assert.equal(editor.form, form);
-  assert.equal(form.data.title, "Test");
+  assert.deepEqual(values("direction"), ["*", "New", "Test B"]);
+  assert.equal(editor.forms.get("stops"), form);
+  assert.equal(editor.forms.get("title").data.title, "Test");
+  assert.equal(editor.shadowRoot.all().filter(n => n.tag === "a").length, 2);
+  assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000");
 });
 
-test("HA grid, source credits and offscreen polling survive a redraw", async t => {
+test("native editor changes one field at a time without closing groups or dropping options", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo", title:"Test", direction:"Test A", limit:4, icons:false});
+  editor.hass = {language:"pl", states};
+  const groups = editor.shadowRoot.all().filter(n => n.tag === "details");
+  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy"]);
+  groups[0].open = true;
+  const change = (name, value) => editor.forms.get(name).dispatchEvent(
+    new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  for (const invalid of [undefined,0,1.2,21]) change("limit",invalid);
+  assert.equal(editor.config.limit, 4);
+  const fixed = editor.forms.get("fixed_height");
+  assert.equal(fixed.computeLabel(fixed.schema[0]), "Stała wysokość");
+  assert.equal(fixed.data.fixed_height, true);
+  change("fixed_height", false);
+  change("limit", 6);
+  change("compact", true);
+  assert.equal(editor.config.direction, "Test A");
+  change("direction", "*");
+  assert.equal(editor.config.direction, "");
+  change("title", "Test B");
+  assert.equal(editor.config.limit, 6);
+  assert.equal(editor.config.fixed_height, false);
+  assert.equal(editor.config.icons, false);
+  assert.equal(editor.config.compact, true);
+  assert.deepEqual(editor.config.entities, ["demo"]);
+  editor.hass = {language:"en", states};
+  assert.equal(groups[0].children[0].textContent, "Appearance");
+  assert.equal(groups[0].open, true);
+  assert.equal(editor.forms.get("title").data.title, "Test B");
+});
+
+test("HA grid and offscreen polling survive a redraw without a dashboard footer", async t => {
   t.mock.method(Date, "now", () => now);
   let visibility;
   globalThis.IntersectionObserver = class {
@@ -294,18 +420,17 @@ test("HA grid, source credits and offscreen polling survive a redraw", async t =
   card.connectedCallback();
   assert.equal(calls, 0);
   visibility([{isIntersecting:true}]);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls, 1);
   assert.ok(card.shadowRoot.text().includes("N00"));
-  const details = () => card.shadowRoot.all().find(n => n.tag === "details");
-  const info = details();
-  info.open = true;
-  info.dispatchEvent(new Event("toggle"));
   card.render();
-  assert.equal(details().open, true);
-  assert.equal(card.shadowRoot.all().find(n => n.className === "credits").hidden, false);
+  assert.ok(!card.shadowRoot.all().some(n => n.tag === "details" || n.icon === "mdi:information-outline"));
   visibility([{isIntersecting:false}]);
   assert.equal(calls, 1);
+  card.hass = {...card._hass,states:{demo:sensor("N01",at(12),"09:30")}};
+  assert.ok(card.shadowRoot.text().includes("N00"));
+  visibility([{isIntersecting:true}]);
+  assert.ok(card.shadowRoot.text().includes("N01"));
 });
 
 test("missing times cannot hide a valid later row or keep a stale live page", () => {
@@ -317,4 +442,536 @@ test("missing times cannot hide a valid later row or keep a stale live page", ()
   });
   const page = new Map([["demo", {rows:sample.get("demo").rows, expires:Number.NaN}]]);
   assert.deepEqual(board(data, ["demo"], 3, now, {}, page).rows.map(r => r.headsign), ["Test A", "Test C"]);
+});
+
+test("live and sensor rows stop at the end of tomorrow in Warsaw even across a clock change", () => {
+  for (const [start, cutoff] of [
+    ["2026-03-27T23:00Z", "2026-03-29T22:00Z"],
+    ["2026-10-23T22:00Z", "2026-10-25T23:00Z"],
+    ["2026-12-31T22:55Z", "2027-01-01T23:00Z"],
+  ]) {
+    const current = Date.parse(start);
+    const last = Date.parse(cutoff) - 60000;
+    const finalMinute = new Date(last).toISOString();
+    const later = new Date(current + 6283 * 60000).toISOString();
+    const data = {a:sensor("000", later), b:sensor("001", finalMinute)};
+    const pages = new Map([["a", {expires:current + 60000, rows:[
+      {scheduled:later, headsign:"After the holiday"},
+      {scheduled:finalMinute, estimated:cutoff, headsign:"Delayed past cutoff"},
+      {scheduled:cutoff, estimated:finalMinute, headsign:"Early"},
+      {scheduled:cutoff, cancelled:true, headsign:"Cancelled"},
+    ]}]]);
+    assert.deepEqual(board(data, ["a", "b"], 5, current, {}, pages).rows.map(r => [r.headsign, r.at]),
+      [["Early", last], ["Test A", last]]);
+    assert.deepEqual(board(data, ["a"], 5, current, {realtime:false}, pages), {rows:[], unavailable:false});
+  }
+});
+
+test("right column keeps the clock with the countdown and changes days at Warsaw midnight", t => {
+  const before = Date.parse("2026-12-31T22:57Z");
+  const clock = t.mock.method(Date, "now", () => before);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = {
+    near:sensor("N00","2026-12-31T23:03Z"),
+    morning:sensor("001","2027-01-01T05:10Z"),
+    later:sensor("002","2027-01-04T05:10Z"),
+  };
+  card.hass = {language:"pl", states:data};
+  card.setConfig({entities:Object.keys(data),realtime:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  const columns = () => card.shadowRoot.querySelectorAll("button").map(button => {
+    const [direction, times] = button.children.slice(-2);
+    assert.equal(direction.className, "ztm-direction");
+    assert.equal(times.className, "trip");
+    return times.text();
+  });
+  assert.deepEqual(columns(), ["6 min Jutro 00:03", "Jutro 06:10"]);
+  clock.mock.mockImplementation(() => Date.parse("2026-12-31T23:00Z"));
+  card.render();
+  assert.deepEqual(columns(), ["3 min 00:03", "6 godz. 10 min 06:10"]);
+  card.hass = {language:"en", states:data};
+  clock.mock.mockImplementation(() => Date.parse("2027-01-01T04:10Z"));
+  card.render();
+  assert.deepEqual(columns(), ["1 hr 06:10"]);
+  card.setConfig({entity:"later",realtime:false});
+  assert.equal(card.shadowRoot.text().includes("No more departures today or tomorrow"),true);
+});
+
+test("invalid live pages leave the timetable with an explicit outage and recover on the next poll", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  let response = {age:0, rows:null};
+  card.hass = {language:"en",states,callWS:async () => response};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve => setImmediate(resolve));
+  for (const bad of [null, {scheduled:"bad"}, {scheduled:at(10),estimated:at(6293)}]) {
+    response = {age:0,rows:[bad]};
+    await card.refresh();
+    assert.ok(card.shadowRoot.text().includes("Live data unavailable"));
+    assert.ok(card.shadowRoot.text().includes("10 min"));
+  }
+  const cancelled = {scheduled:at(10),estimated:"invalid",cancelled:true,headsign:"Test A"};
+  response = {age:0,rows:[cancelled, {scheduled:"bad"}]};
+  await card.refresh();
+  assert.ok(card.shadowRoot.text().includes("Live data unavailable"));
+  assert.ok(card.shadowRoot.text().includes("Cancelled"));
+  response = {age:0,rows:[cancelled]};
+  await card.refresh();
+  assert.equal(card.failed, false);
+  assert.equal(card.shadowRoot.querySelectorAll("button")[0].text().includes("Cancelled"),true);
+});
+
+test("each switch uses native helper text in all eight languages", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo"});
+  const translations = new Set();
+  for (const language of ["pl-PL","en","de","fr","es","it","ru","uk"]) {
+    editor.hass = {language, states};
+    const hints = [];
+    for (const form of editor.forms.values()) {
+      const field = form.schema[0];
+      const hint = form.computeHelper(field);
+      if (field.selector.boolean) {
+        assert.ok(hint.length > 10);
+        hints.push(hint);
+      } else assert.equal(hint, "");
+    }
+    assert.equal(new Set(hints).size, 9);
+    translations.add(hints.join());
+  }
+  assert.equal(translations.size, 8);
+});
+
+test("preview remounts share the same in-flight request and start with the live time", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  let calls = 0;
+  const pending = Promise.withResolvers();
+  const hass = {states, language:"en", connection:{}, user:{id:"test"}, callWS:() => {
+    calls++;
+    return pending.promise;
+  }};
+  const mount = (options = {}) => {
+    const card = document.createElement("ztm-warsaw-card");
+    card.setConfig({entity:"demo", ...options});
+    card.hass = hass;
+    card.isConnected = true;
+    card.connectedCallback();
+    t.after(() => card.disconnectedCallback());
+    return card;
+  };
+  const first = mount();
+  first.disconnectedCallback();
+  const second = mount({compact:true});
+  assert.equal(calls, 1);
+  pending.resolve({age:40,rows:[{scheduled:at(10),estimated:at(15),headsign:"Test A"}]});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(second.shadowRoot.text().includes("+5 min"));
+  const preview = mount({icons:false});
+  assert.ok(preview.shadowRoot.text().includes("+5 min"));
+  assert.equal(calls, 1);
+  assert.equal(mount({realtime:false}).shadowRoot.text().includes("+5 min"),false);
+  stamp += 21000;
+  assert.equal(mount().shadowRoot.text().includes("+5 min"),false);
+  assert.equal(calls, 2);
+});
+
+test("a new user, connection or sensor never inherits a cached preview", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  let calls = 0;
+  const hass = {states:structuredClone(states),connection:{},user:{id:"one"},callWS:async () => {
+    calls++;
+    return {age:0,rows:sample.get("demo").rows};
+  }};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  for (const change of [{},{user:{id:"two"}},{connection:{}},{states:structuredClone(states)}]) {
+    const before = calls;
+    card.disconnectedCallback();
+    card.isConnected = false;
+    Object.assign(hass,change);
+    card.hass = {...hass};
+    card.setConfig({entity:"demo",realtime:false});
+    card.setConfig({entity:"demo"});
+    card.isConnected = true;
+    card.connectedCallback();
+    assert.equal(card.shadowRoot.text().includes("+11 min"),false);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls, before+1);
+    assert.ok(card.shadowRoot.text().includes("+11 min"));
+  }
+});
+
+test("editing appearance preserves the shell, rows, clock and icons across unchanged updates", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states};
+  const base = {entity:"demo",realtime:false};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  const root = card.shadowRoot;
+  const shell = root.querySelectorAll("ha-card")[0];
+  const [first,second] = root.querySelectorAll("button");
+  const [icon,badge,direction,trip] = first.children;
+  card.setConfig({...base,compact:true,colors:false,title:"Test"});
+  assert.equal(root.querySelectorAll("ha-card")[0],shell);
+  assert.equal(root.querySelectorAll("button")[0],first);
+  assert.equal(first.children[0],icon);
+  assert.equal(first.children[1].style.background,"");
+  assert.equal(first.children[3],trip);
+  card.setConfig({...base,icons:false,limit:1});
+  assert.deepEqual(first.children,[badge,direction,trip]);
+  assert.ok(!root.all().includes(second));
+  assert.equal(root.querySelectorAll("h2").length,0);
+  assert.equal(root.querySelectorAll("ha-icon").length,0);
+});
+
+test("reordering live times restores lost focus to the same scheduled trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {states,callWS:async () => ({age:0,rows:[{scheduled:at(10),estimated:at(90),headsign:"Test A"}]})};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  const buttons = () => card.shadowRoot.querySelectorAll("button");
+  const second = buttons()[1];
+  card.shadowRoot.activeElement = second;
+  const move = card.content.insertBefore.bind(card.content);
+  card.content.insertBefore = (node,next) => {
+    if (node === second) card.shadowRoot.activeElement = null;
+    move(node,next);
+  };
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(buttons()[0],second);
+  assert.deepEqual(second.focusOptions, {preventScroll:true});
+  assert.equal(buttons()[1].focusOptions, undefined);
+});
+
+test("clearing the preview restores the selection prompt and unsupported languages use English hints", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entities:[]});
+  editor.hass = {language:"nl",states:{}};
+  const form = editor.forms.get("compact");
+  assert.equal(form.computeHelper(form.schema[0]),"Reduce the space between departures.");
+  const card = document.createElement("ztm-warsaw-card");
+  card.hass = editor._hass;
+  card.setConfig({entities:[]});
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(card.shadowRoot.text().includes("Select a departure sensor"));
+  card.disconnectedCallback();
+});
+
+test("a delay crossing midnight moves the day label and keeps an unfamiliar route readable", async t => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-31T22:54Z"));
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const scheduled = "2026-12-31T22:58Z";
+  const estimated = "2026-12-31T23:03Z";
+  card.hass = {language:"pl",states:{demo:sensor("X01",scheduled)},callWS:async () => ({
+    age:0, rows:[{scheduled,estimated,headsign:"Test A"}],
+  })};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  const [button] = card.shadowRoot.querySelectorAll("button");
+  const [icon,badge] = button.children;
+  assert.equal(icon.icon,"mdi:bus");
+  assert.ok(badge.style.background);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(card.shadowRoot.querySelectorAll("button")[0],button);
+  assert.equal(button.text(),"X01 Test A 9 min +5 min 23:58 Jutro 00:03");
+  card.setConfig({entity:"demo",show_plan:false});
+  assert.equal(button.text(),"X01 Test A 9 min +5 min Jutro 00:03");
+});
+
+test("reserve the chosen number of rows through departures, outages and filters without fake trips", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  card.hass = {states};
+  t.after(() => card.disconnectedCallback());
+  const base = {entity:"demo",limit:4,realtime:false};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  const reserved = count => {
+    assert.equal(card.content.className, "departures fixed");
+    assert.equal(card.content.style.getPropertyValue("--ztm-slots"), "4");
+    assert.equal(card.content.querySelectorAll("button").length, count);
+  };
+  reserved(2);
+  card.setConfig({...base,title:"Test",compact:true,direction:"Test B"});
+  reserved(1);
+  assert.equal(card.frame.className,"card-content compact");
+  assert.ok(!card.content.querySelectorAll("h2").length);
+  card.hass = {states:{demo:{state:"unavailable"}}};
+  reserved(0);
+  assert.ok(card.content.text().includes("Departure data unavailable"));
+  card.hass = {states:{demo:{state:"unknown"}}};
+  reserved(0);
+  assert.ok(card.content.text().includes("Departure data unavailable"));
+  card.hass = {states};
+  card.setConfig({...base,limit:2});
+  assert.equal(card.content.style.getPropertyValue("--ztm-slots"),"2");
+  card.setConfig({...base,fixed_height:false});
+  assert.equal(card.content.className,"departures");
+  assert.equal(card.content.querySelectorAll("button").length,2);
+  card.setConfig({entities:[]});
+  assert.equal(card.content.className,"departures");
+});
+
+test("Lovelace owns layout before connection and can change it without collapsing the board", t => {
+  t.mock.method(Date, "now", () => now);
+  for (const layout of [undefined, "masonry", "section"]) {
+    const card = document.createElement("ztm-warsaw-card");
+    t.after(() => card.disconnectedCallback());
+    card.setConfig({entity:"demo", limit:4, realtime:false});
+    card.hass = {states};
+    // hui-card sets all three properties, even if layout is undefined.
+    card.layout = layout;
+    card.preview = false;
+    card.editMode = false;
+    card.isConnected = true;
+    card.connectedCallback();
+    const rows = () => card.shadowRoot.querySelectorAll("button");
+    assert.equal(rows().length, 2);
+    assert.equal(card.layout, layout);
+    assert.equal(card.content.className, "departures fixed");
+    card.layout = "grid";
+    card.setConfig({entity:"demo", limit:4, realtime:false, fixed_height:false});
+    assert.equal(rows().length, 2);
+    assert.equal(card.content.className, "departures");
+    assert.equal(card.layout, "grid");
+  }
+});
+
+test("today-only mode wakes at Warsaw midnight and keeps the first estimated time", async t => {
+  const before = Date.parse("2026-12-31T22:58Z");
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:before});
+  const scheduled = "2026-12-31T23:10Z";
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"pl",states:{demo:sensor("N00",scheduled)},callWS:async () => ({
+    age:0,rows:[{scheduled,estimated:"2026-12-31T23:12Z",headsign:"Test A"}],
+  })};
+  card.setConfig({entity:"demo",show_tomorrow:false,limit:1});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,0);
+  assert.equal(card.content.text(),"Na dziś to już wszystko N00 Test A Jutro · 00:12");
+  assert.equal(card.content.children[0].className,"day-end short");
+  assert.equal(card.content.querySelectorAll("ha-icon")[0].icon,"mdi:weather-night");
+  card.setConfig({entity:"demo",realtime:false,show_tomorrow:false});
+  assert.equal(card.content.text(),"Na dziś to już wszystko N00 Test A Jutro · 00:10");
+  assert.equal(card.content.children[0].className,"day-end");
+  t.mock.timers.tick(120001);
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(card.content.text().includes("10 min"));
+  assert.ok(!card.content.text().includes("Jutro"));
+});
+
+test("only a confirmed end of service can show the moon, never a filter, outage or hidden cancellation time", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const empty = {state:"unknown",attributes:{"Upcoming, Headsign":"No service","Line, Number":"N00"}};
+  const base = {entities:["a","b"],realtime:false};
+  const isFinished = () => card.content.text().includes("That’s all for today");
+  card.hass = {states:{a:empty,b:empty}};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(isFinished());
+  assert.equal(card.content.querySelectorAll("small").length,0);
+  card.setConfig({...base,direction:"Test"});
+  assert.equal(card.content.text(),"No matching departures");
+  card.setConfig({...base,show_tomorrow:false});
+  card.hass = {states:{a:empty,b:{...empty,attributes:{...empty.attributes,"Walking time, Minutes":5}}}};
+  assert.equal(card.content.text(),"No matching departures today");
+  card.hass = {states:{a:empty,b:{state:"unavailable"}}};
+  assert.equal(card.content.text(),"Departure data unavailable");
+  card.hass = {states:{a:empty,b:empty},callWS:async()=>{throw new Error("offline");}};
+  card.setConfig({...base,realtime:true,show_tomorrow:false});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.text(),"Live data unavailable");
+  card.hass = {...card._hass,callWS:async()=>({age:0,rows:[{scheduled:at(1440),cancelled:true}]})};
+  await card.refresh();
+  assert.ok(isFinished());
+  assert.equal(card.content.querySelectorAll("small").length,0);
+});
+
+test("the last trip stays visible with the first running line and destination tomorrow", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const a = sensor("101", at(5), "00:08", "tomorrow");
+  const b = sensor("N02", at(1440));
+  const data = {a, b};
+  const base = {entities:["a","b"], show_tomorrow:false, limit:4};
+  card.hass = {states:data, callWS:async ({entity_id:id}) => ({age:0, rows:id === "a" ? [
+    {scheduled:at(5), estimated:at(4), headsign:"Test A"},
+    {scheduled:"2026-01-03T23:08Z", cancelled:true, headsign:"Test B"},
+  ] : [{scheduled:at(1440), estimated:at(1442), headsign:"Test A"}]})};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(card.content.text().includes("4 min"));
+  assert.ok(card.content.text().includes("Last departure today N02 Test A Tomorrow · 08:17"));
+  assert.equal(card.content.children[1].className,"day-end");
+  card.setConfig({...base, limit:2, colors:false});
+  assert.equal(card.content.children[1].className,"day-end short");
+  assert.equal(card.nextBadge.style.background,"#555");
+  card.setConfig({...base, show_tomorrow:true});
+  assert.ok(card.content.children[0].text().includes("Last departure today"));
+  assert.equal(card.content.querySelectorAll("small").filter(n => n.className === "last-today").length,1);
+  assert.equal(card.content.querySelectorAll("button").length,3);
+  card.setConfig({...base, limit:1});
+  assert.equal(card.content.children.length,1);
+  assert.ok(card.content.children[0].text().includes("Last departure today"));
+  card.setConfig({...base, limit:1, fixed_height:false});
+  assert.ok(card.content.text().includes("N02 Test A Tomorrow"));
+});
+
+test("no last-trip claim for truncated, filtered or incomplete boards", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const base = {entities:["a","b"], realtime:false, limit:1};
+  const empty = {state:"unknown", attributes:{"Upcoming, Headsign":"No service"}};
+  const a = {state:at(5), attributes:{"Line, Number":"101","Upcoming, Headsign":"Test A",
+    "Upcoming, Departure Day":"today","Upcoming, Route ID":"Not available"}};
+  const marked = () => card.content.text().includes("Last departure today");
+  card.hass = {states:{a,b:empty}};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(marked());
+  card.hass = {states:{a, b:sensor("102",at(12))}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a:states.demo,b:empty}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:{state:"unknown"}}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:{state:"unavailable"}}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a:sensor("101",at(5),"invalid"),b:empty}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:empty}};
+  card.setConfig({...base,direction:"Test A"});
+  assert.equal(marked(),false);
+  card.setConfig({...base,limit:4});
+  assert.ok(marked());
+  assert.equal(card.content.children[1].querySelectorAll("small").length,0);
+  assert.equal(card.content.children[1].text(),"Last departure today");
+});
+
+test("departure rows never underline the destination like a link", () => {
+  const card = document.createElement("ztm-warsaw-card");
+  const [style] = card.shadowRoot.querySelectorAll("style");
+  assert.doesNotMatch(style.textContent, /text-decoration(?:-line)?\s*:[^;}]*\bunderline\b/);
+});
+
+test("remapping a mounted sensor discards both cached and pending estimates", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const pending = Promise.withResolvers();
+  const old = {age:0, rows:[{headsign:"Old",scheduled:at(5),estimated:at(7)}]};
+  const responses = [old, pending.promise, {age:0, rows:[]}];
+  const change = name => {
+    const data = sensor("101", at(10), "10:00");
+    data.attributes["Stop, Name"] = name;
+    card.hass = {...card._hass,states:{demo:data}};
+  };
+  card.hass = {states:{},callWS:async () => responses.shift()};
+  change("A");
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(card.content.text().includes("Old"));
+  const request = card.refresh();
+  change("B");
+  assert.ok(!card.content.text().includes("Old"));
+  pending.resolve(old);
+  await request;
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(!card.content.text().includes("Old"));
+  assert.equal(responses.length,0);
+});
+
+test("cancelled services do not decide which running departure is last", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = sensor("101",at(5),"08:25");
+  data.attributes["Upcoming, Route ID"] = "Test";
+  const rows = [
+    {scheduled:at(3),headsign:"First",cancelled:true},
+    {scheduled:at(10),headsign:"Test B",cancelled:true},
+  ];
+  card.hass = {states:{demo:data},callWS:async()=>({age:0,rows})};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  const buttons = card.content.querySelectorAll("button");
+  assert.equal(buttons.length,3);
+  assert.ok(!buttons[0].text().includes("Last departure today"));
+  assert.ok(buttons[1].text().includes("Last departure today"));
+  card.setConfig({entity:"demo",show_cancelled:false});
+  assert.equal(card.content.children[1].text(),"Last departure today");
+  card.setConfig({entity:"demo",limit:1,fixed_height:false});
+  assert.ok(!card.content.text().includes("Last departure today"));
+});
+
+test("a delay past midnight shows the actual next trip in today-only mode", async t => {
+  const before = Date.parse("2026-12-29T22:30Z");
+  t.mock.method(Date,"now",()=>before);
+  const scheduled = "2026-12-29T22:57Z";
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"pl",states:{demo:sensor("101",scheduled,"00:16","tomorrow")},
+    callWS:async()=>({age:0,rows:[{scheduled,estimated:"2026-12-29T23:05Z",headsign:"Test A"}]})};
+  card.setConfig({entity:"demo",show_tomorrow:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.text(),"Na dziś to już wszystko 101 Test A Jutro · 00:05");
+});
+
+test("a full scheduled window cannot prove the one remaining running trip is the last", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = sensor("101",at(5),"08:25");
+  const rows = [{scheduled:at(10),headsign:"Test B",cancelled:true}];
+  for (const seq of [2,3]) {
+    data.attributes["Next " + seq + ", Departure Timestamp"] = at(10 * seq);
+    data.attributes["Next " + seq + ", Headsign"] = "Test " + seq;
+    rows.push({scheduled:at(10 * seq),headsign:"Test " + seq,cancelled:true});
+  }
+  card.hass = {states:{demo:data},callWS:async()=>({age:0,rows})};
+  card.setConfig({entity:"demo",show_cancelled:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(!card.content.text().includes("Last departure today"));
 });

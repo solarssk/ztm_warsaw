@@ -16,7 +16,7 @@ from homeassistant.components.marketplace.utils.validate import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntryState
-from tests.compat.transitous_fixture import install
+from tests.compat.transitous_fixture import exercise_gps, install
 from types import SimpleNamespace
 from tests.e2e.fake_city import route_to_fake_city
 
@@ -66,12 +66,13 @@ async def main() -> None:
                 assert state.state != "unavailable", state
                 assert "Stop, ID" in state.attributes
                 assert state.attributes["Upcoming, Headsign"] == "Test destination"
+                await exercise_gps(hass, entry, entity_id)
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 await hass.async_block_till_done()
                 assert entry.state is ConfigEntryState.NOT_LOADED
                 assert not fake.blocked, fake.blocked
                 print(
-                    "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, unload; Transitous only."
+                    "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, GPS options, distance, map, unload."
                 )
         finally:
             await hass.async_stop(force=True)

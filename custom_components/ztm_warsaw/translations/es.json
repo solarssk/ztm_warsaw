@@ -163,6 +163,14 @@
   },
   "options": {
     "step": {
+      "gps": {
+        "title": "Posición de los vehículos",
+        "description": "Las líneas comparten los datos GPS de zbiorkom.live. La distancia se mide en línea recta desde la parada hasta el vehículo de la próxima salida programada. Sin una posición reciente, se desconoce la distancia.",
+        "data": {
+          "gps_map": "Mostrar los vehículos de esta línea en el mapa",
+          "gps_distance": "Mostrar la distancia del vehículo a la parada"
+        }
+      },
       "init": {
         "title": "Transporte público de Varsovia",
         "description": "**Esta configuración utiliza la API antigua de la ciudad de Varsovia ({current}).**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nPara cambiar a la nueva API:\n\n1. Obtén un token en [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Pégalo en el campo de abajo.\n\nSe conservarán los ajustes de la línea y de las paradas.",

@@ -5,6 +5,19 @@
     python -m pytest tests -n 2       # optional, pytest-xdist works; the gain is small at this size
     python -m pytest tests/e2e -k e2e_06 -q
 
+## Lovelace in Chrome
+
+The required **Tests (pytest)** job runs the offline Node suite and a browser test. The browser test uses the real Home Assistant frontend, including `hui-card`, `ha-card` and the switch in the visual editor. The clock, HA connection and sensor data are local fixtures. It needs no HA account or transport API. Run from the repository root with Node 22 or later, Chrome and Python.
+
+```sh
+node --test tests/frontend/card.test.mjs
+frontend=$(mktemp -d)
+python -m pip install --no-deps --only-binary=:all: --require-hashes -r tests/frontend/requirements.txt --target "$frontend"
+node tests/frontend/lovelace.mjs "$frontend/hass_frontend"
+```
+
+Set `CHROME_BIN` if Chrome is not named `google-chrome`. The runner serves only test assets on loopback and uses a temporary browser profile. It replaces the login bootstrap in memory with the bundle’s Lovelace loader. The component implementations are unchanged. When updating the frontend wheel and its hash, verify the bootstrap and chunk discovery in `lovelace.mjs`. An unsupported bundle must fail the test.
+
 ## Layout
 
 | Path | What |
