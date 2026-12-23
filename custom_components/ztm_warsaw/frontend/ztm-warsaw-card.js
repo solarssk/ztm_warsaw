@@ -10,8 +10,8 @@ const codeToIcon = {
 // background colour for line badge
 const codeToColor = {
   'T': '#1565c0',       // tram (dark blue)
-  'M': '#00897b',       // metro (teal)
-  'S': '#ef6c00',       // SKM (orange)
+  'M': '#00766a',       // metro (teal)
+  'S': '#b94700',       // SKM (orange)
   'N': '#512da8',       // night bus (purple)
 
   'C': '#455a64',       // cemetery
@@ -114,8 +114,18 @@ const styles = `
       cursor: pointer; font: inherit; text-align: left;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 0;
+      padding: 9px 0;
       font-size: 1rem;
+    }
+    .ztm-entry + .ztm-entry {
+      border-top: 1px solid var(--divider-color, #e0e0e0);
+    }
+    .status {
+      margin: 0;
+      line-height: 1.5;
+    }
+    .status:only-child {
+      padding-top: 16px;
     }
     .ztm-left {
       display: flex;
@@ -124,16 +134,22 @@ const styles = `
       min-width: 0;
     }
     .ztm-right {
-      display:flex;
+      display: flex;
+      flex: none;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
       flex-direction: column;
       align-items: flex-end;
       margin-left: 8px;
     }
     .ztm-icon {
-      width: 24px;
+      flex: 0 0 24px;
       margin-right: 10px;
     }
     .ztm-line {
+      flex: none;
+      min-width: 2em;
+      text-align: center;
       font-weight: bold;
       margin-right: 8px;
       padding: 2px 6px;
@@ -146,7 +162,7 @@ const styles = `
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      min-width: 50px;
+      min-width: 0;
     }
 
     .ztm-time {
@@ -154,7 +170,7 @@ const styles = `
       font-size: 1.05em;
     }
     .ztm-right small {
-      opacity: 0.6;
+      opacity: 0.75;
       line-height: 1.1;
     }
   `;
@@ -231,7 +247,9 @@ class ZtmWarsawCard extends HTMLElement {
     icon.icon = codeToIcon[code] ?? codeToIcon.default;
     const badge = element("span", "ztm-line", line);
     badge.style.background = codeToColor[code] ?? codeToColor.default;
-    left.append(icon, badge, element("span", "ztm-direction", "→ " + headsign));
+    const direction = element("span", "ztm-direction", "→ " + headsign);
+    direction.title = headsign;
+    left.append(icon, badge, direction);
     const right = element("span", "ztm-right");
     const minutes = Math.ceil((at - now) / 60000);
     const duration = new Intl.NumberFormat(this._hass.language, { style: "unit", unit: "minute" });
