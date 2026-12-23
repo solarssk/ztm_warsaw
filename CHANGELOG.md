@@ -17,7 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
-- **After the last departure**: Keep tomorrow’s trips in the list or switch to a night view with the next departure time when known.
+- **Last departure today**: Spot the last trip before it leaves and see tomorrow’s first line, destination and time when available.
 - **Fixed card height**: Cards below the board stay in place as departures disappear, unless you turn off Fixed height in Appearance.
 - **Card settings**: Each switch explains what it does and the preview keeps fresh predictions as you edit.
 - **Departure times**: See the countdown and clock together, with tomorrow clearly marked and later days hidden.

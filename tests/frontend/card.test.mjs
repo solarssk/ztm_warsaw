@@ -772,11 +772,11 @@ test("today-only mode wakes at Warsaw midnight and keeps the first estimated tim
   card.connectedCallback();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(card.content.querySelectorAll("button").length,0);
-  assert.equal(card.content.text(),"Na dziś to już wszystko Jutro · 00:12");
+  assert.equal(card.content.text(),"Na dziś to już wszystko N00 Test A Jutro · 00:12");
   assert.equal(card.content.children[0].className,"day-end short");
   assert.equal(card.content.querySelectorAll("ha-icon")[0].icon,"mdi:weather-night");
   card.setConfig({entity:"demo",realtime:false,show_tomorrow:false});
-  assert.equal(card.content.text(),"Na dziś to już wszystko Jutro · 00:10");
+  assert.equal(card.content.text(),"Na dziś to już wszystko N00 Test A Jutro · 00:10");
   assert.equal(card.content.children[0].className,"day-end");
   t.mock.timers.tick(120001);
   assert.equal(card.content.querySelectorAll("button").length,1);
@@ -812,4 +812,71 @@ test("only a confirmed end of service can show the moon, never a filter, outage 
   await card.refresh();
   assert.ok(isFinished());
   assert.equal(card.content.querySelectorAll("small").length,0);
+});
+
+test("the last trip stays visible with the first running line and destination tomorrow", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const a = sensor("101", at(5), "00:08", "tomorrow");
+  const b = sensor("N02", at(1440));
+  const data = {a, b};
+  const base = {entities:["a","b"], show_tomorrow:false, limit:4};
+  card.hass = {states:data, callWS:async ({entity_id:id}) => ({age:0, rows:id === "a" ? [
+    {scheduled:at(5), estimated:at(4), headsign:"Test A"},
+    {scheduled:"2026-01-03T23:08Z", cancelled:true, headsign:"Test B"},
+  ] : [{scheduled:at(1440), estimated:at(1442), headsign:"Test A"}]})};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(card.content.querySelectorAll("button").length,1);
+  assert.ok(card.content.text().includes("4 min"));
+  assert.ok(card.content.text().includes("Last departure today N02 Test A Tomorrow · 08:17"));
+  assert.equal(card.content.children[1].className,"day-end");
+  card.setConfig({...base, limit:2, colors:false});
+  assert.equal(card.content.children[1].className,"day-end short");
+  assert.equal(card.nextBadge.style.background,"#555");
+  card.setConfig({...base, show_tomorrow:true});
+  assert.ok(card.content.children[0].text().includes("Last departure today"));
+  assert.equal(card.content.querySelectorAll("small").filter(n => n.className === "last-today").length,1);
+  assert.equal(card.content.querySelectorAll("button").length,3);
+  card.setConfig({...base, limit:1});
+  assert.equal(card.content.children.length,1);
+  assert.ok(card.content.children[0].text().includes("Last departure today"));
+  card.setConfig({...base, limit:1, fixed_height:false});
+  assert.ok(card.content.text().includes("N02 Test A Tomorrow"));
+});
+
+test("no last-trip claim for truncated, filtered or incomplete boards", t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const base = {entities:["a","b"], realtime:false, limit:1};
+  const empty = {state:"unknown", attributes:{"Upcoming, Headsign":"No service"}};
+  const a = {state:at(5), attributes:{"Line, Number":"101","Upcoming, Headsign":"Test A",
+    "Upcoming, Departure Day":"today","Upcoming, Route ID":"Not available"}};
+  const marked = () => card.content.text().includes("Last departure today");
+  card.hass = {states:{a,b:empty}};
+  card.setConfig(base);
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.ok(marked());
+  card.hass = {states:{a, b:sensor("102",at(12))}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a:states.demo,b:empty}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:{state:"unknown"}}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:{state:"unavailable"}}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a:sensor("101",at(5),"invalid"),b:empty}};
+  assert.equal(marked(),false);
+  card.hass = {states:{a,b:empty}};
+  card.setConfig({...base,direction:"Test A"});
+  assert.equal(marked(),false);
+  card.setConfig({...base,limit:4});
+  assert.ok(marked());
+  assert.equal(card.content.children[1].querySelectorAll("small").length,0);
+  assert.equal(card.content.children[1].text(),"Last departure today");
 });

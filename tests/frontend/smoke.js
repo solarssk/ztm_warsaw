@@ -34,7 +34,7 @@ async function smoke() {
   for (const [id, line, minutes] of [["sensor.a","101",3], ["sensor.b","N01",29]]) {
     states[id] = {state:time(minutes),attributes:{
       "Line, Number":line, "Upcoming, Headsign":"Centrum", "Upcoming, Departure Day":"today",
-      "Stop, ID":"TEST", "Stop, Number":"01",
+      "Upcoming, Route ID":"test", "Stop, ID":"TEST", "Stop, Number":"01",
     }};
     data[id] = {age:0,rows:[{scheduled:time(minutes),estimated:time(minutes + 2),headsign:"Centrum"}]};
   }
@@ -62,17 +62,21 @@ async function smoke() {
       check(visible(row.querySelector(".ztm-direction")) && visible(row.querySelector(".clock")), "Missing direction or clock");
     }
     check(rows[1].textContent.includes("Tomorrow"), "Missing next-day label");
+    check(visible(rows[0].querySelector(".last-today")), "Missing final departure in continuous mode");
     const height = shell.offsetHeight;
     host.layout = "masonry";
     host.config = {...config, show_tomorrow:false};
     root = await settle(host);
     check(root.querySelectorAll("button.ztm-entry").length === 1, "Tomorrow leaked into today");
     check(root.querySelector("ha-card").offsetHeight === height, "Board moved as departures disappeared");
+    check(visible(root.querySelector(".day-end")) && root.textContent.includes("Last departure today"), "Missing final trip notice");
+    check(root.querySelector(".next-trip").textContent === "N01CentrumTomorrow · 00:11", "Missing next trip details");
     host.preview = true;
     host.config = {...config, entities:["sensor.b"], show_tomorrow:false};
     root = await settle(host);
     check(visible(root.querySelector(".day-end ha-icon")), "Missing end-of-day icon");
-    check(root.textContent.includes("00:11"), "Missing first departure tomorrow");
+    check(visible(root.querySelector(".next-trip .destination")) &&
+      root.querySelector(".next-trip").textContent === "N01CentrumTomorrow · 00:11", "Missing first departure tomorrow");
     check(root.querySelector("ha-card").offsetHeight === height, "Empty state resized the card");
   }
 
