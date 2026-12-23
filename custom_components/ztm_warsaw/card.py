@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, websocket_command
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
 from .board import Boards, Stop
 from .const import DOMAIN
 from .transitous import TransitousError
+
+# Core 2026.1 defines this in http. The CI version re-exports it there
+# but exposes its type to strict mypy only in http.server.
+if TYPE_CHECKING:
+    from homeassistant.components.http.server import StaticPathConfig
+else:
+    from homeassistant.components.http import StaticPathConfig
 
 _URL = "/ztm_warsaw/ztm-warsaw-card.js"
 _CACHE = f"{DOMAIN}_boards"
@@ -32,10 +40,10 @@ async def async_register_card(hass: HomeAssistant, component: str) -> None:
     add_extra_js_url(hass, _URL)
 
 
-@websocket_api.websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})
-@websocket_api.async_response
+@websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})
+@async_response
 async def websocket_board(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Never accept user-supplied coordinates or return another line's departures."""
     entity = msg.get("entity_id")
