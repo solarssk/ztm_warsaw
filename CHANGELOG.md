@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Data sources**: Open the source links in the card editor without adding a footer to each departure board.
 - **Departure board**: Spot changes beside each departure time and adjust the layout and predictions in two collapsible sections.
 - **Later departures**: The card keeps later scheduled departures when predictions cover only the first few trips.
 - **Clock changes**: Each later departure now has a timestamp so you can tell the two autumn hours apart.

@@ -138,6 +138,32 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   assert.equal(change.type, "custom:ztm-warsaw-card");
 });
 
+test("source links stay visible outside collapsed settings and follow the editor language", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo"});
+  editor.hass = {language:"pl", states};
+  const [credits] = editor.shadowRoot.querySelectorAll("nav");
+  assert.equal(credits.ariaLabel, "Źródła danych");
+  assert.equal(credits.children[0].textContent, "Źródła danych");
+  assert.ok(editor.shadowRoot.querySelectorAll("details").every(group => !group.all().includes(credits)));
+  const links = credits.querySelectorAll("a");
+  assert.deepEqual(links.map(a => [a.textContent, a.href]), [
+    ["Transitous", "https://transitous.org/sources/"],
+    ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+  ]);
+  for (const link of links) {
+    assert.equal(link.target, "_blank");
+    assert.equal(link.rel, "noopener noreferrer");
+    assert.equal(link.children[0].icon, "mdi:open-in-new");
+    assert.equal(link.children[0].ariaHidden, "true");
+  }
+  editor.hass = {language:"en", states};
+  assert.equal(credits.ariaLabel, "Data sources");
+  assert.equal(credits.children[0].textContent, "Data sources");
+  assert.deepEqual(editor.shadowRoot.querySelectorAll("a"), links);
+});
+
 test("the same line at two poles stays distinguishable without repeating single-pole labels", () => {
   const editor = document.createElement("ztm-warsaw-editor");
   editor.isConnected = true;

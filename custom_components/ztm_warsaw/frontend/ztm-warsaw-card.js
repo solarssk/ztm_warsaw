@@ -99,7 +99,21 @@ const editorStyles = `
   summary::after { content:""; width:7px; height:7px; margin-inline-end:12px;
     border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
   details[open] summary::after { transform:rotate(225deg); }
-  .credits { display:block; color:var(--secondary-text-color); line-height:1.6; }
+  .credits, .providers, .credits a { display:flex; align-items:center; flex-wrap:wrap; }
+  .credits { margin-block-start:-8px; color:var(--secondary-text-color); font-size:13px; line-height:1.4;
+    justify-content:space-between; column-gap:12px; }
+  .providers { column-gap:16px; }
+  .credits a { min-height:44px; gap:4px; color:inherit; font-weight:500;
+    text-decoration:none; border-radius:4px; }
+  .credits ha-icon { --mdc-icon-size:14px; }
+  .credits a:is(:hover,:focus-visible) { color:var(--primary-text-color);
+    text-decoration:underline; text-underline-offset:3px; }
+  .credits a:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+  @container (max-width:359px) {
+    .credits { justify-content:center; }
+    .source-label { display:none; }
+    .providers { justify-content:center; }
+  }
   @container (min-width:400px) {
     .filters { grid-template-columns:minmax(0,1fr) minmax(150px,34%); }
   }
@@ -181,6 +195,7 @@ class ZtmEditor extends HTMLElement {
     const select = (name, options, multiple) => ({ name, selector: { select: { options, multiple, mode: "dropdown" } } });
     this.headings.forEach((heading, name) => { heading.textContent = t[name]; });
     this.credits.ariaLabel = t.credits;
+    this.credits.children[0].textContent = t.credits;
     const schema = [
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
@@ -322,17 +337,21 @@ function element(tag, className, value) {
 }
 
 function attribution() {
-  const links = element("small", "credits");
+  const credits = element("nav", "credits");
+  const links = element("span", "providers");
+  credits.append(element("span", "source-label"), links);
   for (const [name, url] of [["Transitous", "https://transitous.org/sources/"], ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"]]) {
     const a = element("a", "", name);
     a.href = url;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
-    a.style.color = "var(--primary-text-color, inherit)";
-    if (links.children.length) links.append(" · ");
+    const icon = element("ha-icon", "");
+    icon.icon = "mdi:open-in-new";
+    icon.ariaHidden = "true";
+    a.append(icon);
     links.append(a);
   }
-  return links;
+  return credits;
 }
 
 function lineCode(line) {
