@@ -113,6 +113,22 @@
         "data": {
           "token": "Token"
         }
+      },
+      "search": {
+        "title": "Transitous",
+        "data": {
+          "query": "Nombre de la parada"
+        }
+      },
+      "boarding": {
+        "data": {
+          "stop": "¿Dónde subes?"
+        }
+      },
+      "route": {
+        "data": {
+          "line": "Línea y destino"
+        }
       }
     },
     "error": {
@@ -129,16 +145,20 @@
       "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua.",
       "no_lines": "Hoy no para ninguna línea en esa parada. Elige otra.",
       "cannot_load_lines": "No se pudieron cargar las líneas de esa parada. Inténtalo de nuevo o vuelve y escribe los números tú mismo.",
-      "no_stop_found": "No coincide ninguna parada. Prueba otra parte del nombre o el ID de la parada.",
-      "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre."
+      "no_stop_found": "No se encontraron paradas. Prueba con otra parte del nombre.",
+      "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre.",
+      "no_match": "No hay salidas que coincidan. Comprueba el nombre y el número de la parada o elige otra.",
+      "transitous_unavailable": "No se ha podido confirmar la parada en Transitous. Inténtalo más tarde."
     },
     "abort": {
       "reauth_successful": "Se han guardado las nuevas credenciales y se ha vuelto a cargar la configuración.",
       "unknown": "Se ha producido un error desconocido.",
       "already_configured": "La línea seleccionada ya está configurada para este punto de parada.",
+      "stop_added_transitous": "Se ha añadido la parada a la línea existente.",
       "stop_added": "La parada se ha añadido a la configuración existente de la línea. Utilizará las credenciales guardadas para esa línea. Para cambiarlas, selecciona **Configurar**.",
       "reconfigure_successful": "Se han guardado las nuevas credenciales y se ha vuelto a cargar la configuración.",
-      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar."
+      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar.",
+      "manage_stops": "En los ajustes de la parada puedes cambiar el tiempo a pie o volver a buscarla. No necesitas una clave de API."
     }
   },
   "options": {
@@ -187,7 +207,8 @@
     },
     "abort": {
       "unknown": "Se ha producido un error desconocido.",
-      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar."
+      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar.",
+      "manage_stops": "En los ajustes de la parada puedes cambiar el tiempo a pie o volver a buscarla. No necesitas una clave de API."
     }
   },
   "entity": {
@@ -359,7 +380,8 @@
           "title": "Tiempo a pie hasta {stop}",
           "description": "Indica cuántos minutos tardas en llegar a pie a la parada. El sensor omitirá las salidas a las que no puedas llegar en ese tiempo. Introduce 0 para no tener en cuenta el tiempo a pie.",
           "data": {
-            "walking_time": "Tiempo a pie (minutos)"
+            "walking_time": "Tiempo a pie (minutos)",
+            "remap": "Volver a buscar esta parada en Transitous"
           }
         },
         "manual": {
@@ -383,6 +405,17 @@
           "data": {
             "stop": "Parada"
           }
+        },
+        "search": {
+          "title": "Transitous",
+          "data": {
+            "query": "Nombre de la parada"
+          }
+        },
+        "boarding": {
+          "data": {
+            "stop": "¿Dónde subes?"
+          }
         }
       },
       "error": {
@@ -398,13 +431,15 @@
         "cannot_load_stops": "No se pudo cargar la lista de paradas, así que introduce los números tú mismo (y revisa tu clave o token si sigue fallando).",
         "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua.",
         "choose_a_stop": "Elige una parada o marca «Conozco los números».",
-        "no_stop_found": "No coincide ninguna parada. Prueba otra parte del nombre o el ID de la parada.",
-        "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre."
+        "no_stop_found": "No se encontraron paradas. Prueba con otra parte del nombre.",
+        "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre.",
+        "no_match": "No hay salidas que coincidan. Comprueba el nombre y el número de la parada o elige otra.",
+        "transitous_unavailable": "No se ha podido confirmar la parada en Transitous. Inténtalo más tarde."
       },
       "abort": {
         "already_configured": "La línea seleccionada ya está configurada para este punto de parada.",
         "unknown": "Se ha producido un error desconocido.",
-        "reconfigure_successful": "Se guardó el tiempo a pie."
+        "reconfigure_successful": "Se han guardado los ajustes de la parada."
       }
     }
   },

@@ -410,6 +410,8 @@ async def env(clock, hass, enable_custom_integrations, fake_city, sleeps) -> Asy
     # tests keep it covered against the fake city. The tests of the retired mode switch it back on.
     with (
         patch("homeassistant.components.device_tracker.legacy.async_track_utc_time_change", return_value=lambda: None),
+        # Only the historical fake-city suite exercises the 1.x provider.
+        patch("custom_components.ztm_warsaw.const.TRANSITOUS_ONLY", False),
         patch("custom_components.ztm_warsaw.const.LEGACY_API_RETIRED", False),
     ):
         yield Env(hass, clock, fake_city, sleeps)

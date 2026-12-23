@@ -119,6 +119,8 @@ def stop_units(entry: ConfigEntry) -> list[StopUnit]:
     merged = _merged(entry)
     api_key = _first_nonempty(merged, "api_key", "apikey", "apiKey")
     line = _first_nonempty(merged, "line", "linia")
+    if merged.get("provider") == "transitous":
+        api_key = ""
     if api_key is None or line is None:
         return []
     units = []

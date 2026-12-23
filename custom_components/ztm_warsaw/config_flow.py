@@ -40,6 +40,9 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from . import const
+from .picker import Picker, configured, stop_data
+from .transitous import TransitousError
 from .client import SEARCH_LIMIT, StopCatalogue, ZTMApiError, ZTMAuthError, ZTMStopClient, key_kind, user_agent
 from .entries import SUBENTRY_STOP, walking_minutes_of, entry_api_key, is_line_entry, line_of, stop_keys, stop_units
 from .const import (
@@ -399,7 +402,108 @@ class KeyChoice:
             await give_to_other_lines(self.hass, entry, key)
 
 
-class ZtmWarsawConfigFlow(KeyChoice, config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg,unused-ignore]
+class TransitousSteps:
+    """Shared UI for a new line, adding a stop and repairing a missing location."""
+
+    def _begin_search(
+        self, fixed_line: str | None = None, repair: ConfigSubentry | None = None, walking_minutes: int = 0,
+    ) -> Any:
+        """A remap keeps the entry, subentry and registry identities intact."""
+        self._selection = Picker()
+        self._fixed_line = fixed_line
+        self._repair = repair
+        self._pending_walk = walking_minutes
+        return self._search_form()
+
+    def _search_form(self, error: str | None = None) -> Any:
+        """Search by public stop name without requesting credentials."""
+        flow: Any = self
+        return flow.async_show_form(
+            step_id="search", data_schema=_form({vol.Required(CONF_QUERY): str}),
+            errors={"base": error} if error else {},
+        )
+
+    async def async_step_search(self, user_input: dict[str, Any] | None = None) -> Any:
+        """A failed request and a search with no matches have different messages."""
+        if user_input is None:
+            return self._search_form()
+        flow: Any = self
+        try:
+            await self._selection.search(flow.hass, user_input[CONF_QUERY])
+        except TransitousError:
+            return self._search_form("transitous_unavailable")
+        if not self._selection.choices:
+            return self._search_form("no_stop_found")
+        return self._boarding_form()
+
+    def _boarding_form(self, error: str | None = None) -> Any:
+        """Require an explicit choice even when the geocoder has a single suggestion."""
+        flow: Any = self
+        choices = [SelectOptionDict(value=label, label=label) for label in self._selection.choices]
+        return flow.async_show_form(
+            step_id="boarding", data_schema=_form({vol.Required(CONF_STOP): _select(choices)}),
+            errors={"base": error} if error else {},
+        )
+
+    async def async_step_boarding(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Check the precise pole and require service for an existing line."""
+        if user_input is None:
+            return self._boarding_form()
+        flow: Any = self
+        try:
+            await self._selection.select(flow.hass, user_input[CONF_STOP])
+        except TransitousError:
+            return self._boarding_form("transitous_unavailable")
+        lines = self._selection.lines
+        if not lines or (self._fixed_line and self._fixed_line not in lines):
+            return self._boarding_form("no_match")
+        if self._fixed_line:
+            return self._save_place(self._fixed_line)
+        return await self.async_step_route()
+
+    async def async_step_route(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Show only lines at the chosen pole, with a destination to recognise the direction."""
+        flow: Any = self
+        if user_input is not None:
+            try:
+                await self._selection.refresh(flow.hass)
+            except TransitousError:
+                return self._boarding_form("transitous_unavailable")
+            return self._save_place(user_input[CONF_LINE])
+        lines = self._selection.lines
+        options = [SelectOptionDict(value=k, label=lines[k]) for k in sorted(lines, key=line_order)]
+        return flow.async_show_form(step_id="route", data_schema=_form({vol.Required(CONF_LINE): _select(options)}))
+
+    def _save_place(self, line: str) -> Any:
+        """Attach a stop to the right line in one synchronous operation after validation."""
+        flow: Any = self
+        stop = self._selection.stop
+        if stop is None or line not in self._selection.lines:
+            return self._boarding_form("no_match")
+        data = stop_data(stop, line)
+        existing = flow._get_entry() if self._fixed_line else flow._entry_of_line(line)
+        if existing and configured(existing, stop, self._repair.subentry_id if self._repair else None):
+            return flow.async_abort(reason="already_configured")
+        if self._repair:
+            if self._repair.data.get(CONF_BUSSTOP_NR) != stop.pole and stop.pole != "00":
+                return self._boarding_form("no_match")
+            updated = {**self._repair.data, CONF_WALKING_TIME: self._pending_walk, "transitous": data["transitous"]}
+            return flow.async_update_and_abort(existing, self._repair, data=updated)
+        title = f"{stop.name} {stop.pole}" if stop.pole != "00" else stop.name
+        uid = _stop_unique_id(data[CONF_BUSSTOP_ID], stop.pole)
+        if self._fixed_line:
+            return flow.async_create_entry(title=title, data=data, unique_id=uid)
+        sub = ConfigSubentryData(subentry_type=SUBENTRY_STOP, title=title, data=data, unique_id=uid)
+        if existing:
+            flow.hass.config_entries.async_add_subentry(existing, _subentry(sub))
+            return flow.async_abort(reason="stop_added_transitous")
+        return flow.async_create_entry(
+            title=f"Line {line}", subentries=[sub],
+            data={CONF_LINE: line, CONF_API_KEY: "", CONF_DEPARTURES: NEXT_DEPARTURES, "provider": "transitous"},
+        )
+
+
+class ZtmWarsawConfigFlow(TransitousSteps, KeyChoice, config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg,unused-ignore]
     """The dialog that adds a line (or, for a line that is set up, one more stop of it)."""
 
     VERSION = 2  # a line with its stops as subentries; a version 1 entry (one stop) is converted into a line at startup (migration.py)
@@ -479,6 +583,8 @@ class ZtmWarsawConfigFlow(KeyChoice, config_entries.ConfigFlow, domain=DOMAIN): 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The first screen: the key (or, when a token is in use already, the choice to use it or paste another). The stop is asked
         next; "I know the numbers" leads to the form of the numbers."""
+        if const.TRANSITOUS_ONLY:
+            return self._begin_search()  # type: ignore[no-any-return]
         self._tokens = tokens_in_use(self.hass)
         if user_input is None:
             return self._token_menu() if self._tokens else self._user_form()
@@ -702,6 +808,8 @@ class ZtmWarsawConfigFlow(KeyChoice, config_entries.ConfigFlow, domain=DOMAIN): 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """Home Assistant starts this when the City rejects the key of an entry (and when an old key is found, as the City's old API is gone):
         it asks for a new key; an old key may also be replaced by a token another line has."""
+        if const.TRANSITOUS_ONLY:
+            return self.async_abort(reason="reauth_successful")
         entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
         if entry is not None and key_can_change(entry) and self._offers_reuse(entry):
             return self._key_menu("reauth_menu", ["reauth_confirm", "reauth_reuse"], entry)
@@ -736,6 +844,8 @@ class ZtmWarsawConfigFlow(KeyChoice, config_entries.ConfigFlow, domain=DOMAIN): 
     async def async_step_reconfigure(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """*Reconfigure* on a line (Home Assistant's own menu item): replace its API key or token, nudging an old key to a token.
         An old key, when another line has a token, first offers to use that token."""
+        if const.TRANSITOUS_ONLY:
+            return self.async_abort(reason="manage_stops")
         entry = self._get_reconfigure_entry()
         if user_input is None and key_can_change(entry) and self._offers_reuse(entry):
             return self._key_menu("reconfigure_menu", ["reconfigure_form", "reconfigure_reuse"], entry)
@@ -818,7 +928,7 @@ def _stop_unique_id(stop_id: str | int, stop_nr: str) -> str:
 
 def key_can_change(entry: ConfigEntry) -> bool:
     """An entry whose data cannot be read is not changed blindly: a 1.1.x entry needs its stop, a line needs only its key."""
-    return entry_api_key(entry) is not None and (is_line_entry(entry) or bool(stop_units(entry)))
+    return not const.TRANSITOUS_ONLY and entry_api_key(entry) is not None and (is_line_entry(entry) or bool(stop_units(entry)))
 
 
 async def key_error(hass: HomeAssistant, entry: ConfigEntry, key: str) -> tuple[str | None, bool]:
@@ -901,6 +1011,8 @@ class ZtmWarsawOptionsFlow(KeyChoice, config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """The step of *Configure* for an entry with an old (UUID) key: the form for the new key, nudging to a token (a menu first when
         another line has a token that could be used). An entry that has a token gets ``async_step_token``; both go through ``_change_key``."""
+        if const.TRANSITOUS_ONLY:
+            return self.async_abort(reason="manage_stops")
         entry = self._config_entry
         if user_input is None and key_can_change(entry) and self._offers_reuse(entry):
             return self._key_menu("menu", ["paste", "reuse"], entry)
@@ -966,7 +1078,7 @@ class ZtmWarsawOptionsFlow(KeyChoice, config_entries.OptionsFlow):
         )
 
 
-class ZtmStopSubentryFlow(ConfigSubentryFlow):
+class ZtmStopSubentryFlow(TransitousSteps, ConfigSubentryFlow):
     """*Add stop*: another stop (and pole) of the line, asked with the key the line already has."""
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -974,11 +1086,14 @@ class ZtmStopSubentryFlow(ConfigSubentryFlow):
         that are sooner than that (they cannot be caught); 0 is no walking time, the default."""
         entry = self._get_entry()
         subentry = self._get_reconfigure_subentry()
+        if const.TRANSITOUS_ONLY and user_input and user_input.get("remap"):
+            return self._begin_search(line_of(entry), subentry, int(user_input[CONF_WALKING_TIME]))  # type: ignore[no-any-return]
         if user_input is not None:
             data = {**subentry.data, CONF_WALKING_TIME: int(user_input[CONF_WALKING_TIME])}
             return self.async_update_and_abort(entry, subentry, data=data)
         schema = _form(
             {
+                **({vol.Optional("remap", default=False): bool} if const.TRANSITOUS_ONLY else {}),
                 vol.Required(CONF_WALKING_TIME, default=walking_minutes_of(subentry.data)): NumberSelector(
                     NumberSelectorConfig(
                         min=0, max=MAX_WALKING_TIME, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX
@@ -1008,6 +1123,8 @@ class ZtmStopSubentryFlow(ConfigSubentryFlow):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """*Add stop*: part of the stop's name; the catalogue is searched, and the stops found are offered next (one is not asked about).
         A catalogue that cannot be read, or "I know the numbers", leads to the form of the numbers."""
+        if const.TRANSITOUS_ONLY:
+            return self._begin_search(line_of(self._get_entry()))  # type: ignore[no-any-return]
         known = self._line_and_key()
         if known is None:
             return self.async_abort(reason="unknown")

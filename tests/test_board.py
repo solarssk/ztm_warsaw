@@ -1,0 +1,201 @@
+"""Verify stop resolution, request sharing and the Lovelace permission boundary offline."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.ztm_warsaw import board, card, timetable, transitous as api
+
+ATTRS = {
+    "Stop, Latitude": "0",
+    "Stop, Longitude": "0",
+    "Stop, Name": "Test",
+    "Stop, Number": "01",
+    "Line, Number": "000",
+}
+POLE = board.Stop.from_sensor(ATTRS)
+MATCH = {"lat": 0.00001, "lon": 0, "name": "Test 01", "stopId": "pl-Warszawa_test"}
+MSG = {"id": 8, "type": "ztm_warsaw/board", "entity_id": "sensor.example"}
+
+
+def test_pole_requires_position_number_and_unique_id():
+    other = dict(MATCH, name="Test 02", stopId="pl-Warszawa_other")
+    far = dict(MATCH, lat=0.01, stopId="pl-Warszawa_far")
+    assert POLE.resolve([{}, other, far, MATCH]) == MATCH["stopId"]
+    with pytest.raises(api.TransitousError):
+        POLE.resolve([MATCH, dict(MATCH, stopId="pl-Warszawa_ambiguous")])
+    with pytest.raises(api.TransitousError):
+        POLE.resolve([other, far])
+    with pytest.raises(api.TransitousError):
+        board.Stop.from_sensor({**ATTRS, "Stop, Latitude": "nan"})
+
+
+def test_station_uses_one_parent_for_several_platforms():
+    station = board.Stop.from_sensor({**ATTRS, "Line, Number": "S00"})
+    platform = dict(MATCH, name="Test", parentId="pl-Polish-Trains_test")
+    assert station.resolve([platform, dict(platform, stopId="second")]) == platform["parentId"]
+
+
+async def test_two_lines_share_one_request_and_expire(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    nearby = AsyncMock(return_value=[MATCH])
+    fetch = AsyncMock(return_value=api.BoardPage((), None))
+    monkeypatch.setattr(api, "async_nearby", nearby)
+    monkeypatch.setattr(api, "async_board", fetch)
+    cache = board.Boards()
+    other = board.Stop.from_sensor({**ATTRS, "Line, Number": "001"})
+    await asyncio.gather(cache.get(None, POLE), cache.get(None, other))
+    fetch.assert_awaited_once_with(None, MATCH["stopId"], station=False)
+    clock[0] = 45
+    assert (await cache.get(None, POLE))[1] == 45
+    clock[0] = 61
+    await cache.get(None, POLE)
+    assert fetch.await_count == 2
+    nearby.assert_awaited_once()
+
+
+async def test_provider_backoff_applies_to_other_stops(monkeypatch):
+    nearby = AsyncMock(side_effect=api.RateLimited("120"))
+    monkeypatch.setattr(api, "async_nearby", nearby)
+    cache = board.Boards()
+    with pytest.raises(api.RateLimited):
+        await cache.get(None, POLE)
+    with pytest.raises(api.TransitousError, match="cooling"):
+        await cache.get(None, board.Stop.from_sensor({**ATTRS, "Stop, Number": "02"}))
+    nearby.assert_awaited_once()
+    assert board._retry_seconds("invalid") == board._retry_seconds(None) == 60
+    assert board._retry_seconds("Sun, 06 Nov 1994 08:49:37 GMT") == 1
+
+
+@pytest.fixture
+def client(monkeypatch):
+    """Provide one local HA sensor and replace the outbound request boundary."""
+    hass, connection = MagicMock(), MagicMock()
+    hass.data = {card._CACHE: MagicMock(get=AsyncMock())}
+    hass.states.get.return_value.attributes = ATTRS
+    registry = MagicMock()
+    registry.async_get.return_value.domain = "sensor"
+    registry.async_get.return_value.platform = "ztm_warsaw"
+    monkeypatch.setattr(card.er, "async_get", lambda hass: registry)
+    return hass, connection, registry
+
+
+@pytest.mark.parametrize("reason", ["denied", "unavailable", "foreign", "missing"])
+async def test_ws_rejects_unauthorised_or_missing_sensors(client, reason):
+    hass, connection, registry = client
+    connection.user.permissions.check_entity.return_value = reason != "denied"
+    if reason == "foreign":
+        registry.async_get.return_value.platform = "test"
+    if reason == "unavailable":
+        hass.states.get.return_value.state = "unavailable"
+    msg = {"id": 8} if reason == "missing" else MSG
+    await card.websocket_board.__wrapped__(hass, connection, msg)
+    connection.send_error.assert_called_once()
+    connection.send_result.assert_not_called()
+    hass.data[card._CACHE].get.assert_not_awaited()
+
+
+async def test_ws_returns_only_the_requested_line_and_preserves_cancellation(client):
+    hass, connection, _ = client
+    at = datetime(2026, 12, 24, tzinfo=UTC)
+    rows = tuple(api.Departure("test", "trip", line, "Test", at, None, True) for line in ("000", "001"))
+    get = hass.data[card._CACHE].get
+    get.return_value = api.BoardPage(rows, None), 10
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    connection.send_result.assert_called_once_with(
+        8,
+        {
+            "rows": [{"scheduled": at.isoformat(), "estimated": None, "headsign": "Test", "cancelled": True}],
+            "age": 10,
+        },
+    )
+    get.side_effect = api.TransitousError("test")
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    connection.send_error.assert_called_once()
+
+
+async def test_frontend_registers_one_file_once(monkeypatch):
+    from homeassistant.components import frontend
+
+    hass = MagicMock()
+    hass.data = {}
+    hass.http.async_register_static_paths = AsyncMock()
+    add, command = MagicMock(), MagicMock()
+    monkeypatch.setattr(frontend, "add_extra_js_url", add)
+    monkeypatch.setattr(card.websocket_api, "async_register_command", command)
+    await card.async_register_card(hass, "frontend")
+    await card.async_register_card(hass, "frontend")
+    add.assert_called_once_with(hass, card._URL)
+    command.assert_called_once_with(hass, card.websocket_board)
+    hass.http.async_register_static_paths.assert_awaited_once()
+    (static,) = hass.http.async_register_static_paths.await_args.args[0]
+    assert static.url_path == card._URL
+    assert static.path.endswith("/frontend/ztm-warsaw-card.js")
+
+
+async def test_failed_board_discards_stale_stop_identifier(monkeypatch):
+    fresh = dict(MATCH, stopId="pl-Warszawa_replacement")
+    lookup = AsyncMock(side_effect=[[MATCH], [fresh]])
+    fetch = AsyncMock(side_effect=[api.TransitousError("unknown stop"), api.BoardPage((), None)])
+    monkeypatch.setattr(api, "async_nearby", lookup)
+    monkeypatch.setattr(api, "async_board", fetch)
+    cache = board.Boards()
+    with pytest.raises(api.TransitousError):
+        await cache.get(None, POLE)
+    await cache.get(None, POLE)
+    fetch.assert_awaited_with(None, fresh["stopId"], station=False)
+    assert lookup.await_count == 2
+
+
+async def test_live_limit_reuses_only_an_identical_verified_window(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[MATCH]))
+    monkeypatch.setattr(api, "async_board", AsyncMock(side_effect=api.RateLimited("120")))
+    fetch = AsyncMock(return_value=api.BoardPage((), None))
+    monkeypatch.setattr(api, "async_schedule", fetch)
+    cache = board.Boards()
+    start, end = timetable.window(datetime(2026, 12, 24, tzinfo=UTC))
+    page = await cache.timetable(None, POLE, start, end)
+    clock[0] = 3599
+    with pytest.raises(api.RateLimited):
+        await cache.get(None, POLE)
+    clock[0] += 5
+    assert await cache.timetable(None, POLE, start, end) is page
+    day = timedelta(days=1)
+    for window in [(start, end + day), (start + day, end + day)]:
+        with pytest.raises(api.TransitousError, match="cooling"):
+            await cache.timetable(None, POLE, *window)
+    fetch.assert_awaited_once()
+    clock[0] += 120
+    fetch.side_effect = api.RateLimited("60")
+    with pytest.raises(api.RateLimited):
+        await cache.timetable(None, POLE, start, end)
+    with pytest.raises(api.TransitousError, match="cooling"):
+        await cache.timetable(None, POLE, start, end)
+    assert fetch.await_count == 2
+
+
+async def test_ws_uses_remapped_station_even_if_original_pole_is_numeric(client):
+    hass, connection, registry = client
+    entry = registry.async_get.return_value
+    entry.config_entry_id, entry.config_subentry_id = "line", "original"
+    config = hass.config_entries.async_get_entry.return_value
+    station = board.Stop(0, 0, "Test", "00", True)
+    unit = {"client": timetable.TransitousSource(hass, station, "000")}
+    config.runtime_data = {"units": {"original": unit}}
+    get = hass.data[card._CACHE].get
+    get.return_value = api.BoardPage((), None), 0
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    get.assert_awaited_once_with(hass, station)
+    unit["client"] = timetable.TransitousSource(hass, None, "000")
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    connection.send_error.assert_called_once()
+    get.assert_awaited_once()
+
+
+def test_malformed_coordinates_cannot_mask_a_valid_pole():
+    assert POLE.resolve([dict(MATCH, lat=None), MATCH]) == MATCH["stopId"]

@@ -100,6 +100,13 @@ jobs:
           cache-dependency-path: .github/locks/test.txt
       - name: Install the hash-locked test requirements
         run: python -m pip install --require-hashes -r .github/locks/test.txt
+      - name: Test the Lovelace card and collect JavaScript coverage
+        run: |
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=board.lcov \
+            tests/frontend/card.test.mjs
+          test -s board.lcov
       # pytest-socket (part of the plugin) blocks real network access, so the suite
       # cannot reach the City of Warsaw API or leak a key.
       - name: pytest
@@ -111,6 +118,7 @@ jobs:
           path: |
             coverage.xml
             junit.xml
+            board.lcov
           retention-days: 7
           if-no-files-found: error
 

@@ -30,3 +30,7 @@ def legacy_api_retired() -> bool:
 
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.GEO_LOCATION]
+# All public setup and refresh paths use Transitous. Keep the 1.x adapter
+# isolated for regression tests of the installations being upgraded.
+TRANSITOUS_ONLY = True
+TRANSITOUS_ATTRIBUTION = "Transitous (https://transitous.org/sources/) · © OpenStreetMap contributors"

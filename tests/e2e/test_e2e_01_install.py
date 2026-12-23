@@ -766,3 +766,20 @@ async def test_e2e_05_configure_replaces_a_key_that_an_option_overrides(env):
     assert reload.call_count == 1
     assert env.city.matching("timetable")[-1].query["apikey"] == NEW_KEY, "the reload used the new key"
 
+
+
+async def test_transitous_golden_public_contract(hass, enable_custom_integrations):
+    from tests.compat.transitous_fixture import install
+
+    entry, entity_id = await install(hass)
+    assert entry.version == 2
+    assert dict(entry.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
+    (sub,) = entry.subentries.values()
+    assert set(sub.data) == {"busstop_id", "busstop_nr", "transitous"}
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert GOLDEN_ENTITY_ATTRS_WITH_SERVICE <= set(state.attributes)
+    assert state.attributes["Upcoming, Route ID"] == "Not available"
+    assert state.attributes["Upcoming, Brigade"] == "Not available"
+    assert "Transitous" in state.attributes["attribution"]
+    assert await hass.config_entries.async_unload(entry.entry_id)

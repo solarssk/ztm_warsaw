@@ -12,6 +12,12 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from homeassistant.setup import async_when_setup
+
+from . import const
+from .timetable import TransitousSource
+from .migration import async_stop_location
+from .card import async_register_card
 from .const import DOMAIN, KEY_PORTAL_URL, PLATFORMS, legacy_api_retired
 from .client import StopCatalogue, ZTMStopClient, key_kind, user_agent
 from homeassistant.helpers import issue_registry as ir
@@ -42,6 +48,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:  # NOSONAR
     """Before any entry is set up: the entries of 1.1.x (one stop each) become lines (see migration.py)."""
     await async_migrate_to_lines(hass)
+    async_when_setup(hass, "frontend", async_register_card)
     return True
 
 
@@ -71,27 +78,21 @@ async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
             coordinator.start_without_timetable()
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
-    """Set up the integration from a config entry."""
-    if not is_line_entry(entry) and _entry_values(entry) is None:
-        return False  # said in the log, without the key
-    units = stop_units(entry)
-
-    session = async_get_clientsession(hass)
-    agent = await user_agent(hass)
-    catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
-
+async def _build_stops(
+    hass: HomeAssistant, entry: ZtmConfigEntry, units: list[StopUnit], catalogue: StopCatalogue,
+) -> dict[str | None, StopRuntime]:
+    """Build coordinators without handing a city credential to the Transitous provider."""
     built: dict[str | None, StopRuntime] = {}
     for unit in units:
-        client = ZTMStopClient(
-            session=session,
-            user_agent=agent,
-            catalogue=catalogue,
-            api_key=unit.api_key,
-            stop_id=unit.stop_id,
-            stop_number=unit.stop_nr,
-            line=unit.line,
-        )
+        client: TransitousSource | ZTMStopClient
+        if const.TRANSITOUS_ONLY:
+            location = await async_stop_location(hass, entry, unit)
+            client = TransitousSource(hass, location, unit.line)
+        else:
+            client = ZTMStopClient(
+                session=async_get_clientsession(hass), user_agent=await user_agent(hass), catalogue=catalogue,
+                api_key=unit.api_key, stop_id=unit.stop_id, stop_number=unit.stop_nr, line=unit.line,
+            )
         coordinator = ZTMStopCoordinator(
             hass=hass,
             client=client,
@@ -103,6 +104,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         coordinator.device_per_stop = unit.subentry_id is not None  # a line's stops are devices of their own
         coordinator.walking_minutes = unit.walking_minutes
         built[unit.subentry_id] = {"coordinator": coordinator, "client": client}
+    return built
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
+    """Set up the integration from a config entry."""
+    if not is_line_entry(entry) and _entry_values(entry) is None:
+        return False  # said in the log, without the key
+    units = stop_units(entry)
+
+    catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
+
+    built = await _build_stops(hass, entry, units, catalogue)
 
     if any(rt["client"].retired for rt in built.values()) and not catalogue.old_api_said:
         catalogue.old_api_said = True  # once for all the lines of this instance
@@ -272,6 +285,10 @@ def _legacy_severity() -> ir.IssueSeverity:
 def _update_legacy_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """A notice (Repairs, can be dismissed) for an entry that still uses a key of the City's old API: it works, but the
     City publishes no date for its end and the token of the new API is its current service. Configure changes the key."""
+    if const.TRANSITOUS_ONLY:
+        ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{entry.entry_id}")
+        ir.async_delete_issue(hass, DOMAIN, merged_keys_issue_id(entry.entry_id))
+        return
     api_key = entry_api_key(entry)
     issue_id = f"legacy_key_{entry.entry_id}"
     units = stop_units(entry)

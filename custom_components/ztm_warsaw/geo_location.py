@@ -398,12 +398,15 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
     layers: MapLayers = hass.data.setdefault(LAYERS_KEY, MapLayers(hass))
     layers.add_entry(config_entry, async_add_entities)
     config_entry.async_on_unload(lambda: layers.drop_entry(config_entry.entry_id))
-    stops = [r for r in runtimes(config_entry).values() if r["client"].uses_token]
+    from .timetable import TransitousSource
+
+    clients = [r["client"] for r in runtimes(config_entry).values()]
+    stops = [c for c in clients if not isinstance(c, TransitousSource) and c.uses_token]
     if not shows_vehicles(config_entry) or not stops:
         _forget_vehicles(hass, config_entry, set())  # the vehicles are off, or need a token: nothing of them stays in the registry
         return
     pins = LineVehicles(
-        hass, stops[0]["coordinator"].line, feed_for(hass, stops[0]["client"]), async_add_entities, lambda brigade: planned_of(config_entry, brigade),
+        hass, next(iter(runtimes(config_entry).values()))["coordinator"].line, feed_for(hass, stops[0]), async_add_entities, lambda brigade: planned_of(config_entry, brigade),
         lambda keep: _forget_vehicles(hass, config_entry, keep),
     )
     pins.start()

@@ -1,6 +1,7 @@
 {
   "domain": "ztm_warsaw",
   "name": "Warsaw Public Transport",
+  "after_dependencies": ["frontend", "http", "websocket_api"],
   "codeowners": ["@solarssk"],
   "config_flow": true,
   "dependencies": [],
