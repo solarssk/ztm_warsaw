@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Destinations**: Moving the pointer over a departure no longer underlines its destination.
 - **Last departure today**: Spot the last trip before it leaves and see tomorrow’s first line, destination and time when available.
 - **Fixed card height**: Cards below the board stay in place as departures disappear, unless you turn off Fixed height in Appearance.
 - **Card settings**: Each switch explains what it does and the preview keeps fresh predictions as you edit.

@@ -498,9 +498,6 @@ const styles = `
     .fixed .status:only-child { margin-block:auto; text-align:center; }
     .fixed .ztm-entry:focus-visible { outline-offset:-2px; }
     .ztm-entry:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-    @media (hover:hover) {
-      .ztm-entry:hover .ztm-direction { text-decoration:underline; text-underline-offset:3px; }
-    }
     .ztm-entry + .ztm-entry { border-top:1px solid var(--divider-color,#aaa5); }
     .status { margin:0; line-height:1.5; padding-block:12px; }
     .ztm-icon { flex:none; width:21px; height:21px; color:var(--secondary-text-color); --mdc-icon-size:21px; }

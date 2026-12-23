@@ -880,3 +880,9 @@ test("no last-trip claim for truncated, filtered or incomplete boards", t => {
   assert.equal(card.content.children[1].querySelectorAll("small").length,0);
   assert.equal(card.content.children[1].text(),"Last departure today");
 });
+
+test("departure rows never underline the destination like a link", () => {
+  const card = document.createElement("ztm-warsaw-card");
+  const [style] = card.shadowRoot.querySelectorAll("style");
+  assert.doesNotMatch(style.textContent, /text-decoration(?:-line)?\s*:[^;}]*\bunderline\b/);
+});
