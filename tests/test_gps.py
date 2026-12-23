@@ -204,7 +204,8 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     await feed.poll()
     assert not feed.failed
     assert caplog.text.count("GPS unavailable") == caplog.text.count("GPS recovered") == 1
-    assert "TEST" not in caplog.text and TRIP not in caplog.text
+    assert "TEST" not in caplog.text
+    assert TRIP not in caplog.text
     stop()
 
 
@@ -222,7 +223,8 @@ async def test_unload_during_fetch_discards_response(runtime, monkeypatch):
     stop()
     future.set_result(wire.parse(_header() + _event(), {"151"}, STAMP))
     await asyncio.sleep(0)
-    assert not feed.has_polled("151") and not feed.vehicles_of("151")
+    assert not feed.has_polled("151")
+    assert not feed.vehicles_of("151")
 
 
 def test_distance_needs_unambiguous_matching_trip(runtime):

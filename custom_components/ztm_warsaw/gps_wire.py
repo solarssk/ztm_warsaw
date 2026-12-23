@@ -89,7 +89,7 @@ def _trip(fields: Fields) -> str:
     """Rebuild the exact MOTIS service instance, preserving service hours after 24:00."""
     date = _text(fields, 3)
     start = _text(fields, 2)
-    if not re.fullmatch(r"[0-9]{8}", date) or not re.fullmatch(r"[0-9]{2}:[0-5][0-9]:00", start):
+    if not re.fullmatch(r"\d{8}", date) or not re.fullmatch(r"\d{2}:[0-5]\d:00", start):
         raise InvalidFeed
     return f"{date}_{start[:5]}_pl-Warszawa_{_text(fields, 1)}"
 
@@ -134,28 +134,38 @@ def _header(raw: bytes, now: float) -> int:
     return stamp
 
 
-def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
-    """Decode in an executor. A malformed envelope must never look like an empty fleet."""
+def _envelope(data: bytes, now: float) -> tuple[int, list[bytes]]:
+    """Validate a single full feed header before decoding individual positions."""
     if len(data) > MAX_BYTES:
         raise InvalidFeed
     timestamp = None
-    received = usable = 0
-    positions = []
+    entities = []
     for key, raw in _fields(data, 10001):
         if key == 1 and isinstance(raw, bytes) and timestamp is None:
             timestamp = _header(raw, now)
         elif key == 2 and isinstance(raw, bytes):
-            received += 1
-            try:
-                vehicle = _position(raw, now)
-            except InvalidFeed:
-                continue
-            if vehicle:
-                usable += 1
-                if vehicle.line in lines:
-                    positions.append(vehicle)
+            entities.append(raw)
         else:
             raise InvalidFeed
-    if timestamp is None or (received and not usable):
+    if timestamp is None:
         raise InvalidFeed
-    return Snapshot(timestamp, received, usable, tuple(positions))
+    return timestamp, entities
+
+
+def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
+    """Decode in an executor. A malformed response must never look like an empty fleet."""
+    timestamp, entities = _envelope(data, now)
+    usable = 0
+    positions = []
+    for raw in entities:
+        try:
+            vehicle = _position(raw, now)
+        except InvalidFeed:
+            continue
+        if vehicle:
+            usable += 1
+            if vehicle.line in lines:
+                positions.append(vehicle)
+    if entities and not usable:
+        raise InvalidFeed
+    return Snapshot(timestamp, len(entities), usable, tuple(positions))
