@@ -71,8 +71,8 @@ test("do not move stale departures to tomorrow or show old unavailable attribute
 test("Warsaw spring gap and autumn fold match the legacy sensor", () => {
   const spring = sensor("N00", "2026-03-29T00:55Z", "02:20");
   const autumn = sensor("N00", "2026-10-24T23:55Z", "02:20");
-  assert.equal(board({spring}, ["spring"], 4, 0).rows.length, 1);
-  assert.equal(board({autumn}, ["autumn"], 4, 0).rows[1].at, Date.parse("2026-10-25T00:20Z"));
+  assert.equal(board({spring}, ["spring"], 4, Date.parse(spring.state)).rows.length, 1);
+  assert.equal(board({autumn}, ["autumn"], 4, Date.parse(autumn.state)).rows[1].at, Date.parse("2026-10-25T00:20Z"));
 });
 
 const now = Date.parse("2026-01-03T07:15:00Z");
@@ -418,4 +418,86 @@ test("missing times cannot hide a valid later row or keep a stale live page", ()
   });
   const page = new Map([["demo", {rows:sample.get("demo").rows, expires:Number.NaN}]]);
   assert.deepEqual(board(data, ["demo"], 3, now, {}, page).rows.map(r => r.headsign), ["Test A", "Test C"]);
+});
+
+test("live and sensor rows stop at the end of tomorrow in Warsaw even across a clock change", () => {
+  for (const [start, cutoff] of [
+    ["2026-03-27T23:00Z", "2026-03-29T22:00Z"],
+    ["2026-10-23T22:00Z", "2026-10-25T23:00Z"],
+    ["2026-12-31T22:55Z", "2027-01-01T23:00Z"],
+  ]) {
+    const current = Date.parse(start);
+    const last = Date.parse(cutoff) - 60000;
+    const finalMinute = new Date(last).toISOString();
+    const later = new Date(current + 6283 * 60000).toISOString();
+    const data = {a:sensor("000", later), b:sensor("001", finalMinute)};
+    const pages = new Map([["a", {expires:current + 60000, rows:[
+      {scheduled:later, headsign:"After the holiday"},
+      {scheduled:finalMinute, estimated:cutoff, headsign:"Delayed past cutoff"},
+      {scheduled:cutoff, estimated:finalMinute, headsign:"Early"},
+      {scheduled:cutoff, cancelled:true, headsign:"Cancelled"},
+    ]}]]);
+    assert.deepEqual(board(data, ["a", "b"], 5, current, {}, pages).rows.map(r => [r.headsign, r.at]),
+      [["Early", last], ["Test A", last]]);
+    assert.deepEqual(board(data, ["a"], 5, current, {realtime:false}, pages), {rows:[], unavailable:false});
+  }
+});
+
+test("right column keeps the clock with the countdown and changes days at Warsaw midnight", t => {
+  const before = Date.parse("2026-12-31T22:57Z");
+  const clock = t.mock.method(Date, "now", () => before);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const data = {
+    near:sensor("N00","2026-12-31T23:03Z"),
+    morning:sensor("001","2027-01-01T05:10Z"),
+    later:sensor("002","2027-01-04T05:10Z"),
+  };
+  card.hass = {language:"pl", states:data};
+  card.setConfig({entities:Object.keys(data),realtime:false});
+  card.isConnected = true;
+  card.connectedCallback();
+  const columns = () => card.shadowRoot.querySelectorAll("button").map(button => {
+    const [direction, times] = button.children.slice(-2);
+    assert.equal(direction.className, "ztm-direction");
+    assert.equal(times.className, "trip");
+    return times.text();
+  });
+  assert.deepEqual(columns(), ["6 min Jutro 00:03", "Jutro 06:10"]);
+  clock.mock.mockImplementation(() => Date.parse("2026-12-31T23:00Z"));
+  card.render();
+  assert.deepEqual(columns(), ["3 min 00:03", "6 godz. 10 min 06:10"]);
+  card.hass = {language:"en", states:data};
+  clock.mock.mockImplementation(() => Date.parse("2027-01-01T04:10Z"));
+  card.render();
+  assert.deepEqual(columns(), ["1 hr 06:10"]);
+  card.setConfig({entity:"later",realtime:false});
+  assert.equal(card.shadowRoot.text().includes("No more departures today or tomorrow"),true);
+});
+
+test("invalid live pages leave the timetable with an explicit outage and recover on the next poll", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  let response = {age:0, rows:null};
+  card.hass = {language:"en",states,callWS:async () => response};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve => setImmediate(resolve));
+  for (const bad of [null, {scheduled:"bad"}, {scheduled:at(10),estimated:at(6293)}]) {
+    response = {age:0,rows:[bad]};
+    await card.refresh();
+    assert.ok(card.shadowRoot.text().includes("Live data unavailable"));
+    assert.ok(card.shadowRoot.text().includes("10 min"));
+  }
+  const cancelled = {scheduled:at(10),estimated:"invalid",cancelled:true,headsign:"Test A"};
+  response = {age:0,rows:[cancelled, {scheduled:"bad"}]};
+  await card.refresh();
+  assert.ok(card.shadowRoot.text().includes("Live data unavailable"));
+  assert.ok(card.shadowRoot.text().includes("Cancelled"));
+  response = {age:0,rows:[cancelled]};
+  await card.refresh();
+  assert.equal(card.failed, false);
+  assert.equal(card.shadowRoot.querySelectorAll("button")[0].text().includes("Cancelled"),true);
 });

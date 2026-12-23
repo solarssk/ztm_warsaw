@@ -31,14 +31,14 @@ const codeToColor = {
 
 
 const messages = {
-  en: ["No upcoming departures", "Departure data unavailable"],
-  pl: ["Brak kolejnych odjazdów", "Dane o odjazdach są niedostępne"],
-  de: ["Keine weiteren Abfahrten", "Abfahrtsdaten nicht verfügbar"],
-  es: ["No hay próximas salidas", "Datos de salidas no disponibles"],
-  fr: ["Aucun départ à venir", "Données de départ indisponibles"],
-  it: ["Nessuna corsa in partenza", "Dati sulle partenze non disponibili"],
-  ru: ["Ближайших отправлений нет", "Данные об отправлениях недоступны"],
-  uk: ["Найближчих відправлень немає", "Дані про відправлення недоступні"],
+  en: ["No more departures today or tomorrow", "Departure data unavailable"],
+  pl: ["Brak kolejnych odjazdów dziś i jutro", "Dane o odjazdach są niedostępne"],
+  de: ["Heute und morgen keine weiteren Abfahrten", "Abfahrtsdaten nicht verfügbar"],
+  es: ["No hay más salidas hoy ni mañana", "Datos de salidas no disponibles"],
+  fr: ["Aucun autre départ aujourd’hui ou demain", "Données de départ indisponibles"],
+  it: ["Nessun’altra partenza oggi o domani", "Dati sulle partenze non disponibili"],
+  ru: ["Сегодня и завтра отправлений больше нет", "Данные об отправлениях недоступны"],
+  uk: ["Сьогодні й завтра відправлень більше немає", "Дані про відправлення недоступні"],
 };
 
 const defaults = {
@@ -240,6 +240,25 @@ const warsaw = new Intl.DateTimeFormat("sv-SE", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
+// Compare calendar dates, not elapsed hours. A Warsaw day may last 23 or 25 hours.
+function localDate(stamp) {
+  return warsaw.format(stamp).slice(0, 10);
+}
+
+function tomorrowInWarsaw(now) {
+  const date = new Date(localDate(now) + "T00:00Z");
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function validPrediction(dep) {
+  const planned = Date.parse(dep?.scheduled);
+  if (!Number.isFinite(planned)) return false;
+  // Keep cancellations even if the provider also supplied a bogus prediction.
+  if (dep.cancelled || dep.estimated == null) return true;
+  return Math.abs(Date.parse(dep.estimated) - planned) < 86400000;
+}
+
 // The legacy sensor supplies a timestamp for the first departure and Warsaw
 // wall times for the next three. Anchor day labels to the first departure,
 // even when HA hasn't refreshed the sensor yet at midnight.
@@ -252,7 +271,7 @@ function nextInstant(first, attributes, label, previous) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return Number.NaN;
   if (!["today", "tomorrow"].includes(day) || !["today", "tomorrow"].includes(firstDay)) return Number.NaN;
   const delta = Number(day === "tomorrow") - Number(firstDay === "tomorrow");
-  const date = warsaw.format(first).slice(0, 10);
+  const date = localDate(first);
   const local = Date.parse(date + "T" + time + ":00Z") + delta * 86400000;
   // Match Warsaw's summer or winter offset. A skipped spring hour has no
   // match. Legacy rows must stay in chronological order across a fold.
@@ -325,8 +344,13 @@ export function board(states, entities, limit, now, options = {}, pages = new Ma
     if (!scheduled) unavailable = true;
     rows.push(...mergedRows(entity, sensor, scheduled ?? [], pages.get(entity), options, now));
   }
-  rows.sort((a, b) => a.at - b.at);
-  return { rows: rows.filter(r => !options.direction || r.headsign === options.direction).slice(0, limit), unavailable };
+  // A live page can span several days when a line pauses for a holiday.
+  // Limit the merged, effective times before applying the user's row count.
+  const lastDay = tomorrowInWarsaw(now);
+  const visible = rows.filter(r => localDate(r.at) <= lastDay &&
+    (!options.direction || r.headsign === options.direction));
+  visible.sort((a, b) => a.at - b.at);
+  return { rows: visible.slice(0, limit), unavailable };
 }
 
 function element(tag, className, value) {
@@ -360,15 +384,48 @@ function lineCode(line) {
   return line[0].toUpperCase();
 }
 
-function deviation(delta, duration, t) {
+function durationText(minutes, language) {
+  const format = (value, unit) => new Intl.NumberFormat(language, { style: "unit", unit }).format(value);
+  if (minutes < 60) return format(minutes, "minute");
+  const hours = format(Math.floor(minutes / 60), "hour");
+  return minutes % 60 ? hours + " " + format(minutes % 60, "minute") : hours;
+}
+
+function deviation(delta, language, t) {
   if (delta === 0) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = t.onTime;
     return dot;
   }
-  const prefix = delta > 0 ? "+" : "";
-  return element("small", delta > 0 ? "late" : "early", prefix + duration.format(delta));
+  const prefix = delta > 0 ? "+" : "-";
+  return element("small", delta > 0 ? "late" : "early", prefix + durationText(Math.abs(delta), language));
+}
+
+function tomorrowLabel(language) {
+  const day = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(1, "day");
+  return day[0].toLocaleUpperCase(language) + day.slice(1);
+}
+
+function departureTime(row, now, language, showPlan, t) {
+  const { at, planned, live, cancelled } = row;
+  const minutes = Math.ceil((at - now) / 60000);
+  const tomorrow = localDate(at) !== localDate(now);
+  const label = tomorrow ? tomorrowLabel(language) : "";
+  const showDay = tomorrow && minutes >= 60;
+  const primary = showDay ? label : durationText(minutes, language);
+  const trip = element("span", "trip");
+  const times = element("small", "detail");
+  const clock = stamp => warsaw.format(stamp).slice(-5);
+  if (live) times.append(deviation(Math.round((at - planned) / 60000), language, t));
+  if (showPlan && live && clock(at) !== clock(planned)) {
+    times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
+  }
+  if (tomorrow && (!showDay || cancelled)) times.append(element("span", "day", label));
+  times.append(element(cancelled ? "s" : "span", "clock", clock(at)));
+  const heading = cancelled ? element("span", "cancelled", t.cancelled) : element("span", "ztm-time", primary);
+  trip.append(heading, times);
+  return trip;
 }
 
 const styles = `
@@ -392,15 +449,16 @@ const styles = `
       font-weight:700; line-height:1.4; padding:4px 6px; border-radius:7px;
       color:white; background:#555;
     }
-    .trip { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:3px; }
+    .trip { display:grid; gap:2px; justify-items:end; flex:none; text-align:end; }
     .ztm-direction, .ztm-time, .cancelled {
       overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3;
     }
-    .ztm-direction { font-size:16px; font-weight:500; }
+    .ztm-direction { flex:1; min-width:0; font-size:16px; font-weight:500; }
     .ztm-time { font-size:19px; font-weight:600; }
     .detail { display:flex; align-items:center; gap:7px; white-space:nowrap;
       color:var(--secondary-text-color,#777); font-size:13px; line-height:19px; }
     .detail s { text-decoration-thickness:1px; }
+    .clock { font-weight:500; }
     .on-time { width:7px; height:7px; flex:none; border-radius:50%;
       background:var(--success-color,#168052); }
     .early, .late { border-radius:5px; padding-inline:5px; font-weight:500; font-size:12px;
@@ -416,22 +474,28 @@ const styles = `
     @container (max-width:359px) {
       ha-card .card-content { padding-inline:10px; }
       .ztm-entry { gap:8px; }
-      .ztm-icon { display:none; }
       .ztm-time { font-size:17px; }
       .detail { gap:4px; }
     }
     @container (max-width:299px) {
-      .detail s:not(:only-child) { display:none; }
+      .detail s:not(:last-child) { display:none; }
       .ztm-line { padding-inline:3px; font-size:13px; }
       .ztm-direction { font-size:14px; }
     }
-    @container (max-width:239px) {
+    @container (max-width:419px) {
+      .ztm-icon { display:none; }
+      .detail .planned-next-day { display:none; }
       .ztm-entry { display:grid; grid-template-columns:auto minmax(0,1fr) auto; row-gap:0; }
       .trip { display:contents; }
       .ztm-line { grid-row:1 / 3; }
-      .ztm-time, .cancelled { grid-area:1 / 3; justify-self:end; font-size:14px; }
+      .ztm-time, .cancelled { grid-area:1 / 3; justify-self:end; }
       .ztm-direction { grid-area:1 / 2; }
-      .detail { grid-area:2 / 2 / 3 / 4; }
+      .detail { grid-area:2 / 2 / 3 / 4; justify-self:end; }
+    }
+    @container (max-width:279px) {
+      .ztm-time, .cancelled { font-size:14px; }
+      .detail, .early, .late { font-size:11px; }
+      .detail { gap:3px; }
     }
   `;
 
@@ -456,7 +520,12 @@ class ZtmWarsawCard extends HTMLElement {
       if (request !== this.request) return;
       try {
         const page = await this._hass.callWS({ type: "ztm_warsaw/board", entity_id: entity });
-        pages.set(entity, { rows: page.rows, expires: Date.now() + (120 - page.age) * 1000 });
+        if (!Array.isArray(page?.rows) || !Number.isFinite(page.age) || page.age < 0) {
+          throw new TypeError("Invalid departure page");
+        }
+        const rows = page.rows.filter(validPrediction);
+        if (rows.length !== page.rows.length) failed = true;
+        pages.set(entity, { rows, expires: Date.now() + (120 - page.age) * 1000 });
 
       } catch {
         failed = true;
@@ -582,7 +651,8 @@ class ZtmWarsawCard extends HTMLElement {
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
 
-  row({ line, at, headsign, entity, planned, live, cancelled }, now, t) {
+  row(row, now, t) {
+    const { line, at, headsign, entity } = row;
     const code = lineCode(line);
     const button = element("button", "ztm-entry");
     button.type = "button";
@@ -597,22 +667,7 @@ class ZtmWarsawCard extends HTMLElement {
     const direction = element("span", "ztm-direction", headsign);
     direction.title = headsign;
     if (this.config.icons) button.append(icon);
-    const trip = element("span", "trip");
-    const minutes = Math.ceil((at - now) / 60000);
-    const duration = new Intl.NumberFormat(this._hass.language, { style: "unit", unit: "minute" });
-    const time = stamp => warsaw.format(stamp).slice(-5);
-    const delta = live ? Math.round((at - planned) / 60000) : 0;
-    const times = element("small", "detail");
-    if (cancelled || (this.config.show_plan && planned && time(at) !== time(planned))) {
-      times.append(element("s", "", time(planned)));
-    }
-    if (!cancelled) {
-      times.append(element("span", "clock", time(at)));
-      if (live) times.append(deviation(delta, duration, t));
-    }
-    trip.append(direction, times);
-    const countdown = cancelled ? t.cancelled : duration.format(minutes);
-    button.append(badge, trip, element("span", cancelled ? "cancelled" : "ztm-time", countdown));
+    button.append(badge, direction, departureTime(row, now, this._hass.language, this.config.show_plan, t));
     return button;
   }
 }
