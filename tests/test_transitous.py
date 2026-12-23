@@ -57,7 +57,8 @@ def test_preserve_cancelled_calls_without_offering_departure(flag):
     row = _row(realTime=True, pickupDropoffType="NOT_ALLOWED", **{flag: True})
     row["place"]["departureTimestampReason"] = "PREDICTED"
     (event,) = api.parse_board({"stopTimes": [row]}, "pole").departures
-    assert event.cancelled and event.estimated is None
+    assert event.cancelled
+    assert event.estimated is None
 
 
 @pytest.mark.parametrize(

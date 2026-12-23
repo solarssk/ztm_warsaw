@@ -27,7 +27,7 @@ _URL = "/ztm_warsaw/ztm-warsaw-card.js"
 _CACHE = f"{DOMAIN}_boards"
 
 
-async def async_register_card(hass: HomeAssistant, component: str) -> None:
+async def async_register_card(hass: HomeAssistant, _component: str) -> None:
     """Register once when HA has a frontend, including when it loads after this integration."""
     from homeassistant.components.frontend import add_extra_js_url
 

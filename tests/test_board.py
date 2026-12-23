@@ -132,7 +132,8 @@ async def test_frontend_registers_one_file_once(monkeypatch):
     command.assert_called_once_with(hass, card.websocket_board)
     hass.http.async_register_static_paths.assert_awaited_once()
     (static,) = hass.http.async_register_static_paths.await_args.args[0]
-    assert static.url_path == card._URL and static.path.endswith("/frontend/ztm-warsaw-card.js")
+    assert static.url_path == card._URL
+    assert static.path.endswith("/frontend/ztm-warsaw-card.js")
 
 
 async def test_failed_board_discards_stale_stop_identifier(monkeypatch):

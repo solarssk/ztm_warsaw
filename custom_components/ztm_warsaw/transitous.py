@@ -160,12 +160,14 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
     session = async_get_clientsession(hass)
     headers = {"User-Agent": await user_agent(hass)}
     try:
-        async with asyncio.timeout(12):
-            async with session.get(url, params=params, headers=headers, allow_redirects=False) as response:
-                if response.status == 429:
-                    raise RateLimited(response.headers.get("Retry-After"))
-                if response.status != 200:
-                    raise TransitousError(f"Transitous HTTP {response.status}")
-                return await response.json()
+        async with (
+            asyncio.timeout(12),
+            session.get(url, params=params, headers=headers, allow_redirects=False) as response,
+        ):
+            if response.status == 429:
+                raise RateLimited(response.headers.get("Retry-After"))
+            if response.status != 200:
+                raise TransitousError(f"Transitous HTTP {response.status}")
+            return await response.json()
     except (aiohttp.ClientError, TimeoutError, ValueError):
         raise TransitousError("Transitous request failed") from None

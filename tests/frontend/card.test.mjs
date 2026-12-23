@@ -10,6 +10,7 @@ class Element extends EventTarget {
   style = {};
   classList = { add: name => { this.className += " " + name; } };
   attachShadow() { this.shadowRoot = new Element(); }
+  prepend(...items) { this.children.unshift(...items); }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }
   all() { return [this, ...this.children.flatMap(n => typeof n === "string" ? [] : n.all())]; }
@@ -19,14 +20,14 @@ globalThis.HTMLElement = Element;
 globalThis.window = {};
 const tags = new Map();
 globalThis.customElements = { get: key => tags.get(key), define: (key, cls) => tags.set(key, cls) };
-globalThis.document = {
+globalThis.document = Object.assign(new EventTarget(), {
   createElement(tag) {
     const Type = tags.get(tag) || Element;
     const element = new Type();
     element.tag = tag;
     return element;
   },
-};
+});
 const { board } = await import("../../custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js");
 
 function sensor(line, state, time, day = "today") {
@@ -136,7 +137,7 @@ test("editor changes the chosen pole without persisting form-only fields", () =>
   assert.equal(change.type, "custom:ztm-warsaw-card");
 });
 
-test("snapshot shows distinct statuses, opens more-info and falls back on failure", async t => {
+test("visible card automatically shows distinct statuses, opens more-info and falls back on failure", async t => {
   t.mock.method(Date, "now", () => now);
   const card = document.createElement("ztm-warsaw-card");
   t.after(() => card.disconnectedCallback());
@@ -149,11 +150,17 @@ test("snapshot shows distinct statuses, opens more-info and falls back on failur
   card.connectedCallback();
   const rows = () => card.shadowRoot.all().filter(n => n.className === "ztm-entry");
   assert.equal(rows().length, 2);
-  await card.refresh();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(rows().length, 5);
-  for (const [index, label] of ["Odwołany","-2 min","+11 min","Rozkład","Punktualnie"].entries()) {
+  for (const [index, label] of ["Odwołany","-2 min","+11 min","9 min","Punktualnie"].entries()) {
     assert.ok(rows()[index].text().includes(label), rows()[index].text());
   }
+  for (const row of rows()) {
+    assert.equal(row.children[1].children.length, 2);
+    assert.ok(!row.text().includes("Rozkład"));
+  }
+  assert.equal(card.shadowRoot.all().filter(n => n.tag === "button").length, 5);
+  assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 2);
   let opened;
   card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
   rows()[2].dispatchEvent(new Event("click"));
@@ -175,4 +182,41 @@ test("changing configuration discards an outstanding response", async () => {
   await request;
   assert.equal(card.pages.size, 0);
   assert.equal(card.busy, false);
+});
+
+test("automatic checks pause while hidden, resume and stop on detach", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const card = document.createElement("ztm-warsaw-card");
+  let calls = 0;
+  card.hass = {states, callWS:async () => {
+    calls++;
+    return {age:0, rows:[]};
+  }};
+  card.setConfig({entity:"demo"});
+  card.isConnected = true;
+  card.connectedCallback();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  assert.equal(card.failed, false);
+  t.mock.timers.tick(90000);
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  document.hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  t.mock.timers.tick(180000);
+  assert.equal(calls, 2);
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await Promise.resolve();
+  assert.equal(calls, 3);
+  card.setConfig({entity:"demo", compact:true});
+  assert.equal(calls, 3);
+  card.setConfig({entity:"demo", realtime:false});
+  t.mock.timers.tick(180000);
+  assert.equal(calls, 3);
+  card.setConfig({entity:"demo"});
+  await Promise.resolve();
+  card.disconnectedCallback();
+  t.mock.timers.tick(180000);
+  assert.equal(calls, 4);
 });
