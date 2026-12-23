@@ -2,10 +2,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-globalThis.HTMLElement = class { attachShadow() {} };
+// Minimal DOM surface for testing the card's public events and rendered text
+// without bringing a browser or a package manager into the offline suite.
+class Element extends EventTarget {
+  children = [];
+  dataset = {};
+  style = {};
+  classList = { add: name => { this.className += " " + name; } };
+  attachShadow() { this.shadowRoot = new Element(); }
+  append(...items) { this.children.push(...items); }
+  replaceChildren(...items) { this.children = items; }
+  all() { return [this, ...this.children.flatMap(n => typeof n === "string" ? [] : n.all())]; }
+  text() { return this.all().map(n => n.textContent).filter(Boolean).join(" "); }
+}
+globalThis.HTMLElement = Element;
 globalThis.window = {};
 const tags = new Map();
 globalThis.customElements = { get: key => tags.get(key), define: (key, cls) => tags.set(key, cls) };
+globalThis.document = {
+  createElement(tag) {
+    const Type = tags.get(tag) || Element;
+    const element = new Type();
+    element.tag = tag;
+    return element;
+  },
+};
 const { board } = await import("../../custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js");
 
 function sensor(line, state, time, day = "today") {
@@ -88,4 +109,70 @@ test("picker chooses the first configured pole and ignores unrelated sensors", (
   assert.deepEqual(Card.getStubConfig(hass).entities, ["sensor.a","sensor.b"]);
   assert.deepEqual(Card.getStubConfig({states:{}}).entities, []);
   assert.ok(tags.has("ztm-warsaw-editor"));
+});
+
+test("editor changes the chosen pole without persisting form-only fields", () => {
+  const Card = tags.get("ztm-warsaw-card");
+  const editor = Card.getConfigElement();
+  const data = structuredClone(states.demo);
+  Object.assign(data.attributes, {"Stop, ID":"TEST","Stop, Number":"01"});
+  const other = structuredClone(data);
+  other.attributes["Stop, Number"] = "02";
+  editor.hass = {language:"pl", states:{"sensor.a":data,"sensor.b":other}};
+  editor.setConfig({entity:"sensor.a",direction:"Test A"});
+  editor.isConnected = true;
+  editor.connectedCallback();
+  const form = editor.form;
+  assert.equal(form.computeLabel(form.schema[1]), "Przystanki");
+  assert.deepEqual(form.data.stops, ["TEST/01"]);
+  let change;
+  editor.addEventListener("config-changed", event => { change = event.detail.config; });
+  form.dispatchEvent(new CustomEvent("value-changed", {
+    detail: {value:{...form.data, stops:["TEST/02"]}},
+  }));
+  assert.deepEqual(change.entities, ["sensor.b"]);
+  assert.equal(change.direction, "");
+  assert.equal("entity" in change || "stops" in change, false);
+  assert.equal(change.type, "custom:ztm-warsaw-card");
+});
+
+test("snapshot shows distinct statuses, opens more-info and falls back on failure", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"pl", states, callWS:async message => {
+    assert.deepEqual(message, {type:"ztm_warsaw/board",entity_id:"demo"});
+    return {age:0, rows:sample.get("demo").rows};
+  }};
+  card.setConfig({entity:"demo", title:"Test", compact:true});
+  card.isConnected = true;
+  card.connectedCallback();
+  const rows = () => card.shadowRoot.all().filter(n => n.className === "ztm-entry");
+  assert.equal(rows().length, 2);
+  await card.refresh();
+  assert.equal(rows().length, 5);
+  for (const [index, label] of ["Odwołany","-2 min","+11 min","Rozkład","Punktualnie"].entries()) {
+    assert.ok(rows()[index].text().includes(label), rows()[index].text());
+  }
+  let opened;
+  card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
+  rows()[2].dispatchEvent(new Event("click"));
+  assert.equal(opened, "demo");
+  card.hass = {language:"pl", states, callWS:async () => { throw new Error("offline"); }};
+  await card.refresh();
+  assert.equal(rows().length, 2);
+  assert.ok(card.shadowRoot.text().includes("Prognozy niedostępne"));
+});
+
+test("changing configuration discards an outstanding response", async () => {
+  const card = document.createElement("ztm-warsaw-card");
+  const pending = Promise.withResolvers();
+  card.hass = {states, callWS:() => pending.promise};
+  card.setConfig({entity:"demo"});
+  const request = card.refresh();
+  card.setConfig({entities:[]});
+  pending.resolve({age:0, rows:sample.get("demo").rows});
+  await request;
+  assert.equal(card.pages.size, 0);
+  assert.equal(card.busy, false);
 });

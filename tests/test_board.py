@@ -133,3 +133,17 @@ async def test_frontend_registers_one_file_once(monkeypatch):
     hass.http.async_register_static_paths.assert_awaited_once()
     (static,) = hass.http.async_register_static_paths.await_args.args[0]
     assert static.url_path == card._URL and static.path.endswith("/frontend/ztm-warsaw-card.js")
+
+
+async def test_failed_board_discards_stale_stop_identifier(monkeypatch):
+    fresh = dict(MATCH, stopId="pl-Warszawa_replacement")
+    lookup = AsyncMock(side_effect=[[MATCH], [fresh]])
+    fetch = AsyncMock(side_effect=[api.TransitousError("unknown stop"), api.BoardPage((), None)])
+    monkeypatch.setattr(api, "async_nearby", lookup)
+    monkeypatch.setattr(api, "async_board", fetch)
+    cache = board.Boards()
+    with pytest.raises(api.TransitousError):
+        await cache.get(None, POLE)
+    await cache.get(None, POLE)
+    fetch.assert_awaited_with(None, fresh["stopId"], station=False)
+    assert lookup.await_count == 2
