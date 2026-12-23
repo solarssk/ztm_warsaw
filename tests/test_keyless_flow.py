@@ -137,3 +137,16 @@ async def test_migration_uses_newest_valid_place_and_never_resurrects_bad_remap(
     load.return_value = {"answers": [None]}
     assert await migration.async_stop_location(hass, line, unit) is None
     save.assert_called_once()
+
+
+async def test_single_stop_upgrade_reads_only_valid_cached_location(monkeypatch):
+    hass = MagicMock()
+    line = SimpleNamespace(version=1, subentries={})
+    unit = SimpleNamespace(subentry_id=None, stop_nr="01", line="151", ref="synthetic")
+    info = {"nazwa_zespolu": STOP.name, "szer_geo": STOP.lat, "dlug_geo": STOP.lon}
+    load = AsyncMock(side_effect=[None, {"answers": {}}, {"answers": [{"stop_info": info}]}])
+    monkeypatch.setattr(migration.Store, "async_load", load)
+    assert await migration.async_stop_location(hass, line, unit) is None
+    assert await migration.async_stop_location(hass, line, unit) is None
+    assert await migration.async_stop_location(hass, line, unit) == STOP
+    hass.config_entries.async_update_subentry.assert_not_called()

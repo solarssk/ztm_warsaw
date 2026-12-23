@@ -307,3 +307,14 @@ test("HA grid, source credits and offscreen polling survive a redraw", async t =
   visibility([{isIntersecting:false}]);
   assert.equal(calls, 1);
 });
+
+test("missing times cannot hide a valid later row or keep a stale live page", () => {
+  const data = structuredClone(states);
+  Object.assign(data.demo.attributes, {
+    "Next 1, Departure Timestamp":"invalid",
+    "Next 2, Departure Timestamp":at(20),
+    "Next 2, Headsign":"Test C",
+  });
+  const page = new Map([["demo", {rows:sample.get("demo").rows, expires:Number.NaN}]]);
+  assert.deepEqual(board(data, ["demo"], 3, now, {}, page).rows.map(r => r.headsign), ["Test A", "Test C"]);
+});

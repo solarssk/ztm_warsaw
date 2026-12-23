@@ -217,7 +217,7 @@ function sensorRows(entity, sensor, now) {
   let previous = first;
   for (const label of ["Upcoming", "Next 1", "Next 2", "Next 3"]) {
     const at = label === "Upcoming" ? first : nextInstant(first, attrs, label, previous);
-    if (!(at >= previous)) continue;
+    if (!Number.isFinite(at) || at < previous) continue;
     previous = at;
     if (at >= now) {
       rows.push({ entity, line, at, headsign: attrs[label + ", Headsign"] || "" });
@@ -227,7 +227,7 @@ function sensorRows(entity, sensor, now) {
 }
 
 function mergedRows(entity, sensor, scheduled, page, options, now) {
-  if (options.realtime === false || !(page?.expires > now) || !page.rows.length) return scheduled;
+  if (options.realtime === false || !Number.isFinite(page?.expires) || page.expires <= now || !page.rows.length) return scheduled;
   // Match before filtering so an early or cancelled trip cannot reappear as scheduled.
   const live = predictedRows(entity, sensor.attributes, page.rows, options, now);
   const remaining = [...scheduled];
