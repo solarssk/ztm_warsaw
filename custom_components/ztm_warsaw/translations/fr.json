@@ -115,9 +115,10 @@
         }
       },
       "search": {
-        "title": "Transitous",
+        "title": "Rechercher un arrêt ou une gare",
+        "description": "Recherchez un nom, puis choisissez le point de départ et la ligne. Pour le train, recherchez SKM, Koleje Mazowieckie (R ou RE) ou WKD. Aucune clé API n’est requise.",
         "data": {
-          "query": "Nom de l’arrêt"
+          "query": "Nom de l’arrêt ou de la gare"
         }
       },
       "boarding": {
@@ -415,9 +416,10 @@
           }
         },
         "search": {
-          "title": "Transitous",
+          "title": "Rechercher un arrêt ou une gare",
+          "description": "Recherchez un nom, puis choisissez le point de départ et la ligne. Pour le train, recherchez SKM, Koleje Mazowieckie (R ou RE) ou WKD. Aucune clé API n’est requise.",
           "data": {
-            "query": "Nom de l’arrêt"
+            "query": "Nom de l’arrêt ou de la gare"
           }
         },
         "boarding": {

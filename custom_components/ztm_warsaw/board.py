@@ -16,6 +16,9 @@ from . import transitous as api
 from .vehicles import distance_m
 
 
+WKD_PREFIX = "pl-Warszawska-Kolej-Dojazdowa_"
+
+
 @dataclass(frozen=True)
 class Stop:
     """Only public stop metadata from a registered departure sensor can drive a lookup."""
@@ -25,6 +28,14 @@ class Stop:
     name: str
     pole: str
     station: bool
+    wkd: bool = False
+
+    @property
+    def prefix(self) -> str:
+        """Keep WKD boarding points apart from railway parents and numbered city signs."""
+        if self.wkd:
+            return WKD_PREFIX
+        return "pl-Polish-Trains_" if self.station and not self.pole[0].isalpha() else "pl-Warszawa_"
 
     @classmethod
     def from_sensor(cls, attrs: Mapping[str, Any]) -> Stop:
@@ -35,6 +46,8 @@ class Stop:
             line = str(attrs["Line, Number"])
             if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
                 raise ValueError
+            if line == "WKD" and pole == "00":
+                return cls(lat, lon, name, pole, False, wkd=True)
             station = attrs.get("station")
             if not isinstance(station, bool):
                 station = pole[0].isalpha() or pole == "00" or (line.startswith("S") and line[1:].isdigit())
@@ -45,14 +58,13 @@ class Stop:
     def resolve(self, candidates: list[dict[str, Any]]) -> str:
         """Match a named pole within 35 m, or a single railway parent across its platforms."""
         rail = self.station and not self.pole[0].isalpha()
-        prefix = "pl-Polish-Trains_" if rail else "pl-Warszawa_"
-        expected = self.name if rail else f"{self.name} {self.pole}"
+        expected = self.name if rail or self.wkd else f"{self.name} {self.pole}"
         limit = 150 if rail else 35
         field = "parentId" if self.station else "stopId"
         ids = set()
         for item in candidates:
             ident = item.get(field)
-            if not isinstance(ident, str) or not ident.startswith(prefix):
+            if not isinstance(ident, str) or not ident.startswith(self.prefix):
                 continue
             try:
                 metres = distance_m(self.lat, self.lon, float(item["lat"]), float(item["lon"]))

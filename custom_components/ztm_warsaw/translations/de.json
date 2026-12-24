@@ -115,9 +115,10 @@
         }
       },
       "search": {
-        "title": "Transitous",
+        "title": "Haltestelle oder Bahnhof suchen",
+        "description": "Suche nach dem Namen und wähle dann den Abfahrtsort und die Linie. Für Bahnfahrten stehen SKM, Koleje Mazowieckie (R oder RE) und WKD zur Auswahl. Du brauchst keinen API-Schlüssel.",
         "data": {
-          "query": "Name der Haltestelle"
+          "query": "Name der Haltestelle oder des Bahnhofs"
         }
       },
       "boarding": {
@@ -415,9 +416,10 @@
           }
         },
         "search": {
-          "title": "Transitous",
+          "title": "Haltestelle oder Bahnhof suchen",
+          "description": "Suche nach dem Namen und wähle dann den Abfahrtsort und die Linie. Für Bahnfahrten stehen SKM, Koleje Mazowieckie (R oder RE) und WKD zur Auswahl. Du brauchst keinen API-Schlüssel.",
           "data": {
-            "query": "Name der Haltestelle"
+            "query": "Name der Haltestelle oder des Bahnhofs"
           }
         },
         "boarding": {

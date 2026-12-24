@@ -147,8 +147,24 @@ async function smoke() {
   check(customElements.get("ha-dialog") && dialog?.open, "HA trip dialog did not open");
   await dialog.updateComplete;
   check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
+  check(visible(dialog.querySelector(".no-pin ha-icon")), "Missing location notice");
   dialog.open = false;
   document.body.style.width = "420px";
+  const station = {...states["sensor.a"].attributes, "Stop, Name":"Test", "Stop, Number":"00", "Line, Number":"WKD"};
+  const departures = [3, 10, 31].map(n => ({scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
+  host.hass = {...hass, states:{"sensor.rail":{state:time(3), attributes:station}},
+    callWS:async () => ({age:0, rows:departures})};
+  host.config = {...config, entities:["sensor.rail"], tile:true, tile_size:"large", detail_count:2};
+  const rail = await settle(host);
+  rail.querySelector(".tile-button").click();
+  const details = rail.querySelector("ha-dialog");
+  await details.updateComplete;
+  await settle(host);
+  check(visible(details.querySelector(".punctual")) && !rail.querySelector(".origin-code"), "Wrong railway status");
+  const later = [...details.querySelectorAll(".next-item")];
+  check(later.length === 2 && later.every(visible) && later[1].textContent.includes("00:11"), "Missing later trains");
+  details.open = false;
+  host.hass = hass;
 
   // Multi-select pickers obtain translations from the surrounding HA application.
   document.addEventListener("context-request", event => {

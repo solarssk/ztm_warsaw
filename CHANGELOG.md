@@ -17,6 +17,8 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Added
 
+- **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
+- **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
 - **Departure tile**: Choose a small or large tile, highlight the countdown or clock and tap to open a dashboard view.
 - **Trip details**: Tap a departure to compare times and see the vehicle on a map when its GPS position is confirmed.
 

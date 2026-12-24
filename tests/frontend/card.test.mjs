@@ -257,7 +257,7 @@ test("visible card automatically shows distinct statuses, opens trip details and
   rows()[2].dispatchEvent(new Event("click"));
   assert.equal(opened, undefined);
   assert.equal(card.dialog.open, true);
-  assert.match(card.dialog.text(), /Plan 08:12 Prognoza 08:23 Brak potwierdzonej pozycji GPS/);
+  assert.match(card.dialog.text(), /Prognoza 08:23 Plan 08:12 \+11 min 8 min Brak potwierdzonej pozycji GPS/);
   card.dialog.dispatchEvent(new Event("closed"));
   assert.equal(card.dialog.open, false);
   rows()[0].dispatchEvent(new Event("click"));
@@ -376,7 +376,7 @@ test("native editor changes one field at a time without closing groups or droppi
   editor.setConfig({entity:"demo", title:"Test", direction:"Test A", limit:4, icons:false});
   editor.hass = {language:"pl", states};
   const groups = editor.shadowRoot.all().filter(n => n.tag === "details");
-  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy"]);
+  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy","Szczegóły odjazdu"]);
   groups[0].open = true;
   const change = (name, value) => editor.forms.get(name).dispatchEvent(
     new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
@@ -548,7 +548,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 12);
+    assert.equal(new Set(hints).size, 16);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -1297,3 +1297,72 @@ for (const outcome of ["drawn", "leaflet", "error", "registration failure", "tim
     assert.equal(disconnected.mock.callCount(),1);
   });
 }
+
+test("later trips use the whole available board but respect the pole, destination and day", async t => {
+  t.mock.method(Date, "now", () => now);
+  const rows = [
+    {scheduled:at(5),headsign:"A"},
+    {scheduled:at(8),headsign:"A",cancelled:true},
+    {scheduled:at(11),headsign:"B"},
+    {scheduled:at(20),estimated:at(25),headsign:"A"},
+    {scheduled:at(1440),headsign:"A"},
+  ];
+  const config = {entity:"demo", tile:true};
+  const card = await tripCard(t,config,{demo:sensor("WKD",at(5))},rows);
+  const open = settings => {
+    card.setConfig({...config,...settings});
+    card.content.children[0].dispatchEvent(new Event("click"));
+    return card.dialog.all().filter(n=>n.className === "next-item").map(n=>n.text());
+  };
+  assert.deepEqual(open({}),["08:40 +5 min","Tomorrow · 08:15"]);
+  assert.deepEqual(open({show_tomorrow:false}),["08:40 +5 min"]);
+  assert.deepEqual(open({detail_count:1,detail_direction:false}),["08:26 B"]);
+  for (const detail_count of [0,-1,6,1.5]) assert.deepEqual(open({detail_count}),[]);
+  assert.deepEqual(open({tile:false, limit:1}),["08:40 +5 min","Tomorrow · 08:15"]);
+  assert.doesNotMatch(card.dialog.text(),/On time/);
+  const a = sensor("R1",at(5)), b = sensor("R1",at(15));
+  a.attributes["Stop, Number"] = "00";
+  a.attributes["Stop, Name"] = "Station";
+  const rail = await tripCard(t,{entities:["a","b"],tile:true,tile_size:"large",realtime:false},{a,b});
+  rail.content.children[0].dispatchEvent(new Event("click"));
+  assert.doesNotMatch(rail.dialog.text(),/Next departures|Station 00/);
+  assert.equal(rail.content.all().find(n=>n.className==="tile-icon").icon,"mdi:train");
+});
+
+test("map and schedule options in the dialog are independent of the GPS badge", async t => {
+  t.mock.method(Date,"now",()=>now);
+  window.loadCardHelpers = t.mock.fn();
+  t.after(()=>{delete window.loadCardHelpers;});
+  const config = {entity:"demo",detail_map:false,detail_plan:false};
+  const card = await tripCard(t, config, withPosition(at(0)), [{...gpsRow,estimated:at(12)}]);
+  assert.ok(card.content.all().some(n=>n.className==="gps"));
+  for (const type of ["focus","click"]) card.content.children[0].dispatchEvent(new Event(type));
+  assert.equal(window.loadCardHelpers.mock.callCount(),0);
+  assert.match(card.dialog.text(),/Expected 08:27 \+2 min/);
+  assert.doesNotMatch(card.dialog.text(),/GPS|Scheduled|Vehicle/);
+  card.setConfig({...config,detail_map:true,detail_no_gps:false});
+  card.hass = {...card._hass,states:withPosition(at(-15))};
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.doesNotMatch(card.dialog.text(),/No confirmed GPS/);
+});
+
+test("native detail controls keep zero, reject invalid counts and hide irrelevant settings", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo",tile:true});
+  editor.hass = {language:"pl",states};
+  const change = (name,value) => editor.forms.get(name).dispatchEvent(
+    new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  const count = editor.forms.get("detail_count");
+  assert.deepEqual(count.schema[0].selector.number,{min:0,max:5,step:1,mode:"box"});
+  for(const n of [-1,6,1.2,undefined]) change("detail_count",n);
+  assert.equal(editor.config.detail_count,3);
+  change("detail_count",0);
+  assert.equal(editor.config.detail_count,0);
+  assert.equal(editor.forms.get("detail_direction").hidden,true);
+  change("detail_map",false);
+  assert.equal(editor.forms.get("detail_no_gps").hidden,true);
+  change("display","board");
+  assert.equal(editor.config.detail_count,0);
+  assert.equal(editor.config.detail_map,false);
+});

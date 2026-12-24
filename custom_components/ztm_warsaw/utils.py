@@ -28,8 +28,15 @@ LINE_TYPE_MAP = {
 TRAM_LINE = re.compile(r"[1-9]\d?")
 
 
+def is_regional_train(line: str) -> bool:
+    """Recognise WKD and regional R or RE service codes without matching replacement buses."""
+    return line == "WKD" or bool(re.fullmatch(r"RE?\d{1,3}", line))
+
+
 def get_line_type(line: str) -> str:
     """Return human-friendly type of a Warsaw transport line."""
+    if line == "WKD":
+        return "Urban rail"
     if TRAM_LINE.fullmatch(line):
         return "Tram line"
     if re.fullmatch(r"M\d", line, re.IGNORECASE):
@@ -42,7 +49,7 @@ def get_line_icon(line: str) -> str:
     """Return appropriate MDI icon name for given line type (a bus unless it is a tram, a train or a metro)."""
     if TRAM_LINE.fullmatch(line):
         return "mdi:tram"
-    if re.match(r"^S\d{1,2}$", line):
+    if is_regional_train(line) or re.match(r"^S\d{1,2}$", line):
         return "mdi:train"
     if re.match(r"^M\d$", line):
         return "mdi:train-variant"
@@ -89,7 +96,7 @@ def get_line_class(line: str) -> str:
     code = line.upper()
     if re.fullmatch(r"M\d", code):
         return "metro"
-    if re.fullmatch(r"S\d{1,2}", code):
+    if is_regional_train(code) or re.fullmatch(r"S\d{1,2}", code):
         return "rail"
     if TRAM_LINE.fullmatch(code):
         return "tram"

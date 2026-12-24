@@ -115,9 +115,10 @@
         }
       },
       "search": {
-        "title": "Transitous",
+        "title": "Znajdź przystanek lub stację",
+        "description": "Wpisz nazwę, a potem wybierz przystanek lub stację i linię. Dla kolei szukaj linii SKM, Kolei Mazowieckich (R lub RE) lub WKD. Klucz API nie jest potrzebny.",
         "data": {
-          "query": "Nazwa przystanku"
+          "query": "Nazwa przystanku lub stacji"
         }
       },
       "boarding": {
@@ -415,9 +416,10 @@
           }
         },
         "search": {
-          "title": "Transitous",
+          "title": "Znajdź przystanek lub stację",
+          "description": "Wpisz nazwę, a potem wybierz przystanek lub stację i linię. Dla kolei szukaj linii SKM, Kolei Mazowieckich (R lub RE) lub WKD. Klucz API nie jest potrzebny.",
           "data": {
-            "query": "Nazwa przystanku"
+            "query": "Nazwa przystanku lub stacji"
           }
         },
         "boarding": {
