@@ -47,7 +47,7 @@ La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salid
 
 *Datos de ejemplo* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-A la izquierda, el símbolo junto a la parada indica que, según el horario, esta salida del **101** es accesible en silla de ruedas. La ausencia del símbolo no descarta que lo sea. Con las previsiones en tiempo real activadas, puedes ocultar el símbolo en el editor de la tarjeta.
+El ejemplo muestra la [versión de la tarjeta con información de accesibilidad](https://github.com/solarssk/ztm_warsaw/pull/175). A la izquierda, el símbolo junto a la parada indica que, según el horario, esta salida del **101** es accesible en silla de ruedas. La ausencia del símbolo no descarta que lo sea. Con las previsiones en tiempo real activadas, puedes ocultar el símbolo en el editor de la tarjeta.
 
 Toca **S1** para ver cómo un retraso de cinco minutos cambia la salida de las **08:21 a las 08:26**. Puedes mostrar hasta cinco salidas posteriores. El panel nocturno distingue la última salida de hoy de las primeras de mañana.
 
@@ -57,7 +57,7 @@ El **punto verde** indica que se prevé una salida puntual. La **chincheta** apa
 
 ## 🔄 Actualizar desde la versión 1.2
 
-Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan las paradas, los tiempos a pie y los identificadores de las entidades. La integración borra la clave municipal guardada localmente. Si se te pide, vuelve a elegir el mismo punto de subida. Para volver a la versión 1.x, restaura la copia.
+Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan las paradas, los tiempos a pie y los identificadores de las entidades. La actualización borra la clave de la API municipal de las entradas migradas. Puede quedar en copias de seguridad antiguas y en entradas omitidas, por ejemplo, si estaban desactivadas o no se pudieron agrupar por línea. Si se te pide, vuelve a elegir el mismo punto de subida. Para volver a la versión 1.x, restaura la copia.
 
 ## 🩺 Solución de problemas
 
@@ -65,12 +65,12 @@ Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan l
 
 ## 📚 Guías en inglés
 
-- [Instalación y actualización](docs/wiki/0.-Installation.md)
-- [Añadir una parada o estación](docs/wiki/1.-Configuration.md)
-- [Entender los sensores](docs/wiki/2.-Concepts.md)
-- [Configurar tarjetas y avisos](docs/wiki/3.-Examples.md)
-- [Revisar el GPS y los datos que faltan](docs/wiki/4.-Troubleshooting.md)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
+- [Instalación y actualización](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
+- [Añadir una parada o estación](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
+- [Entender los sensores](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
+- [Configurar tarjetas y avisos](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
+- [Revisar el GPS y los datos que faltan](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Colaboración y seguridad
 

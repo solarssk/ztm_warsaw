@@ -47,7 +47,7 @@ Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone*
 
 *Dati di esempio* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-A sinistra, il simbolo accanto alla fermata indica che, secondo l’orario, questa corsa del **101** è accessibile in sedia a rotelle. Anche le corse senza simbolo potrebbero esserlo. Con le previsioni in tempo reale attive, puoi nascondere il simbolo nell’editor della scheda.
+L’esempio mostra la [versione della scheda con le informazioni sull’accessibilità](https://github.com/solarssk/ztm_warsaw/pull/175). A sinistra, il simbolo accanto alla fermata indica che, secondo l’orario, questa corsa del **101** è accessibile in sedia a rotelle. Anche le corse senza simbolo potrebbero esserlo. Con le previsioni in tempo reale attive, puoi nascondere il simbolo nell’editor della scheda.
 
 Tocca **S1** per vedere come cinque minuti di ritardo spostano la partenza dalle **08:21 alle 08:26**. Puoi mostrare fino a cinque partenze successive. Di notte il tabellone distingue l’ultima corsa di oggi dalle prime di domani.
 
@@ -57,7 +57,7 @@ Il **punto verde** indica che è prevista una partenza puntuale. Il **segnaposto
 
 ## 🔄 Aggiornamento dalla versione 1.2
 
-Esegui un backup di Home Assistant prima di aggiornare. Le fermate, i tempi a piedi e gli ID delle entità rimangono invariati. L’integrazione elimina la chiave comunale salvata localmente. Se richiesto, seleziona di nuovo lo stesso punto di partenza. Per tornare alla versione 1.x, ripristina il backup.
+Esegui un backup di Home Assistant prima di aggiornare. Le fermate, i tempi a piedi e gli ID delle entità rimangono invariati. L’aggiornamento elimina la chiave dell’API comunale dalle voci migrate. La chiave può rimanere nei vecchi backup e nelle voci ignorate, ad esempio quelle disattivate o che non è stato possibile raggruppare per linea. Se richiesto, seleziona di nuovo lo stesso punto di partenza. Per tornare alla versione 1.x, ripristina il backup.
 
 ## 🩺 Risoluzione dei problemi
 
@@ -65,12 +65,12 @@ Vedi ancora la vecchia scheda? Rimuovi la copia installata separatamente dalle r
 
 ## 📚 Guide in inglese
 
-- [Installazione e aggiornamento](docs/wiki/0.-Installation.md)
-- [Aggiungere una fermata o stazione](docs/wiki/1.-Configuration.md)
-- [Capire i sensori](docs/wiki/2.-Concepts.md)
-- [Configurare schede e avvisi](docs/wiki/3.-Examples.md)
-- [Verificare il GPS e i dati mancanti](docs/wiki/4.-Troubleshooting.md)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
+- [Installazione e aggiornamento](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
+- [Aggiungere una fermata o stazione](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
+- [Capire i sensori](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
+- [Configurare schede e avvisi](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
+- [Verificare il GPS e i dati mancanti](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuire e sicurezza
 

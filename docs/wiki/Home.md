@@ -6,7 +6,7 @@ Check the next departure at a glance, compare several lines or get a reminder wh
 
 **New to 2.0?** [Install](0.-Installation) → [Choose a stop and line](1.-Configuration) → [Build a board](3.-Examples#dashboard-cards)
 
-**Already using 1.2?** [Back up and upgrade](0.-Installation#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/tree/v1.2.1/docs/wiki).
+**Already using 1.2?** [Back up and upgrade](0.-Installation#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
 
 ## Find your way
 

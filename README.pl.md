@@ -47,7 +47,7 @@
 
 *Dane przykładowe* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-Symbol wózka obok nazwy przystanku dotyczy konkretnego odjazdu. W tym przykładzie rozkład potwierdza dostępność kursu linii **101** dla osób na wózkach. Kurs bez symbolu też może być dostępny. Gdy prognozy są włączone, w sekcji **Szczegóły odjazdu** znajdziesz przełącznik **Dostępność dla osób na wózkach**.
+Na zrzucie widać [wersję karty z oznaczeniem dostępności](https://github.com/solarssk/ztm_warsaw/pull/175). Symbol wózka przy nazwie przystanku oznacza, że według rozkładu ten konkretny kurs **101** jest dostępny dla osób na wózkach. Kurs bez symbolu też może być dostępny. Przy włączonych prognozach oznaczenie można ukryć w sekcji **Szczegóły odjazdu**.
 
 Dotknij **S1**, żeby zobaczyć, jak pięć minut opóźnienia przesuwa odjazd z **08:21 na 08:26**. W szczegółach możesz pokazać do pięciu kolejnych kursów. Na nocnej tablicy od razu widać ostatni odjazd dzisiaj i pierwsze kursy jutro.
 
@@ -57,7 +57,7 @@ Dotknij **S1**, żeby zobaczyć, jak pięć minut opóźnienia przesuwa odjazd z
 
 ## 🔄 Aktualizacja z wersji 1.2
 
-Przed aktualizacją zrób kopię zapasową Home Assistant. Zachowasz przystanki, czasy dojścia i identyfikatory encji. Integracja usunie lokalnie zapisany klucz miejski. Jeśli pojawi się prośba o potwierdzenie, wybierz ponownie to samo miejsce odjazdu. Powrót do 1.x wymaga przywrócenia kopii.
+Przed aktualizacją zrób kopię zapasową Home Assistant. Zachowasz przystanki, czasy dojścia i identyfikatory encji. Integracja usuwa klucz miejskiego API z przeniesionych wpisów. Klucz może pozostać w starszych kopiach zapasowych i w pominiętych wpisach, np. wyłączonych lub takich, których nie udało się przypisać do linii. Jeśli pojawi się prośba o potwierdzenie, wybierz ponownie to samo miejsce odjazdu. Powrót do 1.x wymaga przywrócenia kopii.
 
 ## 🩺 Rozwiązywanie problemów
 
@@ -65,12 +65,12 @@ Wciąż widzisz starą kartę? Usuń jej osobno zainstalowaną wersję z zasobó
 
 ## 📚 Poradniki po angielsku
 
-- [Instalacja i aktualizacja](docs/wiki/0.-Installation.md)
-- [Dodawanie przystanku lub stacji](docs/wiki/1.-Configuration.md)
-- [Działanie czujników](docs/wiki/2.-Concepts.md)
-- [Karty i powiadomienia](docs/wiki/3.-Examples.md)
-- [Diagnostyka GPS i brakujących danych](docs/wiki/4.-Troubleshooting.md)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
+- [Instalacja i aktualizacja](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
+- [Dodawanie przystanku lub stacji](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
+- [Działanie czujników](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
+- [Karty i powiadomienia](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
+- [Diagnostyka GPS i brakujących danych](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Współpraca i bezpieczeństwo
 

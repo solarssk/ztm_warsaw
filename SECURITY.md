@@ -65,7 +65,7 @@ If I cannot meet the timeline (e.g. complex root cause), I’ll explain why and 
 
 ## 5. API Keys and Other Secrets
 
-Version 2.0 uses public transport data without a personal city API key. Upgrading from 1.2 clears saved city credentials in the integration. Old backups may still contain them. Revoke any compromised key at the provider.
+Version 2.0 uses public transport data without a personal city API key. Migration clears saved city credentials from converted line entries. Older backups and skipped legacy entries may still contain credentials. This includes disabled single-stop entries and those that could not be grouped by line. Revoke any compromised key at the provider.
 
 * **Keep reports private when necessary.** Remove secrets, personal URLs, home coordinates and identifying details from screenshots, logs and diagnostics before sharing.
 * **Keep credentials out of the repository.** Use synthetic values in tests and fixtures. Never print real keys in exceptions or workflow logs.

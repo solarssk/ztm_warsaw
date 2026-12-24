@@ -47,7 +47,7 @@ La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des d�
 
 *Données fictives* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-À gauche, le pictogramme à côté de l’arrêt indique que ce départ du **101** est annoncé comme accessible en fauteuil roulant. Son absence n’exclut pas cette possibilité. Lorsque les prévisions en temps réel sont activées, vous pouvez masquer le pictogramme dans l’éditeur de la carte.
+Cet exemple utilise la [version de la carte qui indique l’accessibilité](https://github.com/solarssk/ztm_warsaw/pull/175). À gauche, le pictogramme à côté de l’arrêt indique que ce départ du **101** est annoncé comme accessible en fauteuil roulant. Son absence n’exclut pas cette possibilité. Lorsque les prévisions en temps réel sont activées, vous pouvez masquer le pictogramme dans l’éditeur de la carte.
 
 Appuyez sur **S1**. Avec cinq minutes de retard, le départ passe de **08 h 21 à 08 h 26**. Vous pouvez afficher jusqu’à cinq départs suivants. La nuit, le tableau distingue le dernier départ du jour des premiers départs du lendemain.
 
@@ -57,7 +57,7 @@ Le **point vert** indique que le véhicule devrait partir à l’heure. Une **é
 
 ## 🔄 Mise à jour depuis la version 1.2
 
-Sauvegardez Home Assistant avant la mise à jour. Vous conservez les arrêts, les temps de marche et les identifiants des entités. L’intégration efface la clé municipale enregistrée localement. Si nécessaire, sélectionnez à nouveau le même point de départ. Pour revenir à la version 1.x, restaurez la sauvegarde.
+Sauvegardez Home Assistant avant la mise à jour. Vous conservez les arrêts, les temps de marche et les identifiants des entités. La mise à jour supprime la clé de l’API municipale des entrées migrées. Elle peut subsister dans les anciennes sauvegardes et les entrées ignorées, par exemple si elles étaient désactivées ou si elles n’ont pas pu être regroupées par ligne. Si nécessaire, sélectionnez à nouveau le même point de départ. Pour revenir à la version 1.x, restaurez la sauvegarde.
 
 ## 🩺 Dépannage
 
@@ -65,12 +65,12 @@ L’ancienne carte s’affiche toujours ? Retirez la version installée séparé
 
 ## 📚 Guides en anglais
 
-- [Installation et mise à jour](docs/wiki/0.-Installation.md)
-- [Ajouter un arrêt ou une gare](docs/wiki/1.-Configuration.md)
-- [Comprendre les capteurs](docs/wiki/2.-Concepts.md)
-- [Configurer les cartes et les alertes](docs/wiki/3.-Examples.md)
-- [Vérifier le GPS et les données manquantes](docs/wiki/4.-Troubleshooting.md)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
+- [Installation et mise à jour](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
+- [Ajouter un arrêt ou une gare](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
+- [Comprendre les capteurs](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
+- [Configurer les cartes et les alertes](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
+- [Vérifier le GPS et les données manquantes](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuer et sécurité
 

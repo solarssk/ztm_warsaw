@@ -47,7 +47,7 @@ Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrts
 
 *Beispieldaten* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-Das Rollstuhlsymbol neben der Haltestelle links zeigt, dass diese Fahrt der Linie **101** im Fahrplan als rollstuhlgerecht gekennzeichnet ist. Auch Fahrten ohne Symbol können rollstuhlgerecht sein. Bei aktivierten Echtzeitprognosen kannst du das Symbol im Karteneditor ausblenden.
+Das Beispiel zeigt die [Kartenversion mit Angaben zur Barrierefreiheit](https://github.com/solarssk/ztm_warsaw/pull/175). Das Rollstuhlsymbol neben der Haltestelle links zeigt, dass diese Fahrt der Linie **101** im Fahrplan als rollstuhlgerecht gekennzeichnet ist. Auch Fahrten ohne Symbol können rollstuhlgerecht sein. Bei aktivierten Echtzeitprognosen kannst du das Symbol im Karteneditor ausblenden.
 
 Tippe auf **S1**. Fünf Minuten Verspätung verschieben die Abfahrt von **08:21 auf 08:26 Uhr**. Du kannst bis zu fünf weitere Fahrten anzeigen. Nachts erkennst du die letzte Abfahrt heute und die ersten Fahrten morgen.
 
@@ -57,7 +57,7 @@ Ein **grüner Punkt** bedeutet, dass eine pünktliche Abfahrt erwartet wird. Ein
 
 ## 🔄 Update von Version 1.2
 
-Erstelle vor dem Update ein Backup von Home Assistant. Haltestellen, Gehzeiten und Entitäts-IDs bleiben erhalten. Die Integration entfernt den lokal gespeicherten Schlüssel der Stadt. Wähle bei Bedarf dieselbe Einstiegsstelle erneut aus. Für die Rückkehr zu 1.x brauchst du das Backup.
+Erstelle vor dem Update ein Backup von Home Assistant. Haltestellen, Gehzeiten und Entitäts-IDs bleiben erhalten. Beim Update wird der städtische API-Schlüssel aus den übernommenen Einträgen entfernt. In älteren Backups und übersprungenen Einträgen kann er erhalten bleiben, etwa wenn ein Eintrag deaktiviert war oder keiner Linie zugeordnet werden konnte. Wähle bei Bedarf dieselbe Einstiegsstelle erneut aus. Für die Rückkehr zu 1.x brauchst du das Backup.
 
 ## 🩺 Fehlerbehebung
 
@@ -65,12 +65,12 @@ Du siehst noch die alte Karte? Entferne die separat installierte Version aus den
 
 ## 📚 Anleitungen auf Englisch
 
-- [Installation und Updates](docs/wiki/0.-Installation.md)
-- [Haltestelle oder Bahnhof hinzufügen](docs/wiki/1.-Configuration.md)
-- [Sensoren verstehen](docs/wiki/2.-Concepts.md)
-- [Karten und Benachrichtigungen](docs/wiki/3.-Examples.md)
-- [GPS und fehlende Daten prüfen](docs/wiki/4.-Troubleshooting.md)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
+- [Installation und Updates](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
+- [Haltestelle oder Bahnhof hinzufügen](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
+- [Sensoren verstehen](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
+- [Karten und Benachrichtigungen](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
+- [GPS und fehlende Daten prüfen](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Mitwirken und Sicherheit
 
