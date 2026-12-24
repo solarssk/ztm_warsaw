@@ -41,7 +41,7 @@
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
 
-## 🕘 Fahrtdetails
+## 🕘 Abfahrtsdetails
 
 ![Bus 101 mit Rollstuhlsymbol und Karte, verspätete S1 und Nachtabfahrten](docs/images/trips-de.jpg)
 

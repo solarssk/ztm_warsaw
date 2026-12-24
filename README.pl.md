@@ -41,13 +41,13 @@
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
 
-## 🕘 Szczegóły kursu
+## 🕘 Szczegóły odjazdu
 
 ![Autobus 101 z oznaczeniem dostępności i mapą, opóźniony pociąg S1 i nocna tablica odjazdów](docs/images/trips-pl.jpg)
 
 *Dane przykładowe* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-W przykładzie po lewej symbol wózka przy nazwie przystanku oznacza, że według rozkładu ten kurs **101** jest dostępny dla osób na wózkach. Brak symbolu nie wyklucza dostępności. Przy włączonych prognozach możesz wyłączyć oznaczenie w edytorze karty.
+Symbol wózka obok nazwy przystanku dotyczy konkretnego odjazdu. W tym przykładzie rozkład potwierdza dostępność kursu linii **101** dla osób na wózkach. Kurs bez symbolu też może być dostępny. Gdy prognozy są włączone, w sekcji **Szczegóły odjazdu** znajdziesz przełącznik **Dostępność dla osób na wózkach**.
 
 Dotknij **S1**, żeby zobaczyć, jak pięć minut opóźnienia przesuwa odjazd z **08:21 na 08:26**. W szczegółach możesz pokazać do pięciu kolejnych kursów. Na nocnej tablicy od razu widać ostatni odjazd dzisiaj i pierwsze kursy jutro.
 

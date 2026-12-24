@@ -41,7 +41,7 @@
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
 
-## 🕘 Detalles del trayecto
+## 🕘 Detalles de la salida
 
 ![Autobús 101 con símbolo de silla de ruedas y mapa, tren S1 con retraso y salidas nocturnas](docs/images/trips-es.jpg)
 

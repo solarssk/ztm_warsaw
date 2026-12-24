@@ -41,7 +41,7 @@
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
 
-## 🕘 Dettagli della corsa
+## 🕘 Dettagli della partenza
 
 ![Autobus 101 con simbolo della sedia a rotelle e mappa, treno S1 in ritardo e partenze notturne](docs/images/trips-it.jpg)
 

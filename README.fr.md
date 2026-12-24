@@ -41,7 +41,7 @@
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
 
-## 🕘 Détails du trajet
+## 🕘 Détails du départ
 
 ![Bus 101 avec pictogramme de fauteuil roulant et carte, train S1 en retard et départs de nuit](docs/images/trips-fr.jpg)
 
