@@ -589,7 +589,7 @@ const styles = `
       padding:10px 14px; gap:2px 11px;
     }
     .large .ztm-line { grid-area:1/1; font-size:14px; padding:3px 7px; line-height:19px; border-radius:7px; }
-    .large .ztm-line .gps { bottom:-3px; }
+    .large .ztm-line .gps { bottom:-3px; inset-inline-end:-7px; }
     .large .ztm-line .tile-icon { display:inline-flex; --mdc-icon-size:16px; width:16px; height:16px; }
     .tile-origin { grid-area:1/2; display:flex; gap:5px; align-items:center; justify-content:flex-end;
       color:var(--secondary-text-color); font-size:12px; min-width:0; }
@@ -915,7 +915,7 @@ function watchMap(target) {
   };
   if (globalThis.MutationObserver && customElements.whenDefined) {
     observer = new MutationObserver(inspect);
-    customElements.whenDefined("hui-map-card").then(inspect);
+    customElements.whenDefined("hui-map-card").then(inspect).catch(finish);
   } else finish();
 }
 

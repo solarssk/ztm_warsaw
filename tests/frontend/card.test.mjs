@@ -1236,7 +1236,7 @@ test("the large tile labels the boarding pole of the winning trip only", async t
   assert.equal(origin(),undefined);
 });
 
-for (const outcome of ["drawn", "leaflet", "error", "timeout", "lost GPS", "closed"]) {
+for (const outcome of ["drawn", "leaflet", "error", "registration failure", "timeout", "lost GPS", "closed"]) {
   test("native map keeps its controls hidden until ready: " + outcome, async t => {
     t.mock.method(Date, "now", () => now);
     const native = document.createElement("hui-map-card");
@@ -1252,7 +1252,10 @@ for (const outcome of ["drawn", "leaflet", "error", "timeout", "lost GPS", "clos
       observe(root) { assert.ok(root === native.shadowRoot || root === map?.shadowRoot); }
       disconnect() { disconnected(); }
     };
-    customElements.whenDefined = async name => assert.equal(name,"hui-map-card");
+    customElements.whenDefined = async name => {
+      assert.equal(name,"hui-map-card");
+      if (outcome === "registration failure") throw new Error("Map unavailable");
+    };
     window.loadCardHelpers = async () => ({createCardElement:() => native});
     t.after(() => {
       delete globalThis.MutationObserver;
@@ -1265,6 +1268,12 @@ for (const outcome of ["drawn", "leaflet", "error", "timeout", "lost GPS", "clos
     const {slot} = card.map;
     assert.equal(slot.dataset.loading, "true");
     await new Promise(resolve => setImmediate(resolve));
+    if (outcome === "registration failure") {
+      assert.equal(slot.inert,false);
+      assert.equal(slot.dataset.loading,undefined);
+      assert.equal(disconnected.mock.callCount(),1);
+      return;
+    }
     const layer = {
       classList:{contains:c => c === "leaflet-container" ? outcome === "leaflet" : c === "drawn" && loaded},
       querySelector:s => s === ".leaflet-tile-loaded" && loaded,
