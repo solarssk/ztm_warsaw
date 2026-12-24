@@ -35,14 +35,12 @@ def is_regional_train(line: str) -> bool:
 
 def get_line_type(line: str) -> str:
     """Return human-friendly type of a Warsaw transport line."""
-    if line == "WKD":
-        return "Urban rail"
     if TRAM_LINE.fullmatch(line):
         return "Tram line"
     if re.fullmatch(r"M\d", line, re.IGNORECASE):
         return "Metro line"
-    if re.fullmatch(r"S\d{1,2}", line, re.IGNORECASE):
-        return "Urban rail"
+    if line == "WKD" or re.fullmatch(r"S\d{1,2}", line, re.IGNORECASE):
+        return LINE_TYPE_MAP["S"]
     return LINE_TYPE_MAP.get(line[0].upper(), "unknown")
 
 def get_line_icon(line: str) -> str:

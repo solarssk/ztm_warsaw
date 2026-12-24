@@ -45,14 +45,20 @@ def _label(stop: Stop) -> str:
     return stop.name if stop.pole == "00" else f"{stop.name} {stop.pole}"
 
 
-def _exact(hint: Stop, candidates: list[dict[str, Any]]) -> Stop:
-    """Require one ID by name and number and snap to its real coordinates."""
-    matches: dict[str, Stop] = {}
+def _matching_names(hint: Stop) -> set[str]:
+    """Allow the WKD operator label to move without loosening city or mainline matches."""
     names = {_label(hint)}
     if hint.wkd:
         # Geocoding and map stops can put the operator on opposite sides of the name.
         base = hint.name.removeprefix("WKD ").removesuffix(" WKD")
         names.update((base + " WKD", "WKD " + base))
+    return names
+
+
+def _exact(hint: Stop, candidates: list[dict[str, Any]]) -> Stop:
+    """Require one ID by name and number and snap to its real coordinates."""
+    matches: dict[str, Stop] = {}
+    names = _matching_names(hint)
     for row in candidates:
         ident = row.get("parentId" if hint.station else "stopId")
         name = row.get("name")
