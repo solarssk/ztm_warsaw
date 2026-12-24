@@ -36,18 +36,6 @@ async function closeDialog(dialog) {
   await closed;
 }
 
-function checkTripTimes(dialog) {
-  const timing = dialog.querySelector(".detail-timing");
-  const forecast = timing.querySelector(".main-clock strong");
-  const countdown = timing.querySelector(".remaining strong");
-  const planned = timing.querySelector(".scheduled-clock strong");
-  check(visible(forecast) && visible(countdown) && visible(planned), "Missing trip timing field");
-  check(forecast.textContent === "23:45" && planned.textContent === "23:43", "Schedule and forecast mixed up");
-  check(forecast.getBoundingClientRect().right <= countdown.getBoundingClientRect().left &&
-    planned.getBoundingClientRect().top >= forecast.getBoundingClientRect().bottom &&
-    timing.scrollWidth <= timing.clientWidth + 1, "Overlapping trip times");
-}
-
 async function smoke() {
   await import("/panel.js");
   await globalThis.loadPanel();
@@ -176,11 +164,10 @@ async function smoke() {
   check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
   await waitForDialog(dialog, ".no-pin ha-icon");
   check(dialog.textContent.includes("No confirmed GPS"), "Missing location notice");
-  checkTripTimes(dialog);
   await closeDialog(dialog);
   document.body.style.width = "420px";
   const station = {...states["sensor.a"].attributes, "Stop, Name":"Test", "Stop, Number":"00", "Line, Number":"WKD"};
-  const departures = [3, 10, 31].map(n => ({scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
+  const departures = [3, 10, 31].map(n => ({wheelchair:n === 3, scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
   host.hass = {...hass, states:{"sensor.rail":{state:time(3), attributes:station}},
     callWS:async () => ({age:0, rows:departures})};
   host.config = {...config, entities:["sensor.rail"], tile:true, tile_size:"large", detail_count:2};
@@ -190,6 +177,13 @@ async function smoke() {
   await waitForDialog(details, ".punctual");
   await settle(host);
   check(visible(details.querySelector(".punctual")) && !rail.querySelector(".origin-code"), "Wrong railway status");
+  const access = details.querySelector(".stop .wheelchair");
+  check(visible(access) && access.ariaLabel.includes("wheelchair"), "Missing trip accessibility");
+  const clock = details.querySelector(".main-clock").getBoundingClientRect();
+  const status = details.querySelector(".punctual").getBoundingClientRect();
+  const remaining = details.querySelector(".remaining").getBoundingClientRect();
+  check(clock.right <= status.left && status.right <= remaining.left &&
+    status.top < clock.bottom && remaining.top < clock.bottom, "On-time summary must stay on one row");
   const later = [...details.querySelectorAll(".next-item")];
   check(later.length === 2 && later.every(visible) && later[1].textContent.includes("00:11"), "Missing later trains");
   await closeDialog(details);

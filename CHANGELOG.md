@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Added
 
+- **Wheelchair access**: Look for the wheelchair symbol in trip details when the timetable lists a departure as accessible.
 - **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
 - **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
 - **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
@@ -25,7 +26,6 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
-- **Trip timing**: See the expected time and countdown side by side, with the original schedule and delay below.
 - **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
 - **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
 - **Vehicle list**: Pins disappear when GPS expires, and two consecutive updates must confirm an absence before unused entries are removed.
