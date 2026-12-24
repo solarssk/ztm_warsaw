@@ -804,16 +804,16 @@ test("only a confirmed end of service can show the moon, never a filter, outage 
   assert.ok(isFinished());
   assert.equal(card.content.querySelectorAll("small").length,0);
   card.setConfig({...base,direction:"Test"});
-  assert.equal(card.content.text(),"No matching departures");
+  assert.equal(card.content.text(),"No matching departures Test");
   card.setConfig({...base,show_tomorrow:false});
   card.hass = {states:{a:empty,b:{...empty,attributes:{...empty.attributes,"Walking time, Minutes":5}}}};
-  assert.equal(card.content.text(),"No matching departures today");
+  assert.equal(card.content.text(),"No matching departures today Check filters");
   card.hass = {states:{a:empty,b:{state:"unavailable"}}};
-  assert.equal(card.content.text(),"Departure data unavailable");
+  assert.equal(card.content.text(),"Departure data unavailable Updates resume automatically");
   card.hass = {states:{a:empty,b:empty},callWS:async()=>{throw new Error("offline");}};
   card.setConfig({...base,realtime:true,show_tomorrow:false});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(card.content.text(),"Live data unavailable");
+  assert.equal(card.content.text(),"Live data unavailable Updates resume automatically");
   card.hass = {...card._hass,callWS:async()=>({age:0,rows:[{scheduled:at(1440),cancelled:true}]})};
   await card.refresh();
   assert.ok(isFinished());
@@ -1436,4 +1436,65 @@ test("a stalled HA helper cannot leave a permanent map spinner", async t => {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(card.map,undefined);
   assert.equal(card.dialog.open,true);
+});
+
+test("startup and missing sensors have a bounded wait, recover and never request an unavailable board", async t => {
+  t.mock.timers.enable({apis:["Date","setTimeout"],now});
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  const callWS = t.mock.fn(async () => ({age:0, rows:[]}));
+  const offline = {language:"en",states:{demo:{state:"unavailable"}},callWS};
+  card.hass = {...offline,config:{state:"STARTING"}};
+  card.setConfig({entity:"demo",limit:3});
+  card.isConnected = true;
+  card.connectedCallback();
+  const ghosts = () => card.content.all().filter(n => n.className === "skeleton-row").length;
+  assert.equal(ghosts(),3);
+  assert.equal(card.content.children[0].ariaLabel,"Loading departures");
+  t.mock.timers.tick(45001);
+  assert.equal(ghosts(),0);
+  assert.equal(card.content.text(),"Departure data unavailable Updates resume automatically");
+  card.hass = {...offline,config:{state:"RUNNING"},states:{}};
+  assert.equal(ghosts(),3);
+  t.mock.timers.tick(5001);
+  assert.equal(ghosts(),0);
+  assert.equal(callWS.mock.callCount(),0);
+  card.hass = {...offline,states};
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(callWS.mock.callCount(),1);
+  assert.match(card.content.text(),/Test A/);
+  card.hass = {...offline,states:{}};
+  assert.equal(ghosts(),0);
+  assert.doesNotMatch(card.content.text(),/Test A|Live data|today/);
+});
+
+test("a missing line preserves other departures without claiming a final service", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = await tripCard(t,{entities:["a","b"],limit:1,realtime:false},
+    {a:sensor("101",at(5)),b:{state:"unavailable"}});
+  assert.equal(card.content.children[0].className,"warning inline");
+  assert.match(card.content.text(),/Some departures unavailable.*101 Test A/);
+  assert.doesNotMatch(card.content.text(),/Last departure/);
+  card.hass = {states:{a:sensor("101",at(5)),b:sensor("102",at(7))}};
+  assert.doesNotMatch(card.content.text(),/unavailable/);
+});
+
+test("both tile sizes retain tomorrow, remove stale times on outage and respect stop visibility", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const demo = sensor("101",at(1440));
+  demo.attributes["Stop, Name"] = "Example";
+  for (const tile_size of ["small","large"]) {
+    const config = {entity:"demo",tile:true,tile_size,realtime:false,show_tomorrow:false,
+      navigation_path:"/dashboard-test/board"};
+    const card = await tripCard(t,config,{demo});
+    assert.match(card.content.text(),/Tomorrow · 08:15/);
+    card.hass = {states:{demo:{...demo,state:"unavailable"}}};
+    assert.match(card.content.text(),/No data/);
+    assert.doesNotMatch(card.content.text(),/Tomorrow|08:15/);
+    assert.equal(card.content.children[0].disabled,false);
+    card.setConfig({...config,tile_stop:false});
+    assert.doesNotMatch(card.content.text(),/Example/);
+    card.hass = {states};
+    assert.match(card.content.text(),/Test A/);
+  }
 });
