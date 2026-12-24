@@ -36,6 +36,18 @@ async function closeDialog(dialog) {
   await closed;
 }
 
+function checkTripTimes(dialog) {
+  const timing = dialog.querySelector(".detail-timing");
+  const forecast = timing.querySelector(".main-clock strong");
+  const countdown = timing.querySelector(".remaining strong");
+  const planned = timing.querySelector(".scheduled-clock strong");
+  check(visible(forecast) && visible(countdown) && visible(planned), "Missing trip timing field");
+  check(forecast.textContent === "23:45" && planned.textContent === "23:43", "Schedule and forecast mixed up");
+  check(forecast.getBoundingClientRect().right <= countdown.getBoundingClientRect().left &&
+    planned.getBoundingClientRect().top >= forecast.getBoundingClientRect().bottom &&
+    timing.scrollWidth <= timing.clientWidth + 1, "Overlapping trip times");
+}
+
 async function smoke() {
   await import("/panel.js");
   await globalThis.loadPanel();
@@ -164,15 +176,7 @@ async function smoke() {
   check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
   await waitForDialog(dialog, ".no-pin ha-icon");
   check(dialog.textContent.includes("No confirmed GPS"), "Missing location notice");
-  const timing = dialog.querySelector(".detail-timing");
-  const forecast = timing.querySelector(".main-clock strong");
-  const countdown = timing.querySelector(".remaining strong");
-  const planned = timing.querySelector(".scheduled-clock strong");
-  check(visible(forecast) && visible(countdown) && visible(planned), "Missing trip timing field");
-  check(forecast.textContent === "23:45" && planned.textContent === "23:43", "Schedule and forecast mixed up");
-  check(forecast.getBoundingClientRect().right <= countdown.getBoundingClientRect().left &&
-    planned.getBoundingClientRect().top >= forecast.getBoundingClientRect().bottom &&
-    timing.scrollWidth <= timing.clientWidth + 1, "Overlapping trip times");
+  checkTripTimes(dialog);
   await closeDialog(dialog);
   document.body.style.width = "420px";
   const station = {...states["sensor.a"].attributes, "Stop, Name":"Test", "Stop, Number":"00", "Line, Number":"WKD"};
