@@ -47,7 +47,7 @@ Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrts
 
 *Beispieldaten* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-Das Beispiel zeigt die [Kartenversion mit Angaben zur Barrierefreiheit](https://github.com/solarssk/ztm_warsaw/pull/175). Das Rollstuhlsymbol neben der Haltestelle links zeigt, dass diese Fahrt der Linie **101** im Fahrplan als rollstuhlgerecht gekennzeichnet ist. Auch Fahrten ohne Symbol können rollstuhlgerecht sein. Bei aktivierten Echtzeitprognosen kannst du das Symbol im Karteneditor ausblenden.
+Das Rollstuhlsymbol neben der Haltestelle links zeigt, dass diese Fahrt der Linie **101** im Fahrplan als rollstuhlgerecht gekennzeichnet ist. Auch Fahrten ohne Symbol können rollstuhlgerecht sein. Bei aktivierten Echtzeitprognosen kannst du das Symbol im Karteneditor ausblenden.
 
 Tippe auf **S1**. Fünf Minuten Verspätung verschieben die Abfahrt von **08:21 auf 08:26 Uhr**. Du kannst bis zu fünf weitere Fahrten anzeigen. Nachts erkennst du die letzte Abfahrt heute und die ersten Fahrten morgen.
 
@@ -65,12 +65,12 @@ Du siehst noch die alte Karte? Entferne die separat installierte Version aus den
 
 ## 📚 Anleitungen auf Englisch
 
-- [Installation und Updates](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Haltestelle oder Bahnhof hinzufügen](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Sensoren verstehen](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Karten und Benachrichtigungen](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [GPS und fehlende Daten prüfen](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Installation und Updates](docs/wiki/0.-Installation.md)
+- [Haltestelle oder Bahnhof hinzufügen](docs/wiki/1.-Configuration.md)
+- [Sensoren verstehen](docs/wiki/2.-Concepts.md)
+- [Karten und Benachrichtigungen](docs/wiki/3.-Examples.md)
+- [GPS und fehlende Daten prüfen](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Mitwirken und Sicherheit
 

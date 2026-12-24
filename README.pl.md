@@ -47,7 +47,7 @@
 
 *Dane przykładowe* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-Na zrzucie widać [wersję karty z oznaczeniem dostępności](https://github.com/solarssk/ztm_warsaw/pull/175). Symbol wózka przy nazwie przystanku oznacza, że według rozkładu ten konkretny kurs **101** jest dostępny dla osób na wózkach. Kurs bez symbolu też może być dostępny. Przy włączonych prognozach oznaczenie można ukryć w sekcji **Szczegóły odjazdu**.
+Symbol wózka przy nazwie przystanku oznacza, że według rozkładu ten konkretny kurs **101** jest dostępny dla osób na wózkach. Kurs bez symbolu też może być dostępny. Przy włączonych prognozach oznaczenie można ukryć w sekcji **Szczegóły odjazdu**.
 
 Dotknij **S1**, żeby zobaczyć, jak pięć minut opóźnienia przesuwa odjazd z **08:21 na 08:26**. W szczegółach możesz pokazać do pięciu kolejnych kursów. Na nocnej tablicy od razu widać ostatni odjazd dzisiaj i pierwsze kursy jutro.
 
@@ -65,12 +65,12 @@ Wciąż widzisz starą kartę? Usuń jej osobno zainstalowaną wersję z zasobó
 
 ## 📚 Poradniki po angielsku
 
-- [Instalacja i aktualizacja](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Dodawanie przystanku lub stacji](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Działanie czujników](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Karty i powiadomienia](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [Diagnostyka GPS i brakujących danych](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Instalacja i aktualizacja](docs/wiki/0.-Installation.md)
+- [Dodawanie przystanku lub stacji](docs/wiki/1.-Configuration.md)
+- [Działanie czujników](docs/wiki/2.-Concepts.md)
+- [Karty i powiadomienia](docs/wiki/3.-Examples.md)
+- [Diagnostyka GPS i brakujących danych](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Współpraca i bezpieczeństwo
 

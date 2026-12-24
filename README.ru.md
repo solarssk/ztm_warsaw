@@ -47,7 +47,7 @@
 
 *Условные данные* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-На снимке показана [версия карточки с данными о доступности](https://github.com/solarssk/ztm_warsaw/pull/175). Слева значок рядом с остановкой означает, что в расписании этот рейс автобуса **101** отмечен как доступный для пассажиров на инвалидных колясках. Рейс без значка тоже может быть доступен. Если включены прогнозы в реальном времени, значок можно скрыть в редакторе карточки.
+Слева значок рядом с остановкой означает, что в расписании этот рейс автобуса **101** отмечен как доступный для пассажиров на инвалидных колясках. Рейс без значка тоже может быть доступен. Если включены прогнозы в реальном времени, значок можно скрыть в редакторе карточки.
 
 Нажмите **S1**. Из-за задержки на пять минут отправление переносится с **08:21 на 08:26**. Можно показать ещё до пяти следующих рейсов. На ночном табло видны последний рейс сегодня и первые рейсы завтра.
 
@@ -65,12 +65,12 @@
 
 ## 📚 Инструкции на английском
 
-- [Установка и обновление](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Добавление остановки или станции](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Работа датчиков](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Карточки и уведомления](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [Проверка GPS и отсутствующих данных](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Установка и обновление](docs/wiki/0.-Installation.md)
+- [Добавление остановки или станции](docs/wiki/1.-Configuration.md)
+- [Работа датчиков](docs/wiki/2.-Concepts.md)
+- [Карточки и уведомления](docs/wiki/3.-Examples.md)
+- [Проверка GPS и отсутствующих данных](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Участие и безопасность
 

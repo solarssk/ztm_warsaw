@@ -47,7 +47,7 @@ La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des d�
 
 *Données fictives* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-Cet exemple utilise la [version de la carte qui indique l’accessibilité](https://github.com/solarssk/ztm_warsaw/pull/175). À gauche, le pictogramme à côté de l’arrêt indique que ce départ du **101** est annoncé comme accessible en fauteuil roulant. Son absence n’exclut pas cette possibilité. Lorsque les prévisions en temps réel sont activées, vous pouvez masquer le pictogramme dans l’éditeur de la carte.
+À gauche, le pictogramme à côté de l’arrêt indique que ce départ du **101** est annoncé comme accessible en fauteuil roulant. Son absence n’exclut pas cette possibilité. Lorsque les prévisions en temps réel sont activées, vous pouvez masquer le pictogramme dans l’éditeur de la carte.
 
 Appuyez sur **S1**. Avec cinq minutes de retard, le départ passe de **08 h 21 à 08 h 26**. Vous pouvez afficher jusqu’à cinq départs suivants. La nuit, le tableau distingue le dernier départ du jour des premiers départs du lendemain.
 
@@ -65,12 +65,12 @@ L’ancienne carte s’affiche toujours ? Retirez la version installée séparé
 
 ## 📚 Guides en anglais
 
-- [Installation et mise à jour](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Ajouter un arrêt ou une gare](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Comprendre les capteurs](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Configurer les cartes et les alertes](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [Vérifier le GPS et les données manquantes](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Installation et mise à jour](docs/wiki/0.-Installation.md)
+- [Ajouter un arrêt ou une gare](docs/wiki/1.-Configuration.md)
+- [Comprendre les capteurs](docs/wiki/2.-Concepts.md)
+- [Configurer les cartes et les alertes](docs/wiki/3.-Examples.md)
+- [Vérifier le GPS et les données manquantes](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuer et sécurité
 

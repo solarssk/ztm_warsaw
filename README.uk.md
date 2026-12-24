@@ -47,7 +47,7 @@
 
 *Приклад із вигаданими даними* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-На знімку показано [версію картки з даними про доступність](https://github.com/solarssk/ztm_warsaw/pull/175). Ліворуч значок біля назви зупинки означає, що в розкладі цей рейс автобуса **101** позначено як доступний для людей у кріслах колісних. Рейс без значка теж може бути доступним. Якщо ввімкнено прогнози в реальному часі, значок можна приховати в редакторі картки.
+Ліворуч значок біля назви зупинки означає, що в розкладі цей рейс автобуса **101** позначено як доступний для людей у кріслах колісних. Рейс без значка теж може бути доступним. Якщо ввімкнено прогнози в реальному часі, значок можна приховати в редакторі картки.
 
 Натисніть **S1**. Через затримку на п’ять хвилин час відправлення змінюється з **08:21 на 08:26**. Можна показати ще до п’яти наступних рейсів. На нічному табло видно останній рейс сьогодні й перші рейси завтра.
 
@@ -65,12 +65,12 @@
 
 ## 📚 Інструкції англійською
 
-- [Установлення й оновлення](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Додавання зупинки чи станції](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Робота датчиків](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Картки й сповіщення](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [Перевірка GPS і відсутніх даних](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Установлення й оновлення](docs/wiki/0.-Installation.md)
+- [Додавання зупинки чи станції](docs/wiki/1.-Configuration.md)
+- [Робота датчиків](docs/wiki/2.-Concepts.md)
+- [Картки й сповіщення](docs/wiki/3.-Examples.md)
+- [Перевірка GPS і відсутніх даних](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Участь і безпека
 

@@ -47,7 +47,7 @@ Choose a **small tile** for one row or a **large tile** for two. Use the **board
 
 *Sample data* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-This example uses the [card with wheelchair access information](https://github.com/solarssk/ztm_warsaw/pull/175). On the left, the wheelchair symbol beside the stop means the timetable lists this **101** trip as wheelchair accessible. A missing symbol does not rule out access. With live predictions enabled, you can hide the symbol in the card editor.
+On the left, the wheelchair symbol beside the stop means the timetable lists this **101** trip as wheelchair accessible. A missing symbol does not rule out access. With live predictions enabled, you can hide the symbol in the card editor.
 
 Tap **S1** to see how a five-minute delay moves the departure from **08:21 to 08:26**. Choose up to five later trips. The night board marks the last departure today and labels tomorrow’s trips.
 
@@ -65,12 +65,12 @@ Still seeing an old card? Remove any standalone copy from dashboard resources an
 
 ## 📚 Guides in English
 
-- [Install or update](https://github.com/solarssk/ztm_warsaw/wiki/0.-Installation)
-- [Add a stop or train](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration)
-- [Understand sensors](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts)
-- [Set up cards and alerts](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples)
-- [Check GPS and missing data](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting)
-- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [Install or update](docs/wiki/0.-Installation.md)
+- [Add a stop or train](docs/wiki/1.-Configuration.md)
+- [Understand sensors](docs/wiki/2.-Concepts.md)
+- [Set up cards and alerts](docs/wiki/3.-Examples.md)
+- [Check GPS and missing data](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contributing and security
 

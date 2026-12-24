@@ -113,3 +113,44 @@ def test_main_refuses_a_directory_that_does_not_exist():
 
 def test_main_returns_zero_for_the_real_source():
     assert checker.main(["check_wiki_docs.py"]) == 0
+
+
+def test_wiki_staging_preserves_navigation_without_changing_the_source(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    text = (
+        '# Home\n[Install](0.-Installation.md#update "Start") and [Home](<Home.md>).\n'
+        '[web](https://example.org/Home.md#anchor) [local](#anchor.md) [old](Home)\n'
+        '[ref]: <1.-Configuration.md#stop> "Stop"\n'
+    )
+    make(source, Home=text)
+    output = tmp_path / "published"
+    assert checker.main(["check", str(source), "--output", str(output)]) == 0
+    assert (source / "Home.md").read_text() == text
+    assert (output / "Home.md").read_text() == (
+        '# Home\n[Install](0.-Installation#update "Start") and [Home](<Home>).\n'
+        '[web](https://example.org/Home.md#anchor) [local](#anchor.md) [old](Home)\n'
+        '[ref]: <1.-Configuration#stop> "Stop"\n'
+    )
+    assert checker.check(output) == []
+
+
+def test_a_broken_repository_link_never_produces_a_publishable_copy(tmp_path):
+    make(tmp_path, Home="# Home\n[Oops](Missing.md#start)\n")
+    output = tmp_path / "published"
+    assert checker.main(["check", str(tmp_path), "--output", str(output)]) == 1
+    assert not output.exists()
+
+
+def test_versioned_guides_link_to_files_in_the_same_checkout():
+    root = checker.ROOT
+    for page in [*root.glob("README*.md"), *checker.DEFAULT_DIR.glob("*.md")]:
+        text = page.read_text(encoding="utf-8")
+        links = [*checker.LINK.findall(text), *checker.DEFINITION.findall(text)]
+        if page.parent == root:
+            assert "docs/wiki/0.-Installation.md" in links, page
+        for target in links:
+            if target.startswith(("https://", "http://", "mailto:", "#")):
+                continue
+            filename = target.split("#", 1)[0]
+            assert (page.parent / filename).is_file(), (page, target)

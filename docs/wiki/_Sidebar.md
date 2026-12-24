@@ -1,22 +1,22 @@
 # ZTM Warsaw
 
-[Overview](Home)
+[Overview](Home.md)
 
 **Get started**
 
-- [Install and update](0.-Installation)
-- [Choose a line](1.-Configuration)
-- [Set up GPS](1.-Configuration#vehicle-gps)
+- [Install and update](0.-Installation.md)
+- [Choose a line](1.-Configuration.md)
+- [Set up GPS](1.-Configuration.md#vehicle-gps)
 
 **Use it**
 
-- [Board and tiles](3.-Examples#dashboard-cards)
-- [Trip details](3.-Examples#trip-details)
-- [Automations](3.-Examples#automations)
+- [Board and tiles](3.-Examples.md#dashboard-cards)
+- [Trip details](3.-Examples.md#trip-details)
+- [Automations](3.-Examples.md#automations)
 
 **Get help**
 
-- [Sensor states](2.-Concepts)
-- [Troubleshooting](4.-Troubleshooting)
-- [Roadmap](5.-Roadmap)
-- [Contributing](6.-Contributing)
+- [Sensor states](2.-Concepts.md)
+- [Troubleshooting](4.-Troubleshooting.md)
+- [Roadmap](5.-Roadmap.md)
+- [Contributing](6.-Contributing.md)

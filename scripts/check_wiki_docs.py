@@ -7,11 +7,12 @@ real e-mail address in an example, a folder or a link that rsync would copy into
 Anchors (``Page#section``) are not checked, only the page. Inline links and reference-style definitions
 are both read; HTML ``<a>`` and ``<img>`` are not used in the wiki. Every message is a constant text plus a file name; no page content is printed.
 
-Usage: python3 scripts/check_wiki_docs.py [wiki-source-dir]
+Usage: python3 scripts/check_wiki_docs.py [wiki-source-dir] [--output new-directory]
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -62,15 +63,33 @@ def check(wiki_dir: Path) -> list[str]:
         for target in [*LINK.findall(text), *DEFINITION.findall(text)]:
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
-            page = target.split("#", 1)[0]
+            page = target.split("#", 1)[0].removesuffix(".md")
             if page not in pages:
                 problems.append(f"{name}.md links to a page that does not exist: {page}")
     return problems
 
 
+def wiki_links(text: str) -> str:
+    """Keep local links in the rendered wiki instead of opening raw Markdown files."""
+    def convert(match: re.Match[str]) -> str:
+        """Strip only the filename extension, preserving anchors, titles and external URLs."""
+        target = match[1]
+        filename = target.split("#", 1)[0]
+        if not filename.endswith(".md") or "/" in filename or ":" in filename:
+            return match[0]
+        end = match.start(1) - match.start() + len(filename)
+        return match[0][:end - len(".md")] + match[0][end:]
+
+    return DEFINITION.sub(convert, LINK.sub(convert, text))
+
+
 def main(argv: list[str]) -> int:
-    """Check the wiki source directory given as argv[1] (default docs/wiki), print every problem to stderr, and return 1 if there is one."""
-    wiki_dir = Path(argv[1]).resolve() if len(argv) > 1 else DEFAULT_DIR
+    """Check all pages before optionally staging a separate copy for publication."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", nargs="?", type=Path, default=DEFAULT_DIR)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv[1:])
+    wiki_dir = args.source.resolve()
     if not wiki_dir.is_dir():
         print(f"Not a directory: {wiki_dir}", file=sys.stderr)
         return 1
@@ -79,6 +98,11 @@ def main(argv: list[str]) -> int:
         print(problem, file=sys.stderr)
     if problems:
         return 1
+    if args.output:
+        args.output.mkdir()
+        for source in wiki_dir.glob("*.md"):
+            text = source.read_text(encoding="utf-8")
+            (args.output / source.name).write_text(wiki_links(text), encoding="utf-8")
     print(f"Wiki source is fine ({len(list(wiki_dir.glob('*.md')))} pages).")
     return 0
 
