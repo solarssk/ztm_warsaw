@@ -257,7 +257,7 @@ test("visible card automatically shows distinct statuses, opens trip details and
   rows()[2].dispatchEvent(new Event("click"));
   assert.equal(opened, undefined);
   assert.equal(card.dialog.open, true);
-  assert.match(card.dialog.text(), /Prognoza 08:23 Plan 08:12 \+11 min 8 min Brak potwierdzonej pozycji GPS/);
+  assert.match(card.dialog.text(), /Prognoza 08:23 Według rozkładu 08:12 \+11 min Czas do odjazdu 8 min Brak potwierdzonej pozycji GPS/);
   card.dialog.dispatchEvent(new Event("closed"));
   assert.equal(card.dialog.open, false);
   rows()[0].dispatchEvent(new Event("click"));
@@ -1327,6 +1327,40 @@ test("later trips use the whole available board but respect the pole, destinatio
   rail.content.children[0].dispatchEvent(new Event("click"));
   assert.doesNotMatch(rail.dialog.text(),/Next departures|Station 00/);
   assert.equal(rail.content.all().find(n=>n.className==="tile-icon").icon,"mdi:train");
+});
+
+test("tomorrow's departure uses the full width without a countdown", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = await tripCard(t, {realtime:false}, {demo:sensor("S1",at(1440))});
+  card.content.children[0].dispatchEvent(new Event("click"));
+  const clock = card.dialog.all().find(n=>n.className === "main-clock full");
+  assert.equal(clock.text(), "Scheduled Tomorrow · 08:15");
+  assert.ok(!card.dialog.all().some(n=>n.className === "remaining"));
+});
+
+test("trip details separate predictions, scheduled times and countdowns in all card languages", async t => {
+  t.mock.method(Date, "now", () => now);
+  const translations = {
+    en:["Expected","Scheduled","Time remaining"],
+    pl:["Prognoza","Według rozkładu","Czas do odjazdu"],
+    de:["Prognose","Laut Fahrplan","Restzeit"],
+    fr:["Estimation","Horaire prévu","Temps restant"],
+    es:["Estimación","Hora programada","Tiempo restante"],
+    it:["Orario previsto","Orario programmato","Tempo rimanente"],
+    uk:["Прогноз","За розкладом","Час до відправлення"],
+    ru:["Прогноз","По расписанию","Время до отправления"],
+  };
+  for (const [language, [expected, scheduled, countdown]] of Object.entries(translations)) {
+    const card = await tripCard(t, {detail_map:false}, states, [{...gpsRow,estimated:at(12)}]);
+    card.hass = {...card._hass, language};
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const field = name => card.dialog.all().find(n => n.className === name);
+    assert.equal(field("main-clock").text(), expected + " 08:27");
+    assert.equal(field("scheduled-clock").text(), scheduled + " 08:25");
+    assert.equal(field("remaining").children[0].textContent, countdown);
+    assert.match(field("remaining").children[1].textContent, /^12/);
+    assert.match(field("late").textContent, /^\+2/);
+  }
 });
 
 test("map and schedule options in the dialog are independent of the GPS badge", async t => {

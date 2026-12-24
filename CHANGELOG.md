@@ -25,6 +25,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Trip timing**: See the expected time and countdown side by side, with the original schedule and delay below.
 - **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
 - **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
 - **Vehicle list**: Pins disappear when GPS expires, and two consecutive updates must confirm an absence before unused entries are removed.

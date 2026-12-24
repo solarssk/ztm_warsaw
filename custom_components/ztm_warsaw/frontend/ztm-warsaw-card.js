@@ -53,11 +53,11 @@ const defaults = {
 
 const labels = {
   en: "Title|Stops|Lines|Destination|Departures|Compact layout|Show live predictions|Show cancelled trips|Show scheduled times|Transport icons|Line colours|Allow for walking time|All destinations|Data sources|Cancelled|On time|Live data unavailable|Select a departure sensor|Appearance|Predictions|Fixed height|Include tomorrow’s departures|That’s all for today|No matching departures|No matching departures today|Last departure today|Small tile|View to open on tap|Scheduled|Expected|Vehicle|No confirmed GPS position|GPS position|No departures|No data|Display|Departure board|Large tile|Main time|Automatic|Time remaining|Departure time|GPS indicator|Punctuality|Boarding stop|Trip details|Later departures (0–5)|Same destination only|Scheduled time|Vehicle map|Missing GPS notice|Next departures",
-  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów|Wygląd|Prognozy|Stała wysokość|Pokaż też jutrzejsze odjazdy|Na dziś to już wszystko|Brak pasujących odjazdów|Brak pasujących odjazdów na dziś|Ostatni odjazd dzisiaj|Mały kafelek|Po dotknięciu otwórz widok|Plan|Prognoza|Pojazd|Brak potwierdzonej pozycji GPS|Pozycja GPS|Brak odjazdów|Brak danych|Widok|Tablica odjazdów|Duży kafelek|Główny czas|Automatycznie|Czas do odjazdu|Godzina odjazdu|Wskaźnik GPS|Punktualność|Przystanek odjazdu|Szczegóły odjazdu|Liczba kolejnych odjazdów (0–5)|Tylko ten sam kierunek|Godzina rozkładowa|Mapa pojazdu|Informacja o braku GPS|Kolejne odjazdy",
-  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen|Darstellung|Prognosen|Feste Höhe|Morgige Abfahrten anzeigen|Für heute war’s das|Keine passenden Abfahrten|Heute keine passenden Abfahrten|Letzte Abfahrt heute|Kleine Kachel|Ansicht beim Tippen öffnen|Fahrplan|Prognose|Fahrzeug|Keine bestätigte GPS-Position|GPS-Position|Keine Abfahrten|Keine Daten|Ansicht|Abfahrtstafel|Große Kachel|Zeitangabe im Vordergrund|Automatisch|Restzeit|Abfahrtszeit|GPS-Anzeige|Pünktlichkeit|Einstiegshaltestelle|Abfahrtsdetails|Weitere Abfahrten (0–5)|Nur dasselbe Ziel|Planmäßige Abfahrt|Fahrzeugkarte|Hinweis bei fehlender GPS-Position|Nächste Abfahrten",
+  pl: "Tytuł|Przystanki|Linie|Kierunek|Liczba odjazdów|Widok kompaktowy|Pokazuj prognozowane odjazdy|Pokaż odwołane kursy|Pokaż godziny rozkładowe|Ikony środków transportu|Kolory linii|Uwzględnij czas dojścia|Wszystkie kierunki|Źródła danych|Odwołany|Punktualnie|Prognozy niedostępne|Wybierz czujnik odjazdów|Wygląd|Prognozy|Stała wysokość|Pokaż też jutrzejsze odjazdy|Na dziś to już wszystko|Brak pasujących odjazdów|Brak pasujących odjazdów na dziś|Ostatni odjazd dzisiaj|Mały kafelek|Po dotknięciu otwórz widok|Według rozkładu|Prognoza|Pojazd|Brak potwierdzonej pozycji GPS|Pozycja GPS|Brak odjazdów|Brak danych|Widok|Tablica odjazdów|Duży kafelek|Główny czas|Automatycznie|Czas do odjazdu|Godzina odjazdu|Wskaźnik GPS|Punktualność|Przystanek odjazdu|Szczegóły odjazdu|Liczba kolejnych odjazdów (0–5)|Tylko ten sam kierunek|Godzina rozkładowa|Mapa pojazdu|Informacja o braku GPS|Kolejne odjazdy",
+  de: "Titel|Haltestellen|Linien|Richtung|Anzahl der Abfahrten|Kompaktansicht|Echtzeitprognosen anzeigen|Ausfälle anzeigen|Planzeiten anzeigen|Verkehrsmittelsymbole|Linienfarben|Fußweg einplanen|Alle Richtungen|Datenquellen|Entfällt|Pünktlich|Keine Echtzeitdaten verfügbar|Abfahrtssensor auswählen|Darstellung|Prognosen|Feste Höhe|Morgige Abfahrten anzeigen|Für heute war’s das|Keine passenden Abfahrten|Heute keine passenden Abfahrten|Letzte Abfahrt heute|Kleine Kachel|Ansicht beim Tippen öffnen|Laut Fahrplan|Prognose|Fahrzeug|Keine bestätigte GPS-Position|GPS-Position|Keine Abfahrten|Keine Daten|Ansicht|Abfahrtstafel|Große Kachel|Zeitangabe im Vordergrund|Automatisch|Restzeit|Abfahrtszeit|GPS-Anzeige|Pünktlichkeit|Einstiegshaltestelle|Abfahrtsdetails|Weitere Abfahrten (0–5)|Nur dasselbe Ziel|Planmäßige Abfahrt|Fahrzeugkarte|Hinweis bei fehlender GPS-Position|Nächste Abfahrten",
   fr: "Titre|Arrêts|Lignes|Direction|Nombre de départs|Affichage compact|Afficher les prévisions en temps réel|Afficher les départs supprimés|Afficher les horaires prévus|Icônes de transport|Couleurs des lignes|Tenir compte du trajet à pied|Toutes les directions|Sources des données|Supprimé|À l’heure|Prévisions indisponibles|Sélectionnez un capteur de départs|Apparence|Prévisions|Hauteur fixe|Inclure les départs de demain|C’est tout pour aujourd’hui|Aucun départ correspondant|Aucun départ correspondant aujourd’hui|Dernier départ du jour|Petite tuile|Vue à ouvrir au toucher|Horaire prévu|Estimation|Véhicule|Aucune position GPS confirmée|Position GPS|Aucun départ|Aucune donnée|Affichage|Tableau des départs|Grande tuile|Heure mise en avant|Automatique|Temps restant|Heure de départ|Indicateur GPS|Ponctualité|Arrêt de départ|Détails du départ|Départs suivants (0–5)|Même destination uniquement|Horaire prévu|Carte du véhicule|Position GPS indisponible|Prochains départs",
-  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas|Aspecto|Previsiones|Altura fija|Incluir las salidas de mañana|Por hoy no hay más salidas|No hay salidas que coincidan|Hoy no hay salidas que coincidan|Última salida de hoy|Tarjeta pequeña|Vista que se abre al tocar|Hora prevista|Estimación|Vehículo|Sin posición GPS confirmada|Posición GPS|Sin salidas|Sin datos|Vista|Panel de salidas|Tarjeta grande|Hora destacada|Automática|Tiempo restante|Hora de salida|Indicador GPS|Puntualidad|Parada de salida|Detalles de la salida|Salidas posteriores (0–5)|Solo el mismo destino|Hora programada|Mapa del vehículo|Aviso de GPS no disponible|Próximas salidas",
-  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze|Aspetto|Previsioni|Altezza fissa|Includi le partenze di domani|Per oggi è tutto|Nessuna partenza corrispondente|Nessuna partenza corrispondente per oggi|Ultima partenza di oggi|Riquadro piccolo|Vista da aprire al tocco|Orario previsto|Stima|Veicolo|Posizione GPS non confermata|Posizione GPS|Nessuna partenza|Dati assenti|Vista|Tabellone delle partenze|Riquadro grande|Orario in evidenza|Automatico|Tempo rimanente|Ora di partenza|Indicatore GPS|Puntualità|Fermata di partenza|Dettagli della partenza|Partenze successive (0–5)|Solo stessa destinazione|Orario programmato|Mappa del veicolo|Avviso di GPS non disponibile|Prossime partenze",
+  es: "Título|Paradas|Líneas|Dirección|Número de salidas|Vista compacta|Mostrar previsiones en tiempo real|Mostrar salidas canceladas|Mostrar horarios previstos|Iconos de transporte|Colores de las líneas|Incluir el tiempo a pie|Todas las direcciones|Fuentes de datos|Cancelada|En hora|Previsiones no disponibles|Elige un sensor de salidas|Aspecto|Previsiones|Altura fija|Incluir las salidas de mañana|Por hoy no hay más salidas|No hay salidas que coincidan|Hoy no hay salidas que coincidan|Última salida de hoy|Tarjeta pequeña|Vista que se abre al tocar|Hora programada|Estimación|Vehículo|Sin posición GPS confirmada|Posición GPS|Sin salidas|Sin datos|Vista|Panel de salidas|Tarjeta grande|Hora destacada|Automática|Tiempo restante|Hora de salida|Indicador GPS|Puntualidad|Parada de salida|Detalles de la salida|Salidas posteriores (0–5)|Solo el mismo destino|Hora programada|Mapa del vehículo|Aviso de GPS no disponible|Próximas salidas",
+  it: "Titolo|Fermate|Linee|Direzione|Numero di partenze|Vista compatta|Mostra le previsioni in tempo reale|Mostra le corse soppresse|Mostra gli orari programmati|Icone dei mezzi|Colori delle linee|Considera il tempo a piedi|Tutte le direzioni|Fonti dei dati|Soppressa|In orario|Previsioni non disponibili|Scegli un sensore delle partenze|Aspetto|Previsioni|Altezza fissa|Includi le partenze di domani|Per oggi è tutto|Nessuna partenza corrispondente|Nessuna partenza corrispondente per oggi|Ultima partenza di oggi|Riquadro piccolo|Vista da aprire al tocco|Orario programmato|Orario previsto|Veicolo|Posizione GPS non confermata|Posizione GPS|Nessuna partenza|Dati assenti|Vista|Tabellone delle partenze|Riquadro grande|Orario in evidenza|Automatico|Tempo rimanente|Ora di partenza|Indicatore GPS|Puntualità|Fermata di partenza|Dettagli della partenza|Partenze successive (0–5)|Solo stessa destinazione|Orario programmato|Mappa del veicolo|Avviso di GPS non disponibile|Prossime partenze",
   uk: "Заголовок|Зупинки|Маршрути|Напрямок|Кількість відправлень|Компактний вигляд|Показувати прогнози в реальному часі|Показувати скасовані рейси|Показувати час за розкладом|Значки транспорту|Кольори маршрутів|Урахувати час до зупинки|Усі напрямки|Джерела даних|Скасовано|Вчасно|Прогнози недоступні|Виберіть сенсор відправлень|Вигляд|Прогнози|Фіксована висота|Показувати й завтрашні відправлення|На сьогодні це все|Немає відповідних відправлень|На сьогодні немає відповідних відправлень|Останнє відправлення сьогодні|Мала плитка|Екран після натискання|За розкладом|Прогноз|Транспорт|Немає підтверджених даних GPS|Позиція GPS|Немає відправлень|Немає даних|Вигляд|Табло відправлень|Велика плитка|Основний час|Автоматично|Час до відправлення|Час відправлення|Індикатор GPS|Пунктуальність|Зупинка відправлення|Деталі відправлення|Кількість наступних рейсів (0–5)|Лише в тому самому напрямку|Час за розкладом|Мапа руху транспорту|Повідомлення про відсутність GPS|Наступні відправлення",
   ru: "Заголовок|Остановки|Маршруты|Направление|Число отправлений|Компактный вид|Показывать прогнозы в реальном времени|Показывать отменённые рейсы|Показывать время по расписанию|Значки транспорта|Цвета маршрутов|Учитывать время до остановки|Все направления|Источники данных|Отменён|Вовремя|Прогнозы недоступны|Выберите датчик отправлений|Внешний вид|Прогнозы|Фиксированная высота|Показывать и завтрашние отправления|На сегодня всё|Нет подходящих отправлений|Сегодня нет подходящих отправлений|Последнее отправление сегодня|Малая плитка|Экран при нажатии|По расписанию|Прогноз|Транспорт|Нет подтверждённых данных GPS|Позиция GPS|Нет отправлений|Нет данных|Вид|Табло отправлений|Большая плитка|Основное время|Автоматически|Время до отправления|Время отправления|Индикатор GPS|Пунктуальность|Остановка отправления|Подробности отправления|Количество следующих рейсов (0–5)|Только в том же направлении|Время по расписанию|Карта движения транспорта|Уведомление об отсутствии GPS|Следующие отправления",
 };
@@ -556,17 +556,20 @@ const styles = `
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
     .stop { font-size:18px; font-weight:550; line-height:1.35; }
     .stop ha-icon, .no-pin ha-icon { color:var(--secondary-text-color); --mdc-icon-size:22px; flex:none; }
-    .detail-timing, .next-times, .vehicle-info { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; }
-    .detail-timing { padding:14px 16px; border-radius:14px; background:var(--secondary-background-color); }
-    .main-clock { display:grid; gap:3px; font-size:14px; color:var(--secondary-text-color); }
-    .main-clock strong { font-size:28px; font-weight:600; color:var(--primary-text-color); line-height:1.15; }
-    .remaining { margin-inline-start:auto; font-size:21px; font-weight:550; }
-    .punctual { padding:5px 10px; border-radius:20px; font-size:14px; font-weight:500; gap:5px;
-      background:color-mix(in srgb,var(--success-color,#168052) 13%,transparent); }
-    .punctual ha-icon { color:var(--success-color,#168052); --mdc-icon-size:17px; }
-    .change { flex-wrap:wrap; color:var(--secondary-text-color); font-size:14px; }
+    .next-times, .vehicle-info { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; }
+    .detail-timing { padding:14px 16px; border-radius:14px; background:var(--secondary-background-color);
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:end; gap:10px 12px; }
+    .main-clock, .remaining { display:grid; gap:4px; font-size:14px; line-height:1.3; color:var(--secondary-text-color); }
+    .main-clock strong, .remaining strong { font-size:26px; font-weight:600; color:var(--primary-text-color); line-height:1.15; }
+    .main-clock.full { grid-column:1/-1; }
+    .remaining { grid-area:1/2; text-align:end; }
+    .punctual, .change { grid-column:1/-1; flex-wrap:wrap; gap:6px 10px; padding-top:10px;
+      border-top:1px solid var(--divider-color,#8883); font-size:14px; color:var(--secondary-text-color); }
+    .punctual ha-icon { color:var(--success-color,#168052); --mdc-icon-size:18px; }
+    .scheduled-clock { display:flex; align-items:baseline; gap:3px 8px; flex-wrap:wrap; margin-inline-end:auto; }
+    .scheduled-clock strong { font-weight:550; color:var(--primary-text-color); font-size:16px; }
     .details .late, .details .early { font-size:14px; line-height:22px; }
-    .details .cancelled { white-space:normal; }
+    .details .cancelled { white-space:normal; justify-self:end; align-self:center; }
     .next-label { font-size:15px; font-weight:500; margin-bottom:9px; }
     .next-times { gap:8px; }
     .next-item { font-size:16px; line-height:1.4; flex-wrap:wrap; }
@@ -581,13 +584,8 @@ const styles = `
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
     .no-pin { min-height:32px; line-height:1.4; gap:10px; }
     @media (max-width:500px) {
-      .detail-timing { display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr);
-        justify-items:end; gap:4px 10px; padding:12px; }
-      .main-clock { grid-row:1/3; justify-self:start; }
-      .remaining { grid-area:1/2; font-size:19px; }
-      .change, .punctual { grid-column:2; justify-content:flex-end; }
-      .change { gap:3px 6px; }
-      .punctual { padding:4px 8px; }
+      .detail-timing { padding:12px; gap:9px; }
+      .main-clock strong, .remaining strong { font-size:21px; }
     }
     .map-slot { position:relative; display:block; aspect-ratio:16/9; border-radius:14px; overflow:hidden;
       background:var(--secondary-background-color); --ha-card-border-width:0px; }
@@ -896,13 +894,21 @@ function detailTiming(row, now, language, t, config) {
   }
   if (changed) {
     const status = element("div", "change");
-    if (config.detail_plan) status.append(element("span", "", t.planned + " " + clockAt(row.planned, now, language)));
+    if (config.detail_plan) {
+      const schedule = element("div", "scheduled-clock");
+      schedule.append(element("span", "", t.planned), element("strong", "", clockAt(row.planned, now, language)));
+      status.append(schedule);
+    }
     status.append(deviation(Math.round((row.at - row.planned) / 60000), language, t));
     panel.append(status);
   }
   if (localDate(row.at) === localDate(now)) {
     const minutes = Math.ceil((row.at - now) / 60000);
-    panel.append(element("strong", "remaining", durationText(minutes, language)));
+    const remaining = element("div", "remaining");
+    remaining.append(element("span", "", t.countdown), element("strong", "", durationText(minutes, language)));
+    panel.append(remaining);
+  } else {
+    time.classList.add("full");
   }
   return panel;
 }
