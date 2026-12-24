@@ -43,7 +43,11 @@ Choose a **small tile** for one row or a **large tile** for two. Use the **board
 
 ## 🕘 Trip details
 
-![Trip details for a delayed train and departures after midnight](docs/images/trips-en.png)
+![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](docs/images/trips-en.jpg)
+
+*Sample data* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+On the left, the wheelchair symbol beside the stop means the timetable lists this **101** trip as wheelchair accessible. A missing symbol does not rule out access. With live predictions enabled, you can hide the symbol in the card editor.
 
 Tap **S1** to see how a five-minute delay moves the departure from **08:21 to 08:26**. Choose up to five later trips. The night board marks the last departure today and labels tomorrow’s trips.
 

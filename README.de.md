@@ -43,7 +43,11 @@ Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrts
 
 ## 🕘 Fahrtdetails
 
-![Details zu einem verspäteten Zug und Abfahrten nach Mitternacht](docs/images/trips-de.png)
+![Bus 101 mit Rollstuhlsymbol und Karte, verspätete S1 und Nachtabfahrten](docs/images/trips-de.jpg)
+
+*Beispieldaten* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+Das Rollstuhlsymbol neben der Haltestelle links zeigt, dass diese Fahrt der Linie **101** im Fahrplan als rollstuhlgerecht gekennzeichnet ist. Auch Fahrten ohne Symbol können rollstuhlgerecht sein. Bei aktivierten Echtzeitprognosen kannst du das Symbol im Karteneditor ausblenden.
 
 Tippe auf **S1**. Fünf Minuten Verspätung verschieben die Abfahrt von **08:21 auf 08:26 Uhr**. Du kannst bis zu fünf weitere Fahrten anzeigen. Nachts erkennst du die letzte Abfahrt heute und die ersten Fahrten morgen.
 

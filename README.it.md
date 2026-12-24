@@ -43,7 +43,11 @@ Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone*
 
 ## 🕘 Dettagli della corsa
 
-![Dettagli di un treno in ritardo e partenze dopo la mezzanotte](docs/images/trips-it.png)
+![Autobus 101 con simbolo della sedia a rotelle e mappa, treno S1 in ritardo e partenze notturne](docs/images/trips-it.jpg)
+
+*Dati di esempio* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+A sinistra, il simbolo accanto alla fermata indica che, secondo l’orario, questa corsa del **101** è accessibile in sedia a rotelle. Anche le corse senza simbolo potrebbero esserlo. Con le previsioni in tempo reale attive, puoi nascondere il simbolo nell’editor della scheda.
 
 Tocca **S1** per vedere come cinque minuti di ritardo spostano la partenza dalle **08:21 alle 08:26**. Puoi mostrare fino a cinque partenze successive. Di notte il tabellone distingue l’ultima corsa di oggi dalle prime di domani.
 

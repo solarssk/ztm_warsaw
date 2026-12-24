@@ -43,7 +43,11 @@ La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des d�
 
 ## 🕘 Détails du trajet
 
-![Détails d’un train en retard et départs après minuit](docs/images/trips-fr.png)
+![Bus 101 avec pictogramme de fauteuil roulant et carte, train S1 en retard et départs de nuit](docs/images/trips-fr.jpg)
+
+*Données fictives* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+À gauche, le pictogramme à côté de l’arrêt indique que ce départ du **101** est annoncé comme accessible en fauteuil roulant. Son absence n’exclut pas cette possibilité. Lorsque les prévisions en temps réel sont activées, vous pouvez masquer le pictogramme dans l’éditeur de la carte.
 
 Appuyez sur **S1**. Avec cinq minutes de retard, le départ passe de **08 h 21 à 08 h 26**. Vous pouvez afficher jusqu’à cinq départs suivants. La nuit, le tableau distingue le dernier départ du jour des premiers départs du lendemain.
 

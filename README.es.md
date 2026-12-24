@@ -43,7 +43,11 @@ La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salid
 
 ## 🕘 Detalles del trayecto
 
-![Detalles de un tren con retraso y salidas después de medianoche](docs/images/trips-es.png)
+![Autobús 101 con símbolo de silla de ruedas y mapa, tren S1 con retraso y salidas nocturnas](docs/images/trips-es.jpg)
+
+*Datos de ejemplo* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+A la izquierda, el símbolo junto a la parada indica que, según el horario, esta salida del **101** es accesible en silla de ruedas. La ausencia del símbolo no descarta que lo sea. Con las previsiones en tiempo real activadas, puedes ocultar el símbolo en el editor de la tarjeta.
 
 Toca **S1** para ver cómo un retraso de cinco minutos cambia la salida de las **08:21 a las 08:26**. Puedes mostrar hasta cinco salidas posteriores. El panel nocturno distingue la última salida de hoy de las primeras de mañana.
 

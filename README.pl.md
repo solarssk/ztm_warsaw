@@ -43,7 +43,11 @@
 
 ## 🕘 Szczegóły kursu
 
-![Szczegóły opóźnionego pociągu i odjazdy po północy](docs/images/trips-pl.png)
+![Autobus 101 z oznaczeniem dostępności i mapą, opóźniony pociąg S1 i nocna tablica odjazdów](docs/images/trips-pl.jpg)
+
+*Dane przykładowe* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+
+W przykładzie po lewej symbol wózka przy nazwie przystanku oznacza, że według rozkładu ten kurs **101** jest dostępny dla osób na wózkach. Brak symbolu nie wyklucza dostępności. Przy włączonych prognozach możesz wyłączyć oznaczenie w edytorze karty.
 
 Dotknij **S1**, żeby zobaczyć, jak pięć minut opóźnienia przesuwa odjazd z **08:21 na 08:26**. W szczegółach możesz pokazać do pięciu kolejnych kursów. Na nocnej tablicy od razu widać ostatni odjazd dzisiaj i pierwsze kursy jutro.
 
