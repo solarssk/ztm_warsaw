@@ -114,6 +114,7 @@ async def websocket_board(
             "estimated": d.estimated.isoformat() if d.estimated else None,
             "headsign": d.headsign,
             "cancelled": d.cancelled,
+            **({"wheelchair": True} if d.wheelchair_confirmed else {}),
             **_pin(hass, connection, d),
         }
         for d in page.departures

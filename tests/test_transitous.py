@@ -28,6 +28,13 @@ def _row(stop: str = "pole", **changes):
     }
 
 
+@pytest.mark.parametrize("flag", ["ACCESSIBLE", "NOT_ACCESSIBLE", "UNKNOWN", None, True, 1, {}])
+def test_wheelchair_access_needs_positive_trip_evidence(flag):
+    calls = [_row(wheelchairAccessible=flag), _row(), _row(wheelchairAccessible=flag, tripCancelled=True)]
+    page = api.parse_board({"stopTimes": calls}, "pole")
+    assert [trip.wheelchair_confirmed for trip in page.departures] == [flag == "ACCESSIBLE", False, False]
+
+
 def test_only_the_requested_pole_and_no_false_zero_delay():
     page = api.parse_board(
         {"stopTimes": [_row("other"), _row(), _row(pickupDropoffType="NOT_ALLOWED")], "nextPageCursor": "later"},

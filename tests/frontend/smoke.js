@@ -167,7 +167,7 @@ async function smoke() {
   await closeDialog(dialog);
   document.body.style.width = "420px";
   const station = {...states["sensor.a"].attributes, "Stop, Name":"Test", "Stop, Number":"00", "Line, Number":"WKD"};
-  const departures = [3, 10, 31].map(n => ({scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
+  const departures = [3, 10, 31].map(n => ({wheelchair:n === 3, scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
   host.hass = {...hass, states:{"sensor.rail":{state:time(3), attributes:station}},
     callWS:async () => ({age:0, rows:departures})};
   host.config = {...config, entities:["sensor.rail"], tile:true, tile_size:"large", detail_count:2};
@@ -177,6 +177,13 @@ async function smoke() {
   await waitForDialog(details, ".punctual");
   await settle(host);
   check(visible(details.querySelector(".punctual")) && !rail.querySelector(".origin-code"), "Wrong railway status");
+  const access = details.querySelector(".stop .wheelchair");
+  check(visible(access) && access.ariaLabel.includes("wheelchair"), "Missing trip accessibility");
+  const clock = details.querySelector(".main-clock").getBoundingClientRect();
+  const status = details.querySelector(".punctual").getBoundingClientRect();
+  const remaining = details.querySelector(".remaining").getBoundingClientRect();
+  check(clock.right <= status.left && status.right <= remaining.left &&
+    status.top < clock.bottom && remaining.top < clock.bottom, "On-time summary must stay on one row");
   const later = [...details.querySelectorAll(".next-item")];
   check(later.length === 2 && later.every(visible) && later[1].textContent.includes("00:11"), "Missing later trains");
   await closeDialog(details);
