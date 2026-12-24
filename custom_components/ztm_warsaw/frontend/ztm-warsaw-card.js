@@ -173,7 +173,7 @@ function chooseDisplay(value, mode) {
 }
 
 function hiddenField(name, data) {
-  if (name === "detail_direction") return data.detail_count === 0 || !!data.direction;
+  if (name === "detail_direction") return data.detail_count === 0 || data.direction !== "*";
   if (name === "detail_no_gps") return !data.detail_map;
   if (name === "tile_stop") return data.display !== "large";
   if (name === "icons") return data.display === "small";
@@ -366,7 +366,7 @@ function predictedRows(entity, attrs, departures, options, now) {
     const at = live ? Date.parse(dep.estimated) : planned;
     if (!Number.isFinite(at) || !Number.isFinite(planned) || at < now) continue;
     if (dep.cancelled ? options.show_cancelled === false : at < now + walk * 60000) continue;
-    rows.push({ entity, at, planned, live, gps:dep.gps, cancelled: dep.cancelled, headsign: dep.headsign,
+    rows.push({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? dep, gps:dep.gps, cancelled: dep.cancelled, headsign: dep.headsign,
       line: String(attrs["Line, Number"]) });
   }
   return rows;
@@ -1383,7 +1383,8 @@ class ZtmWarsawCard extends HTMLElement {
       this.dialog.addEventListener("closed", () => this.clearTrip());
       this.shadowRoot.append(this.dialog);
     }
-    this.selected = view;
+    // A tile and same-time board rows reuse their DOM across different trips.
+    this.selected = {view, trip:view.row.trip};
     this.refreshTrip(Date.now(), translate(this._hass));
     this.dialog.open = true;
   }
@@ -1400,10 +1401,10 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   refreshTrip(now, t) {
-    const view = this.selected;
-    if (!view) return;
+    if (!this.selected) return;
+    const {view, trip} = this.selected;
     const row = view.row;
-    if (!row || row.at < now || !Array.from(this.views.values()).includes(view)) {
+    if (!row || row.trip !== trip || row.at < now || !Array.from(this.views.values()).includes(view)) {
       this.clearTrip();
       return;
     }
@@ -1435,9 +1436,16 @@ class ZtmWarsawCard extends HTMLElement {
   async loadMap(target) {
     const pending = this.prepared?.id === target.id ? this.prepared.pending : prepareMap(target.id);
     this.prepared = undefined;
+    const timeout = setTimeout(() => {
+      if (target !== this.map) return;
+      target.slot.remove();
+      this.map = undefined;
+    }, 4000);
+    target.stopWatching = () => clearTimeout(timeout);
     const card = await pending;
+    clearTimeout(timeout);
     if (target !== this.map) return;
-    if (!card || mapPin(this._hass, this.selected.row, Date.now())?.id !== target.id) {
+    if (!card || mapPin(this._hass, this.selected.view.row, Date.now())?.id !== target.id) {
       target.slot.remove();
       this.map = undefined;
       return;

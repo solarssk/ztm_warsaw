@@ -417,7 +417,7 @@
         },
         "search": {
           "title": "Haltestelle oder Bahnhof suchen",
-          "description": "Suche nach dem Namen und wähle dann den Abfahrtsort und die Linie. Für Bahnfahrten stehen SKM, Koleje Mazowieckie (R oder RE) und WKD zur Auswahl. Du brauchst keinen API-Schlüssel.",
+          "description": "Gib einen Teil des Namens ein und wähle eine Haltestelle oder einen Bahnhof dieser Linie aus.",
           "data": {
             "query": "Name der Haltestelle oder des Bahnhofs"
           }

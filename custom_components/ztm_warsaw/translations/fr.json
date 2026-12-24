@@ -417,7 +417,7 @@
         },
         "search": {
           "title": "Rechercher un arrêt ou une gare",
-          "description": "Recherchez un nom, puis choisissez le point de départ et la ligne. Pour le train, recherchez SKM, Koleje Mazowieckie (R ou RE) ou WKD. Aucune clé API n’est requise.",
+          "description": "Saisissez une partie du nom, puis choisissez un arrêt ou une gare de cette ligne.",
           "data": {
             "query": "Nom de l’arrêt ou de la gare"
           }

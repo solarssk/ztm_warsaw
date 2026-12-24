@@ -108,7 +108,7 @@ async def test_ws_returns_only_the_requested_line_and_preserves_cancellation(cli
     connection.send_result.assert_called_once_with(
         8,
         {
-            "rows": [{"scheduled": at.isoformat(), "estimated": None, "headsign": "Test", "cancelled": True}],
+            "rows": [{"trip": "trip", "scheduled": at.isoformat(), "estimated": None, "headsign": "Test", "cancelled": True}],
             "age": 10,
         },
     )

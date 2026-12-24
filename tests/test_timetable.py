@@ -267,6 +267,11 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
         with pytest.raises(api.TransitousError):
             picker._exact(search.stop, [place, dict(place, stopId=ident + "_other")])
     saved = picker.stop_data(search.stop, line)
+    if line == "WKD":
+        assert board.Stop.from_sensor(picker.stop_data(search.stop, "A1")["transitous"]) == search.stop
+        assert saved["transitous"].pop("wkd") is True  # Simulate the first WKD preview.
+    else:
+        assert "wkd" not in saved["transitous"]
     restored = board.Stop.from_sensor(saved["transitous"])
     assert restored == search.stop
     with pytest.raises(api.TransitousError):

@@ -417,7 +417,7 @@
         },
         "search": {
           "title": "Find a stop or station",
-          "description": "Search by name, then choose a stop or station and a line. For trains, look for SKM, Koleje Mazowieckie (R or RE) or WKD. No API key is needed.",
+          "description": "Enter part of a name, then choose a stop or station served by this line.",
           "data": {
             "query": "Stop or station name"
           }

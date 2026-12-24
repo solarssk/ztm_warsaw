@@ -109,6 +109,7 @@ async def websocket_board(
         return
     rows = [
         {
+            "trip": d.trip_id,
             "scheduled": d.scheduled.isoformat(),
             "estimated": d.estimated.isoformat() if d.estimated else None,
             "headsign": d.headsign,

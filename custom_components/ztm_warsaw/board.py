@@ -46,7 +46,7 @@ class Stop:
             line = str(attrs["Line, Number"])
             if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
                 raise ValueError
-            if line == "WKD" and pole == "00":
+            if pole == "00" and attrs.get("wkd", line == "WKD") is True:
                 return cls(lat, lon, name, pole, False, wkd=True)
             station = attrs.get("station")
             if not isinstance(station, bool):

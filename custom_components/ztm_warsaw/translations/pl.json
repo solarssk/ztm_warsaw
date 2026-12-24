@@ -417,7 +417,7 @@
         },
         "search": {
           "title": "Znajdź przystanek lub stację",
-          "description": "Wpisz nazwę, a potem wybierz przystanek lub stację i linię. Dla kolei szukaj linii SKM, Kolei Mazowieckich (R lub RE) lub WKD. Klucz API nie jest potrzebny.",
+          "description": "Wpisz fragment nazwy i wybierz przystanek lub stację, na której zatrzymuje się ta linia.",
           "data": {
             "query": "Nazwa przystanku lub stacji"
           }

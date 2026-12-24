@@ -11,7 +11,7 @@ Each thing on the map has exactly one owner, so nothing is drawn twice however m
 
 The pins of the poles are ``geo_location`` entities without a registry entry (they are shared by lines, and a registry entry belongs to
 one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
-entities that come and go. A missing GPS position removes only the live state. A successful snapshot retires missing default registrations,
+entities that come and go. A missing GPS position removes only the live state. Two successive GPS snapshots retire missing default registrations,
 preserving customizations on pins and their shared device independently. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
 a vehicle is made from the name it has when it is first added ("Line 126 · 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
 into the name only, because the timetable changes while an ID must not. The device is named like the line, so Home Assistant does not
@@ -68,8 +68,8 @@ class Planned:
     direction: str
     route: str | None
     notes: str | None
-    stop: str
-    departure: str  # the local time, ISO 8601
+    stop: str | None
+    departure: str | None  # the local time, ISO 8601
 
 
 def _nearest_departure(coordinator: ZTMStopCoordinator, brigade: str, now: Any) -> tuple[timedelta, Any] | None:
@@ -101,7 +101,10 @@ def planned_of(entry: ZtmConfigEntry, brigade: str) -> Planned | None:
             best = (found[0], found[1], coordinator)
     if best is None:
         return None
-    _gap, reading, coordinator = best
+    gap, reading, coordinator = best
+    if gap > HEADING_WITHIN:
+        # A long trip confirms the headsign, not a reason to disclose a configured stop.
+        return Planned(reading.kierunek, None, None, None, None)
     name = stop_info_of(coordinator).get("nazwa_zespolu")
     stop = f"{name} {coordinator.stop_nr}" if name else f"{coordinator.stop_id}/{coordinator.stop_nr}"
     notes = ", ".join(str(n) for n in (reading.symbol_1, reading.symbol_2) if n)
@@ -251,7 +254,7 @@ class VehiclePin(_Pin):
             **({"Direction": planned.direction} if planned else {}),
             **({"Route": planned.route} if planned and planned.route else {}),
             **({"Notes": planned.notes} if planned and planned.notes else {}),
-            **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned else {}),
+            **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned and planned.stop else {}),
             "Brigade": vehicle.brigade or "Not available",
             "Vehicle number": vehicle.number,
             **self._details,
@@ -336,6 +339,7 @@ class LineVehicles:
         self._planned = planned or (lambda _brigade: None)
         self._reconcile = reconcile
         self._registered: set[str] | None = None
+        self._previous: tuple[int, set[str]] | None = None
         self._pins: dict[str, VehiclePin] = {}
         self._unsub: Callable[[], None] | None = None
         self._fleet_unsub: Callable[[], None] | None = None
@@ -369,6 +373,7 @@ class LineVehicles:
             self._fleet_unsub = None
         self._pins.clear()
         self._registered = None
+        self._previous = None
 
     def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
         """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
@@ -397,13 +402,27 @@ class LineVehicles:
                 fresh.append(pin)
         if fresh:
             self._adder(fresh)
-        if self._reconcile is not None and self._feed.has_polled(self._line):
-            keep = {f"vehicle_{self._line}_{number}" for number in self._pins}
-            if keep != self._registered:
-                self._reconcile(keep)
-                self._registered = keep
-            if not isinstance(self._feed, GPSFeed):
-                self._reconcile = None
+        self._sync_registry()
+
+    def _sync_registry(self) -> None:
+        """Retire a default registration only after two distinct full GPS snapshots omit it."""
+        if self._reconcile is None or not self._feed.has_polled(self._line):
+            return
+        if not isinstance(self._feed, GPSFeed):
+            self._reconcile({f"vehicle_{self._line}_{number}" for number in self._pins})
+            self._reconcile = None
+            return
+        stamp, numbers = self._feed.registry_snapshot(self._line)
+        previous = self._previous
+        if previous and stamp <= previous[0]:
+            return
+        self._previous = stamp, numbers
+        if previous is None:
+            return
+        keep = {f"vehicle_{self._line}_{number}" for number in previous[1] | numbers}
+        if keep != self._registered:
+            self._reconcile(keep)
+            self._registered = keep
 
 
 def _custom_device(devices: dr.DeviceRegistry, device_id: str) -> bool:

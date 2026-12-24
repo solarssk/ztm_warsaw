@@ -192,6 +192,8 @@ async function smoke() {
   document.body.append(editor);
   const display = editor.shadowRoot.querySelector("ha-form.display");
   check(display && !display.hidden && display.schema[0].selector.select.options.length === 3, "Missing native display selector");
+  const destinations = editor.shadowRoot.querySelector("ha-form.detail_direction");
+  check(destinations && !destinations.hidden, "Missing destination switch for an unfiltered board");
   const control = editor.shadowRoot.querySelector("ha-form.show_tomorrow");
   check(control, "Missing day setting");
   control.closest("details").open = true;

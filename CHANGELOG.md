@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Added
 
+- **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
 - **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
 - **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
 - **Departure tile**: Choose a small or large tile, highlight the countdown or clock and tap to open a dashboard view.
@@ -26,7 +27,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 - **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
 - **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
-- **Vehicle list**: Inactive vehicles disappear after a successful GPS update while custom names and settings stay safe.
+- **Vehicle list**: Pins disappear when GPS expires, and two consecutive updates must confirm an absence before unused entries are removed.
 - **Trip map**: A small pin on the line badge opens into a map that follows the vehicle as its position changes.
 - **Card updates**: Reload the dashboard after an update to see the latest tile layout.
 - **Vehicle distance**: Ambiguous GPS matches leave the distance unknown.

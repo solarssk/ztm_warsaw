@@ -360,26 +360,49 @@ async def test_clean_changed_fleet_only_after_success(runtime):
     feed._accept(snapshot, {"151"})
     pins._update()
     pins._update()
+    cleanup.assert_not_called()
+    clock[0] = 45
+    feed._accept(replace(snapshot, timestamp=STAMP + 45), {"151"})
+    pins._update()
     cleanup.assert_called_once_with({"vehicle_151_TEST"})
-    feed._failure(gps.FeedError("timeout"))
-    clock[0] = 100
+
+    # The position expires while the second feed header is still fresh.
+    clock[0] = 90
+    feed._publish()
     pins._update()
     await asyncio.sleep(0)
+    assert not pins._pins and feed.has_polled("151")
+    assert feed.registry_snapshot("151") == (STAMP + 45, {"TEST"})
     cleanup.assert_called_once()
-    feed._accept(wire.Snapshot(STAMP + 100, 0, 0, ()), {"151"})
+    empty = wire.Snapshot(STAMP + 90, 0, 0, ())
+    feed._accept(empty, {"151"})
+    pins._update()
+    feed._accept(empty, {"151"})
+    pins._update()
+    feed._failure(gps.FeedError("timeout"))
+    pins._update()
+    cleanup.assert_called_once()
+    clock[0] = 120
+    feed._accept(replace(empty, timestamp=STAMP + 120), {"151"})
     pins._update()
     cleanup.assert_called_with(set())
 
 
-def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround():
+def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(monkeypatch):
     reading = SimpleNamespace(dt=NOW + timedelta(minutes=55), trip_id=TRIP, kierunek="Test A")
     coordinator = MagicMock()
     coordinator.known.return_value = [reading]
+    monkeypatch.setattr(geo_location.dt_util, "utcnow", lambda: NOW)
+    monkeypatch.setattr(geo_location, "runtimes", lambda _: {"one": {"coordinator": coordinator}})
+    distant = geo_location.planned_of(None, TRIP)
     assert geo_location._nearest_departure(coordinator, TRIP, NOW) == (timedelta(minutes=55), reading)
     assert geo_location._nearest_departure(coordinator, "other", NOW) is None
     vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    assert distant == geo_location.Planned("Test A", None, None, None, None)
+    pin = geo_location.VehiclePin(None, "151", vehicle, distant)
+    assert pin.extra_state_attributes["Direction"] == "Test A"
+    assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
-    pin = geo_location.VehiclePin(None, "151", vehicle, plan)
     assert pin._full_name == "151 · TEST → Test A"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
     assert pin._full_name == "151 · TEST → Test B"

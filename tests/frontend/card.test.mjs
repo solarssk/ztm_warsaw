@@ -1353,6 +1353,12 @@ test("native detail controls keep zero, reject invalid counts and hide irrelevan
   editor.hass = {language:"pl",states};
   const change = (name,value) => editor.forms.get(name).dispatchEvent(
     new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  const filter = editor.forms.get("detail_direction");
+  assert.equal(filter.hidden,false);
+  change("direction","Test A");
+  assert.equal(filter.hidden,true);
+  change("direction","*");
+  assert.equal(filter.hidden,false);
   const count = editor.forms.get("detail_count");
   assert.deepEqual(count.schema[0].selector.number,{min:0,max:5,step:1,mode:"box"});
   for(const n of [-1,6,1.2,undefined]) change("detail_count",n);
@@ -1365,4 +1371,44 @@ test("native detail controls keep zero, reject invalid counts and hide irrelevan
   change("display","board");
   assert.equal(editor.config.detail_count,0);
   assert.equal(editor.config.detail_map,false);
+});
+
+for (const tile of [false, true]) {
+  test("a same-time replacement cannot inherit the selected trip, tile=" + tile, async t => {
+    t.mock.method(Date, "now", () => now);
+    const first = {scheduled:at(10), headsign:"Test A", trip:"first"};
+    const other = {...first, trip:"second", estimated:at(11)};
+    const card = await tripCard(t, {tile}, states, [first, other]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const page = card.pages.get("demo");
+    card.pages.set("demo", {...page, rows:[{...first, estimated:at(9)}, other]});
+    card.render();
+    assert.equal(card.dialog.open,true);
+    card.pages.set("demo", {...page, rows:[{...first, estimated:at(12)}, other]});
+    card.render();
+    assert.equal(card.dialog.open,false);
+    assert.equal(card.map,undefined);
+  });
+}
+
+test("a stalled HA helper cannot leave a permanent map spinner", async t => {
+  t.mock.method(Date, "now", () => now);
+  const pending = Promise.withResolvers();
+  window.loadCardHelpers = () => pending.promise;
+  t.after(() => { delete window.loadCardHelpers; });
+  const card = await tripCard(t, {}, withPosition(at(0)), [gpsRow]);
+  const timer = globalThis.setTimeout;
+  let expire;
+  t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+    if (ms === 4000) expire = fn;
+    else return timer(fn, ms, ...args);
+  });
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.equal(card.map.slot.dataset.loading,"true");
+  expire();
+  assert.equal(card.dialog.all().some(n => n.className === "map-slot"),false);
+  pending.resolve({createCardElement:() => document.createElement("hui-map-card")});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(card.map,undefined);
+  assert.equal(card.dialog.open,true);
 });

@@ -43,3 +43,10 @@ def test_a_translation_keeps_the_placeholders_and_the_paragraphs(language):
         assert sorted(PLACEHOLDER.findall(other)) == sorted(PLACEHOLDER.findall(text)), path
         assert other.count("\n\n") == text.count("\n\n"), path
         assert other.count("](") == text.count("]("), path
+
+
+@pytest.mark.parametrize("language", ["en", *LANGUAGES])
+def test_add_stop_does_not_repeat_the_initial_line_picker(language):
+    data = json.loads((DIR / f"{language}.json").read_text())
+    add_stop = data["config_subentries"]["stop"]["step"]["search"]["description"]
+    assert add_stop and add_stop != data["config"]["step"]["search"]["description"]

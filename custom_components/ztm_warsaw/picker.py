@@ -119,6 +119,7 @@ def stop_data(stop: Stop, line: str) -> dict[str, Any]:
         "transitous": {
             "Stop, Name": stop.name, "Stop, Latitude": stop.lat, "Stop, Longitude": stop.lon,
             "Stop, Number": stop.pole, "Line, Number": line, "station": stop.station,
+            **({"wkd": True} if stop.wkd else {}),
         },
     }
 

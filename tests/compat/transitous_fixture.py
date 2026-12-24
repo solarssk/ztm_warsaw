@@ -62,7 +62,7 @@ async def exercise_gps(hass, entry, entity_id):
         assert lines == {"151"}
         now = datetime.now(UTC)
         vehicle = Vehicle("TEST01", "151", "", PLACE["lat"] + 0.001, PLACE["lon"], now, "synthetic")
-        return gps.Snapshot(int(now.timestamp()), 1, 1, (vehicle,))
+        return gps.Snapshot(int(now.timestamp()) - 5, 1, 1, (vehicle,))
 
     async def select(enabled):
         """Commit both choices through the same options flow as the HA frontend."""
@@ -112,8 +112,17 @@ async def exercise_gps(hass, entry, entity_id):
         feed._publish()
         await hass.async_block_till_done()
         assert hass.states.get(pin_id) is None
+        assert registry.async_get(pin_id) is not None
+        stamp = feed._last
+        feed._accept(gps.Snapshot(stamp + 1, 0, 0, ()), {"151"})
+        feed._publish()
+        await hass.async_block_till_done()
+        assert registry.async_get(pin_id) is not None
+        feed._accept(gps.Snapshot(stamp + 2, 0, 0, ()), {"151"})
+        feed._publish()
+        await hass.async_block_till_done()
         assert registry.async_get(pin_id) is None
-        feed._positions = saved
+        feed._accept(gps.Snapshot(stamp + 3, 1, 1, saved), {"151"})
         feed._publish()
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Trip ID"] == "synthetic"
