@@ -36,6 +36,34 @@ async function closeDialog(dialog) {
   await closed;
 }
 
+async function checkRecovery(hass, config, width, size) {
+  document.body.style.width = width + "px";
+  const host = document.createElement("hui-card");
+  const id = "sensor.a";
+  const states = {[id]:{...hass.states[id],state:"unavailable"}};
+  host.layout = "sections";
+  host.hass = {...hass, config:{state:"STARTING"}, states};
+  host.config = {...config, entities:[id], tile:!!size, tile_size:size};
+  document.body.append(host);
+  const root = await settle(host);
+  const shell = root.querySelector("ha-card");
+  const height = shell.offsetHeight;
+  const box = root.querySelector(size ? ".tile-button" : ".departures");
+  const fits = () => shell.offsetHeight === height && box.scrollWidth <= box.clientWidth + 1 &&
+    box.scrollHeight <= box.clientHeight + 1;
+  check(visible(root.querySelector(".ghost-route")) && fits(), "Loading layout collapsed " + width);
+  host.hass = {...hass, config:{state:"RUNNING"}, states};
+  await settle(host);
+  check(visible(root.querySelector(".state-icon")) && fits(), "Outage layout clipped " + width);
+  check(!root.querySelector(".warning,.skeleton,.gps") && box.textContent.includes(size ? "No data" : "Departure data unavailable"),
+    "Outage must have one message and no live indicators");
+  host.hass = hass;
+  await settle(host);
+  check(visible(root.querySelector(size ? ".tile-time" : ".ztm-time")) && fits(), "Recovery failed " + width);
+  check(!root.querySelector(".state-icon,.skeleton"), "Placeholder survived recovery");
+  host.remove();
+}
+
 async function smoke() {
   await import("/panel.js");
   await globalThis.loadPanel();
@@ -188,6 +216,13 @@ async function smoke() {
   check(later.length === 2 && later.every(visible) && later[1].textContent.includes("00:11"), "Missing later trains");
   await closeDialog(details);
   host.hass = hass;
+
+  await checkRecovery(hass, config, 320);
+  for (const width of [174, 244]) {
+    await checkRecovery(hass, config, width, "small");
+    await checkRecovery(hass, config, width, "large");
+  }
+  document.body.style.width = "520px";
 
   // Multi-select pickers obtain translations from the surrounding HA application.
   document.addEventListener("context-request", event => {
