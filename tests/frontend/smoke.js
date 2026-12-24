@@ -103,6 +103,31 @@ async function smoke() {
     check(!small.querySelector(".gps, .late"), "Disabled indicators visible");
   }
 
+  for (const [width, headsign] of [
+    [174, "Osiedle Przyjaźni Zachód"], [220, "Warszawa Lotnisko Chopina"],
+    [244, "BardzoDługaNazwaBezWidocznychOdstępówNaKońcuTrasy"], [320, "Port"],
+  ]) {
+    document.body.style.width = width + "px";
+    const id = "sensor.test_" + width;
+    const attributes = {...states["sensor.a"].attributes, "Stop, Name":"Dworzec Testowy Południowy",
+      "Stop, Number":"07", "Upcoming, Headsign":headsign};
+    const row = {...data["sensor.a"].rows[0],headsign};
+    host.hass = {...hass,states:{...states,[id]:{state:time(3),attributes}},
+      callWS:async () => ({age:0,rows:[row]})};
+    host.config = {...config,entities:[id],tile:true,grid_options:{columns:6,rows:2}};
+    const tile = (await settle(host)).querySelector(".tile-button.large");
+    const direction = tile.querySelector(".ztm-direction");
+    const pole = tile.querySelector(".origin-code");
+    const clock = tile.querySelector(".tile-secondary");
+    check(visible(pole) && pole.textContent === "07", "Long stop hid pole");
+    check(visible(direction) && direction.title === headsign && direction.offsetHeight <= 38, "Lost destination or third line");
+    check(tile.scrollWidth <= tile.clientWidth + 1 && tile.scrollHeight <= tile.clientHeight + 1, "Long name resized tile");
+    const bounds = direction.getBoundingClientRect();
+    check(tile.querySelector(".gps").getBoundingClientRect().bottom <= bounds.top + 1, "Pin covers destination");
+    check(visible(clock) && clock.scrollWidth <= clock.clientWidth + 1 &&
+      bounds.bottom <= tile.querySelector(".tile-time").getBoundingClientRect().top + 1, "Destination covers time");
+  }
+  host.hass = hass;
   document.body.style.width = "196px";
   host.preview = false;
   host.config = {...config, tile:true};

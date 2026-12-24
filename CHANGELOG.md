@@ -22,6 +22,8 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
+- **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
 - **Vehicle list**: Inactive vehicles disappear after a successful GPS update while custom names and settings stay safe.
 - **Trip map**: A small pin on the line badge opens into a map that follows the vehicle as its position changes.
 - **Card updates**: Reload the dashboard after an update to see the latest tile layout.

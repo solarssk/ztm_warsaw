@@ -548,7 +548,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 11);
+    assert.equal(new Set(hints).size, 12);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -1123,6 +1123,7 @@ test("editor changes tile height without losing a line, filter, width or navigat
   assert.equal(editor.forms.get("icons").hidden,false);
   assert.equal(editor.forms.get("tile_time").hidden,false);
   assert.equal(editor.forms.get("tile_status").hidden,false);
+  assert.equal(editor.forms.get("tile_stop").hidden,false);
   assert.equal(editor.forms.get("tile_time").schema[0].selector.select.options.length,3);
   assert.equal(editor.config.direction,"Test A");
   assert.equal(editor.config.navigation_path,"/dashboard-test/home");
@@ -1134,6 +1135,7 @@ test("editor changes tile height without losing a line, filter, width or navigat
   assert.equal(editor.forms.get("limit").hidden,false);
   assert.equal(editor.forms.get("tile_time").hidden,true);
   assert.equal(editor.forms.get("tile_status").hidden,true);
+  assert.equal(editor.forms.get("tile_stop").hidden,true);
   assert.deepEqual(editor.config.entities,["demo"]);
 });
 
@@ -1147,7 +1149,7 @@ test("large tile uses two grid rows and can hide GPS, transport and delay indepe
   assert.ok(has("tile-icon"));
   assert.ok(has("gps"));
   assert.ok(has("late"));
-  assert.match(card.content.text(),/12 min \+2 min 08:27/);
+  assert.match(card.content.text(),/12\s+min \+2 min 08:27/);
   card.setConfig({...config,icons:false,show_gps:false,tile_status:false,colors:false,tile_time:"clock"});
   assert.equal(has("tile-icon"),false);
   assert.equal(has("gps"),false);
@@ -1213,3 +1215,76 @@ test("intent prepares one native map and live changes follow the same vehicle", 
   assert.equal(card.dialog.querySelectorAll("hui-map-card").length,0);
   assert.equal(card.dialog.all().some(n=>n.className === "map-slot"), false);
 });
+
+test("the large tile labels the boarding pole of the winning trip only", async t => {
+  t.mock.method(Date, "now", () => now);
+  const a = sensor("123", at(6));
+  const b = sensor("321", at(3));
+  a.attributes["Stop, Name"] = "First";
+  b.attributes["Stop, Name"] = "Second";
+  b.attributes["Stop, Number"] = "07";
+  const config = {entity:undefined,entities:["a","b"],tile:true,tile_size:"large",realtime:false};
+  const card = await tripCard(t, config, {a,b});
+  const origin = () => card.content.all().find(n=>n.className === "tile-origin");
+  assert.equal(origin().title, "Second 07");
+  assert.equal(origin().text(), "Second 07");
+  card.setConfig({...config,entities:["a"]});
+  assert.equal(origin().text(),"First");
+  card.setConfig({...config,tile_stop:false});
+  assert.equal(origin(),undefined);
+  card.setConfig({...config,tile_size:"small"});
+  assert.equal(origin(),undefined);
+});
+
+for (const outcome of ["drawn", "leaflet", "error", "timeout", "lost GPS", "closed"]) {
+  test("native map keeps its controls hidden until ready: " + outcome, async t => {
+    t.mock.method(Date, "now", () => now);
+    const native = document.createElement("hui-map-card");
+    let inspect, map, fallback, alert, loaded;
+    const disconnected = t.mock.fn();
+    const timer = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+      if (ms === 4000) fallback = fn;
+      return timer(fn, ms, ...args);
+    });
+    globalThis.MutationObserver = class {
+      constructor(fn) { inspect = fn; }
+      observe(root) { assert.ok(root === native.shadowRoot || root === map?.shadowRoot); }
+      disconnect() { disconnected(); }
+    };
+    customElements.whenDefined = async name => assert.equal(name,"hui-map-card");
+    window.loadCardHelpers = async () => ({createCardElement:() => native});
+    t.after(() => {
+      delete globalThis.MutationObserver;
+      delete customElements.whenDefined;
+      delete window.loadCardHelpers;
+    });
+    native.shadowRoot = {querySelector:s => s === "ha-alert" ? alert : map};
+    const card = await tripCard(t, {}, withPosition(at(0)), [gpsRow]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const {slot} = card.map;
+    assert.equal(slot.dataset.loading, "true");
+    await new Promise(resolve => setImmediate(resolve));
+    const layer = {
+      classList:{contains:c => c === "leaflet-container" ? outcome === "leaflet" : c === "drawn" && loaded},
+      querySelector:s => s === ".leaflet-tile-loaded" && loaded,
+    };
+    map = {shadowRoot:{querySelector:s => s === "#map" && layer}};
+    inspect();
+    assert.equal(slot.inert,true);
+    assert.equal(slot.dataset.loading,"true");
+    assert.equal(disconnected.mock.callCount(),0);
+    if (outcome === "timeout") fallback();
+    else if (outcome === "closed") card.clearTrip();
+    else if (outcome === "lost GPS") card.hass = {...card._hass,states:withPosition(at(-15))};
+    else {
+      alert = outcome === "error";
+      loaded = !alert;
+      inspect();
+    }
+    assert.equal(slot.inert,false);
+    assert.equal(slot.dataset.loading,undefined);
+    inspect();
+    assert.equal(disconnected.mock.callCount(),1);
+  });
+}
