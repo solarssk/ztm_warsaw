@@ -21,6 +21,21 @@ function visible(node) {
     node.offsetWidth > 0 && node.offsetHeight > 0;
 }
 
+// ha-dialog can finish its Lit update before the native dialog is on screen.
+async function waitForDialog(dialog, selector) {
+  for (let frame = 0; frame < 120; frame++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (visible(dialog.querySelector(selector))) return;
+  }
+  throw new Error("Dialog field invisible: " + selector + " in " + dialog.textContent);
+}
+
+async function closeDialog(dialog) {
+  const closed = new Promise(resolve => dialog.addEventListener("closed", resolve, {once:true}));
+  dialog.open = false;
+  await closed;
+}
+
 async function smoke() {
   await import("/panel.js");
   await globalThis.loadPanel();
@@ -147,8 +162,9 @@ async function smoke() {
   check(customElements.get("ha-dialog") && dialog?.open, "HA trip dialog did not open");
   await dialog.updateComplete;
   check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
-  check(visible(dialog.querySelector(".no-pin ha-icon")), "Missing location notice");
-  dialog.open = false;
+  await waitForDialog(dialog, ".no-pin ha-icon");
+  check(dialog.textContent.includes("No confirmed GPS"), "Missing location notice");
+  await closeDialog(dialog);
   document.body.style.width = "420px";
   const station = {...states["sensor.a"].attributes, "Stop, Name":"Test", "Stop, Number":"00", "Line, Number":"WKD"};
   const departures = [3, 10, 31].map(n => ({scheduled:time(n), estimated:time(n), headsign:"Centrum"}));
@@ -158,12 +174,12 @@ async function smoke() {
   const rail = await settle(host);
   rail.querySelector(".tile-button").click();
   const details = rail.querySelector("ha-dialog");
-  await details.updateComplete;
+  await waitForDialog(details, ".punctual");
   await settle(host);
   check(visible(details.querySelector(".punctual")) && !rail.querySelector(".origin-code"), "Wrong railway status");
   const later = [...details.querySelectorAll(".next-item")];
   check(later.length === 2 && later.every(visible) && later[1].textContent.includes("00:11"), "Missing later trains");
-  details.open = false;
+  await closeDialog(details);
   host.hass = hass;
 
   // Multi-select pickers obtain translations from the surrounding HA application.

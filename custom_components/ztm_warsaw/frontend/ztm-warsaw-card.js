@@ -580,6 +580,15 @@ const styles = `
     .vehicle-field { flex-wrap:wrap; }
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
     .no-pin { min-height:32px; line-height:1.4; gap:10px; }
+    @media (max-width:500px) {
+      .detail-timing { display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr);
+        justify-items:end; gap:4px 10px; padding:12px; }
+      .main-clock { grid-row:1/3; justify-self:start; }
+      .remaining { grid-area:1/2; font-size:19px; }
+      .change, .punctual { grid-column:2; justify-content:flex-end; }
+      .change { gap:3px 6px; }
+      .punctual { padding:4px 8px; }
+    }
     .map-slot { position:relative; display:block; aspect-ratio:16/9; border-radius:14px; overflow:hidden;
       background:var(--secondary-background-color); --ha-card-border-width:0px; }
     .map-slot > * { transition:opacity 140ms ease-out; }
