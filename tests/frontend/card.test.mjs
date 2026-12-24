@@ -1178,3 +1178,38 @@ test("tiles prioritise the clock an hour ahead and always name tomorrow", async 
   assert.match(card.content.text(),/No data/);
   assert.equal(card.getCardSize(),2);
 });
+
+
+test("intent prepares one native map and live changes follow the same vehicle", async t => {
+  t.mock.method(Date, "now", () => now);
+  const marker = document.createElement("hui-map-card");
+  const createCardElement = t.mock.fn(() => marker);
+  window.loadCardHelpers = async () => ({createCardElement});
+  t.after(() => { delete window.loadCardHelpers; });
+  const first = withPosition(at(-1));
+  first.demo = {...first.demo, attributes:{...first.demo.attributes, "Stop, Name":"Test stop", "Stop, Number":"02"}};
+  const card = await tripCard(t, {}, first, [{...gpsRow, estimated:gpsRow.scheduled}]);
+  const button = card.content.children[0];
+  const badge = button.all().find(n=>n.className === "ztm-line");
+  assert.equal(badge.all().find(n=>n.className === "gps").icon, "mdi:map-marker");
+  for (const event of ["pointerenter", "focus", "pointerdown"]) button.dispatchEvent(new Event(event));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(createCardElement.mock.callCount(), 1);
+  assert.equal(createCardElement.mock.calls[0].arguments[0].auto_fit, true);
+  assert.equal(marker.hass, undefined);
+  button.dispatchEvent(new Event("click"));
+  assert.ok(card.dialog.all().some(n=>n.className === "map-slot"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(card.dialog.text(), /Test stop 02 Scheduled 08:25 On time/);
+  assert.equal(card.dialog.text().match(/08:25/g).length, 1);
+  const moved = withPosition(at(0));
+  moved[markerId].attributes.latitude = 52.1;
+  moved.demo = first.demo;
+  card.hass = {...card._hass,states:moved};
+  assert.equal(marker.hass.states[markerId].attributes.latitude,52.1);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card")[0],marker);
+  assert.equal(createCardElement.mock.callCount(),1);
+  card.hass = {...card._hass,states:withPosition(at(0),"new-trip")};
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length,0);
+  assert.equal(card.dialog.all().some(n=>n.className === "map-slot"), false);
+});

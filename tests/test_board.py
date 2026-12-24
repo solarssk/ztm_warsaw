@@ -123,12 +123,13 @@ async def test_frontend_registers_one_file_once(monkeypatch):
     hass = MagicMock()
     hass.data = {}
     hass.http.async_register_static_paths = AsyncMock()
+    hass.async_add_executor_job = AsyncMock(return_value=b"abc")
     add, command = MagicMock(), MagicMock()
     monkeypatch.setattr(frontend, "add_extra_js_url", add)
     monkeypatch.setattr(card.websocket_api, "async_register_command", command)
     await card.async_register_card(hass, "frontend")
     await card.async_register_card(hass, "frontend")
-    add.assert_called_once_with(hass, card._URL)
+    add.assert_called_once_with(hass, card._URL + "?v=ba7816bf8f01cfea")
     command.assert_called_once_with(hass, card.websocket_board)
     hass.http.async_register_static_paths.assert_awaited_once()
     (static,) = hass.http.async_register_static_paths.await_args.args[0]

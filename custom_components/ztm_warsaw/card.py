@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -41,7 +42,8 @@ async def async_register_card(hass: HomeAssistant, _component: str) -> None:
     await hass.http.async_register_static_paths([StaticPathConfig(_URL, str(path), False)])
     shared_boards(hass)
     websocket_api.async_register_command(hass, websocket_board)
-    add_extra_js_url(hass, _URL)
+    revision = sha256(await hass.async_add_executor_job(path.read_bytes)).hexdigest()[:16]
+    add_extra_js_url(hass, f"{_URL}?v={revision}")
     hass.data[f"{DOMAIN}_card_registered"] = True
 
 

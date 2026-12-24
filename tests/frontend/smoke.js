@@ -64,7 +64,7 @@ async function smoke() {
       check(visible(row) && row.offsetHeight >= 44 && row.scrollWidth <= row.clientWidth + 1, "Invisible or clipped row");
       check(visible(row.querySelector(".ztm-direction")) && visible(row.querySelector(".clock")), "Missing direction or clock");
     }
-    check(visible(rows[0].querySelector(".gps")) && !rows[1].querySelector(".gps"), "GPS leaked to an estimate");
+    check(visible(rows[0].querySelector(".ztm-line .gps")) && !rows[1].querySelector(".gps"), "GPS leaked to an estimate");
     check(rows[1].textContent.includes("Tomorrow"), "Missing next-day label");
     check(visible(rows[0].querySelector(".last-today")), "Missing final departure in continuous mode");
     const height = shell.offsetHeight;
@@ -90,6 +90,7 @@ async function smoke() {
     const root = await settle(host);
     const large = root.querySelector(".tile-button.large");
     const shell = root.querySelector("ha-card");
+    check(!large.querySelector(".tile-meta .gps, .tile-heading .gps") && visible(large.querySelector(".ztm-line .gps")), "GPS displaced tile content");
     check(visible(large) && shell.offsetHeight >= 118 && shell.offsetHeight <= 120, "Wrong two-row tile height");
     check(large.scrollWidth <= large.clientWidth + 1 && large.scrollHeight <= large.clientHeight + 1, "Oversized tile");
     for (const selector of [".tile-time",".tile-secondary",".late",".gps"]) {
@@ -112,7 +113,7 @@ async function smoke() {
   const countdown = target.querySelector(".tile-time");
   check(target.scrollWidth <= target.clientWidth + 1 && visible(countdown), "Clipped tile");
   check(countdown.scrollWidth <= countdown.clientWidth + 1, "Clipped countdown");
-  check(visible(target.querySelector(".gps")), "Missing tile GPS");
+  check(visible(target.querySelector(".ztm-line .gps")), "Missing tile GPS");
   host.hass = {...hass, states:{...states, [pin]:undefined}};
   await settle(host);
   check(!target.querySelector(".gps"), "Stale tile GPS");

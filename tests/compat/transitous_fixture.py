@@ -105,6 +105,18 @@ async def exercise_gps(hass, entry, entity_id):
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Vehicle number"] == "TEST01"
         assert registry.async_get(pin_id).name == "Test pin"
+        registry.async_update_entity(pin_id, name=None)
+        registry.async_update_entity_options(pin_id, "conversation", {"should_expose": False})
+        await hass.async_block_till_done()
+        feed._positions = ()
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id) is None
+        assert registry.async_get(pin_id) is None
+        feed._positions = saved
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Trip ID"] == "synthetic"
         await select(False)
         assert hass.states.get(entity_id + "_vehicle_distance") is None
         assert hass.states.get(pins[0].entity_id) is None

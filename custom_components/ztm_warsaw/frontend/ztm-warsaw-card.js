@@ -529,13 +529,33 @@ function departureTime(row, now, language, showPlan, t) {
 
 const styles = `
     :host { display:block; container-type:inline-size; }
-    .gps { --mdc-icon-size:15px; width:15px; height:15px; color:var(--primary-color); flex:none; }
-    .details { min-width:min(300px,68vw); padding-bottom:12px; }
-    .pair { display:flex; justify-content:space-between; gap:16px; padding:8px 0;
-      border-top:1px solid var(--divider-color,#aaa5); font-variant-numeric:tabular-nums; }
-    .pair strong { font-weight:600; }
-    .stop, .no-pin { color:var(--secondary-text-color); font-size:14px; padding-bottom:12px; }
-    .no-pin { padding:8px 0; }
+    .ztm-line { position:relative; }
+    .ztm-line .gps {
+      position:absolute; inset-inline-end:-5px; bottom:-5px; display:inline-flex; align-items:center;
+      justify-content:center; width:15px; height:15px; --mdc-icon-size:12px;
+      border-radius:50%; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
+      box-shadow:0 0 0 1px var(--ha-card-background,var(--card-background-color,#fff));
+    }
+    .details { min-width:min(360px,68vw); padding-bottom:16px; }
+    .stop { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:550;
+      margin:0 0 14px; line-height:1.35; overflow-wrap:anywhere; }
+    .stop ha-icon { color:var(--secondary-text-color); --mdc-icon-size:20px; flex:none; }
+    .facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px;
+      padding:14px 16px; background:var(--secondary-background-color); border-radius:14px; }
+    .pair { display:grid; gap:4px; font-size:13px; line-height:1.3;
+      color:var(--secondary-text-color); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .pair strong { font-size:16px; font-weight:500; color:var(--primary-text-color); }
+    .pair.departure strong { font-size:21px; font-weight:600; }
+    .pair.punctual { display:flex; align-items:center; gap:7px; color:var(--primary-text-color); }
+    .facts .cancelled { align-self:center; white-space:normal; }
+    .no-pin { color:var(--secondary-text-color); font-size:13px; margin-top:14px; }
+    .map-slot { display:block; aspect-ratio:16/9; border-radius:14px; overflow:hidden;
+      background:var(--secondary-background-color); --ha-card-border-width:0px; }
+    .map-slot:empty { display:grid; place-items:center; }
+    .map-slot:empty::before { content:""; width:22px; height:22px; border-radius:50%;
+      border:2px solid var(--divider-color); border-top-color:var(--primary-color); animation:loading 1s linear infinite; }
+    @keyframes loading { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .map-slot:empty::before { animation:none; } }
     ha-card .card-content.tile { padding:0; }
     .tile-button {
       --tile-row:var(--row-height,var(--ha-section-grid-row-height,56px));
@@ -556,12 +576,11 @@ const styles = `
       line-height:17px; color:var(--secondary-text-color); }
     .tile-meta, .tile-time, .tile-meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .tile-meta .early, .tile-meta .late { font-size:11px; padding-inline:4px; flex:none; }
-    .tile-button .gps { --mdc-icon-size:14px; width:14px; height:14px; }
     .tile-button.empty .tile-heading, .tile-button.empty .tile-meta { grid-column-end:4; }
     .tile-button.large { height:calc(2 * var(--tile-row) + var(--row-gap,var(--ha-section-grid-row-gap,8px)) - 2px);
       padding:14px 16px; row-gap:12px; align-content:space-between; }
     .large .ztm-line { grid-area:1/1; font-size:14px; }
-    .large .ztm-line ha-icon { display:inline-flex; --mdc-icon-size:16px; width:16px; height:16px; }
+    .large .ztm-line .tile-icon { display:inline-flex; --mdc-icon-size:16px; width:16px; height:16px; }
     .large .tile-heading { grid-area:1/2/2/4; }
     .large .ztm-direction { font-size:15px; flex:1; }
     .large .tile-bottom { grid-area:2/1/3/4; display:flex; justify-content:space-between; gap:6px; align-items:center; }
@@ -569,7 +588,6 @@ const styles = `
     .large .tile-time.long { font-size:21px; }
     .large .tile-meta { font-size:14px; gap:6px; justify-content:flex-end; flex-wrap:wrap; row-gap:2px; }
     .large .tile-meta .early, .large .tile-meta .late { font-size:12px; }
-    .large .tile-heading .gps { width:16px; height:16px; --mdc-icon-size:16px; }
     .large.empty .tile-meta { grid-area:2/1/3/4; justify-content:flex-start; }
     @container (max-width:235px) {
       .tile-button { padding-inline:8px; column-gap:6px; }
@@ -769,30 +787,68 @@ function navigateFromTile(path) {
 
 function gpsIcon(t) {
   const icon = element("ha-icon", "gps");
-  icon.icon = "mdi:crosshairs-gps";
+  icon.icon = "mdi:map-marker";
   icon.title = t.gps;
   icon.ariaLabel = t.gps;
   icon.role = "img";
   return icon;
 }
 
+function markVehicle(view, pin, t) {
+  if (!pin) {
+    view.gps?.remove();
+    view.gps = undefined;
+    return;
+  }
+  if (!view.gps) {
+    view.gps = gpsIcon(t);
+    view.badge.insertBefore(view.gps, null);
+  }
+  view.gps.title = view.gps.ariaLabel = t.gps;
+}
+
 function tripSummary(row, attrs, pin, now, language, t) {
   const box = element("div", "details");
   const stop = [attrs["Stop, Name"], attrs["Stop, Number"]].filter(Boolean).join(" ");
-  if (stop) box.append(element("div", "stop", stop));
-  const pair = (label, value) => {
-    const field = element("div", "pair");
+  if (stop) {
+    const heading = element("div", "stop");
+    const icon = element("ha-icon", "");
+    icon.icon = "mdi:bus-stop";
+    icon.ariaHidden = "true";
+    heading.append(icon, element("span", "", stop));
+    box.append(heading);
+  }
+  const facts = element("div", "facts");
+  box.append(facts);
+  const pair = (label, value, kind = "pair") => {
+    const field = element("div", kind);
     field.append(element("span", "", label), element("strong", "", value));
-    box.append(field);
+    facts.append(field);
   };
-  pair(t.planned, clockAt(row.planned ?? row.at, now, language));
-  if (row.cancelled) box.append(element("strong", "cancelled", t.cancelled));
-  else if (row.live) pair(t.expected, clockAt(row.at, now, language));
+  pair(t.planned, clockAt(row.planned ?? row.at, now, language), "pair departure");
+  if (row.cancelled) facts.append(element("strong", "cancelled", t.cancelled));
+  else if (row.live && row.at === row.planned) {
+    const status = element("div", "pair punctual");
+    status.append(deviation(0, language, t), element("span", "", t.onTime));
+    facts.append(status);
+  } else if (row.live) pair(t.expected, clockAt(row.at, now, language), "pair departure");
   if (pin) {
+    if (!row.live) facts.append(element("span", ""));
     pair(t.vehicle, pin.number);
     pair(t.gps, warsaw.format(pin.seen).slice(-5));
   } else if (!row.cancelled) box.append(element("div", "no-pin", t.noPin));
   return box;
+}
+
+async function prepareMap(id) {
+  // Start loading HA's map module on intent. No connected map or tile request before the tap.
+  try {
+    const helpers = await window.loadCardHelpers();
+    return helpers.createCardElement({type:"map", entities:[id], auto_fit:true,
+      default_zoom:15, hours_to_show:0, aspect_ratio:"16:9"});
+  } catch {
+    return null;
+  }
 }
 
 function tileTimes(row, now, language, mode) {
@@ -826,6 +882,7 @@ function tileBadge(view, line, config, large) {
   const signature = [line, config.colors, config.icons, large].join();
   if (signature === view.badgeKey) return;
   view.badgeKey = signature;
+  view.gps = undefined;
   setText(badge, "");
   badge.style.background = config.colors ? codeToColor[code] ?? codeToColor.default : "";
   icon.icon = codeToIcon[code] ?? codeToIcon.default;
@@ -1153,6 +1210,7 @@ class ZtmWarsawCard extends HTMLElement {
 
   clearTrip() {
     this.selected = undefined;
+    this.prepared = undefined;
     this.map = undefined;
     if (this.dialog) {
       this.dialog.open = false;
@@ -1173,27 +1231,35 @@ class ZtmWarsawCard extends HTMLElement {
     this.dialog.headerTitle = row.line + " · " + row.headsign;
     const summary = tripSummary(row, attrs, pin, now, this._hass.language, t);
     if (this.map?.id !== pin?.id) {
-      this.map = pin && { id:pin.id };
-      if (pin && window.loadCardHelpers) void this.loadMap(this.map);
+      this.map = undefined;
+      if (pin && window.loadCardHelpers) {
+        this.map = { id:pin.id, slot:element("div", "map-slot") };
+        void this.loadMap(this.map);
+      }
     }
-    const card = this.map?.card;
-    if (card) card.hass = this._hass;
-    reconcile(this.dialog, card ? [summary, card] : [summary]);
+    if (this.map?.card) this.map.card.hass = this._hass;
+    reconcile(this.dialog, this.map ? [summary, this.map.slot] : [summary]);
+  }
+
+  warmMap(view) {
+    if (!view.row || !window.loadCardHelpers || (this.config.tile && this.config.navigation_path)) return;
+    const pin = mapPin(this._hass, view.row, Date.now());
+    if (pin && this.prepared?.id !== pin.id) this.prepared = {id:pin.id, pending:prepareMap(pin.id)};
   }
 
   async loadMap(target) {
-    // Defer Leaflet and map tile requests until a passenger opens this departure.
-    try {
-      const helpers = await window.loadCardHelpers();
-      if (target !== this.map) return;
-      const card = helpers.createCardElement({type:"map", entities:[target.id], default_zoom:15,
-        hours_to_show:0, aspect_ratio:"16:9"});
-      card.hass = this._hass;
-      target.card = card;
-      this.dialog.insertBefore(card, null);
-    } catch {
-      // The textual position and departure must remain available offline.
+    const pending = this.prepared?.id === target.id ? this.prepared.pending : prepareMap(target.id);
+    this.prepared = undefined;
+    const card = await pending;
+    if (target !== this.map) return;
+    if (!card || mapPin(this._hass, this.selected.row, Date.now())?.id !== target.id) {
+      target.slot.remove();
+      this.map = undefined;
+      return;
     }
+    card.hass = this._hass;
+    target.card = card;
+    target.slot.append(card);
   }
 
   tileNodes(row, unavailable, now, t) {
@@ -1215,9 +1281,8 @@ class ZtmWarsawCard extends HTMLElement {
     direction.title = direction.textContent;
     const heading = view.heading ??= element("span", "tile-heading");
     const pin = this.config.show_gps && row && mapPin(this._hass, row, now);
-    const gps = view.gps ??= gpsIcon(t);
-    gps.title = gps.ariaLabel = t.gps;
-    reconcile(heading, pin ? [direction, gps] : [direction]);
+    markVehicle(view, pin, t);
+    reconcile(heading, [direction]);
     const stop = this._hass.states[id]?.attributes?.["Stop, Name"] || "";
     const timing = row ? tileTiming(row, now, this._hass, this.config, t, large) :
       [element("span", "tile-meta", this.config.direction || stop)];
@@ -1235,6 +1300,8 @@ class ZtmWarsawCard extends HTMLElement {
     const direction = element("span", "ztm-direction", headsign);
     direction.title = headsign;
     const view = { button, icon, badge, direction, color: codeToColor[code] ?? codeToColor.default };
+    const warm = () => this.warmMap(view);
+    for (const event of ["pointerenter", "pointerdown", "focus"]) button.addEventListener(event, warm);
     button.addEventListener("click", () => this.openTrip(view));
     return view;
   }
@@ -1255,12 +1322,12 @@ class ZtmWarsawCard extends HTMLElement {
     if (button.className !== className) button.className = className;
     const { colors, icons, show_plan: plan } = this.config;
     const minutes = Math.ceil((row.at - now) / 60000);
-    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan, !!pin]);
+    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan]);
     if (signature !== view.signature) {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t);
-      if (pin) view.time.children[1].append(gpsIcon(t));
     }
+    markVehicle(view, pin, t);
     if (view.colors !== colors) {
       badge.style.background = colors ? view.color : "";
       view.colors = colors;

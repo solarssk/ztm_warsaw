@@ -22,7 +22,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
-- **Map pins**: Vehicle names and settings survive GPS interruptions and line reloads.
+- **Vehicle list**: Inactive vehicles disappear after a successful GPS update while custom names and settings stay safe.
+- **Trip map**: A small pin on the line badge opens into a map that follows the vehicle as its position changes.
+- **Card updates**: Reload the dashboard after an update to see the latest tile layout.
 - **Vehicle distance**: Ambiguous GPS matches leave the distance unknown.
 - **Departure updates**: Changing stops clears old predictions, and the last departure accounts for cancellations and delays past midnight.
 - **Destinations**: Moving the pointer over a departure no longer underlines its destination.
