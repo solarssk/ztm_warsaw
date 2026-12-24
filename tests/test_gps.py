@@ -371,7 +371,8 @@ async def test_clean_changed_fleet_only_after_success(runtime):
     feed._publish()
     pins._update()
     await asyncio.sleep(0)
-    assert not pins._pins and feed.has_polled("151")
+    assert not pins._pins
+    assert feed.has_polled("151")
     assert feed.registry_snapshot("151") == (STAMP + 45, {"TEST"})
     cleanup.assert_called_once()
     empty = wire.Snapshot(STAMP + 90, 0, 0, ())

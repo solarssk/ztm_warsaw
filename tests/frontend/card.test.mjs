@@ -1396,16 +1396,13 @@ test("a stalled HA helper cannot leave a permanent map spinner", async t => {
   const pending = Promise.withResolvers();
   window.loadCardHelpers = () => pending.promise;
   t.after(() => { delete window.loadCardHelpers; });
+  t.mock.timers.enable({apis:["setTimeout"]});
   const card = await tripCard(t, {}, withPosition(at(0)), [gpsRow]);
-  const timer = globalThis.setTimeout;
-  let expire;
-  t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
-    if (ms === 4000) expire = fn;
-    else return timer(fn, ms, ...args);
-  });
   card.content.children[0].dispatchEvent(new Event("click"));
   assert.equal(card.map.slot.dataset.loading,"true");
-  expire();
+  t.mock.timers.tick(3999);
+  assert.equal(card.map.slot.dataset.loading,"true");
+  t.mock.timers.tick(1);
   assert.equal(card.dialog.all().some(n => n.className === "map-slot"),false);
   pending.resolve({createCardElement:() => document.createElement("hui-map-card")});
   await new Promise(resolve => setImmediate(resolve));

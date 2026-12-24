@@ -49,4 +49,5 @@ def test_a_translation_keeps_the_placeholders_and_the_paragraphs(language):
 def test_add_stop_does_not_repeat_the_initial_line_picker(language):
     data = json.loads((DIR / f"{language}.json").read_text())
     add_stop = data["config_subentries"]["stop"]["step"]["search"]["description"]
-    assert add_stop and add_stop != data["config"]["step"]["search"]["description"]
+    assert add_stop
+    assert add_stop != data["config"]["step"]["search"]["description"]
