@@ -1,38 +1,37 @@
-# 🚍 Warsaw Public Transport (ztm_warsaw)
+# ZTM Warsaw · Home Assistant
 
-This integration displays in Home Assistant when the next bus, tram or train of **one line leaves one stop pole in Warsaw**. Version 2.0 uses Transitous for timetables and optional zbiorkom.live positions for vehicles. For each line at a stop it creates a sensor that you can put on a dashboard and use in automations, for example one that tells you when to leave.
+Check the next departure at a glance, compare several lines or get a reminder when it’s time to leave.
 
-| You get | How |
-|---|---|
-| The next departure and the three after it | a sensor per stop |
-| What is going on, in words | a *Status* sensor ("No more departures today") |
-| The first and the last departure of the day | attributes of the sensor |
-| Stops and vehicles on the map (vehicles optional) | one pin for each pole and each vehicle with recent GPS data |
-| The whole day in the calendar (optional) | a calendar entity |
+![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
-The sensor and calendar use scheduled times. The [departure board](3.-Examples#dashboard-cards) also shows live predictions and cancellations when available.
+**New to 2.0?** [Install](0.-Installation) → [Choose a stop and line](1.-Configuration) → [Build a board](3.-Examples#dashboard-cards)
 
-## Quick start
+**Already using 1.2?** [Back up and upgrade](0.-Installation#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/tree/v1.2.1/docs/wiki).
 
-1. Install **Warsaw Public Transport** through Marketplace (Home Assistant 2026.11+) or HACS (older versions), following [Installation](0.-Installation).
-2. Open **Settings → Devices & Services → Add Integration → Warsaw Public Transport**.
-3. Search by stop name, select the boarding place and choose a line.
-4. Add **ZTM Warsaw** to your dashboard. For a map or distance sensor, choose **Configure** on the line.
+## Find your way
 
-**Upgrading from 1.2?** Back up Home Assistant first. The update removes saved city credentials and keeps your lines and stops.
+| I want to… | Start here |
+| --- | --- |
+| 🚏 Find the right platform or direction | [Stops, stations and lines](1.-Configuration#choose-a-boarding-place) |
+| 🚆 Add SKM, KM or WKD | [Rail services](1.-Configuration#rail-services) |
+| 📱 Fit a departure into a dashboard row | [Board and tile layouts](3.-Examples#dashboard-cards) |
+| 🌙 See the last bus and the first one tomorrow | [Night departures](3.-Examples#night-departures) |
+| 📍 Follow a vehicle or check its distance | [GPS settings](1.-Configuration#vehicle-gps) · [Trip details](3.-Examples#trip-details) |
+| 🔔 Get a reminder before leaving | [Automations](3.-Examples#automations) |
+| 🔎 Understand a missing time or pin | [Sensor states](2.-Concepts#the-status-sensor) · [Troubleshooting](4.-Troubleshooting) |
 
-Details: [Installation](0.-Installation) and [Configuration](1.-Configuration).
+## What feeds the dashboard?
 
-## Pages
+```mermaid
+flowchart LR
+  T["Transitous"] -->|Timetable| S["Sensor and calendar"]
+  S -->|Scheduled departures| B["Board and tiles"]
+  T -->|Estimates and cancellations| B
+  Z["zbiorkom.live"] -->|Optional positions| G["Vehicle GPS"]
+  G -->|Matched trip| B
+  G --> D["Map and distance"]
+```
 
-| Page | What is in it |
-|---|---|
-| [Installation](0.-Installation) | Marketplace, HACS or manual installation, updating |
-| [Configuration](1.-Configuration) | Adding stops, walking time, vehicle GPS and upgrading from 1.x |
-| [Concepts](2.-Concepts) | Stop ID and pole, the service day, what each entity shows |
-| [Examples](3.-Examples) | Dashboard cards, automations and ideas to copy |
-| [Troubleshooting](4.-Troubleshooting) | Questions people ask, states, messages, diagnostics |
-| [Roadmap](5.-Roadmap) | Where plans and changes are written down |
-| [Contributing](6.-Contributing) | Bug reports, pull requests, security reports |
+A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](2.-Concepts)
 
-The front page of the project, with screenshots, is the [README](https://github.com/solarssk/ztm_warsaw#readme). This wiki is published from the repository (`docs/wiki/`); edit the files there, not in the wiki's web interface.
+[Release plans](5.-Roadmap) · [Contributing](6.-Contributing) · [Source code](https://github.com/solarssk/ztm_warsaw/)

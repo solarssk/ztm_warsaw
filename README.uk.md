@@ -1,36 +1,14 @@
-<h1 align="center">🚍 ZTM Варшава для Home Assistant</h1>
+<h1 align="center">ZTM Варшава для Home Assistant</h1>
 
 <p align="center">
-  <strong>Розклади громадського транспорту Варшави в Home Assistant.<br>Найближчі відправлення на панелях і в автоматизаціях. Налаштування без YAML.</strong>
+  🇬🇧 <a href="README.md">English</a> · 🇵🇱 <a href="README.pl.md">Polski</a> · 🇺🇦 <strong>Українська</strong> · 🇷🇺 <a href="README.ru.md">Русский</a> · 🇩🇪 <a href="README.de.md">Deutsch</a> · 🇪🇸 <a href="README.es.md">Español</a> · 🇫🇷 <a href="README.fr.md">Français</a> · 🇮🇹 <a href="README.it.md">Italiano</a>
 </p>
 
-<p align="center">
-  🇬🇧 <a href="README.md">English</a>
-  &nbsp;·&nbsp;
-  🇵🇱 <a href="README.pl.md">Polski</a>
-  &nbsp;·&nbsp;
-  🇺🇦 <strong>Українська</strong>
-  &nbsp;·&nbsp;
-  🇷🇺 <a href="README.ru.md">Русский</a>
-  &nbsp;·&nbsp;
-  🇩🇪 <a href="README.de.md">Deutsch</a>
-  &nbsp;·&nbsp;
-  🇪🇸 <a href="README.es.md">Español</a>
-  &nbsp;·&nbsp;
-  🇫🇷 <a href="README.fr.md">Français</a>
-  &nbsp;·&nbsp;
-  🇮🇹 <a href="README.it.md">Italiano</a>
-</p>
+<p align="center"><strong>Чи встигнете дійти до зупинки? Переглядайте час відправлення, затримки й розташування транспорту у Варшаві на панелі Home Assistant.</strong></p>
 
-<p align="center">
-  <a href="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml"><img src="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  &nbsp;
-  <a href="https://codecov.io/gh/solarssk/ztm_warsaw"><img src="https://codecov.io/gh/solarssk/ztm_warsaw/graph/badge.svg" alt="Codecov"></a>
-  &nbsp;
-  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_ztm_warsaw"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_ztm_warsaw&metric=alert_status" alt="Quality Gate Status"></a>
-  &nbsp;
-  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/ztm_warsaw"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/ztm_warsaw/badge" alt="OpenSSF Scorecard"></a>
-</p>
+![Табло відправлень і плитки двох розмірів із прикладами даних](docs/images/board-uk.png)
+
+<p align="center"><a href="#-перші-кроки"><strong>Перші кроки</strong></a> &nbsp;·&nbsp; <a href="#-можливості"><strong>Можливості</strong></a> &nbsp;·&nbsp; <a href="#-на-панелі"><strong>На панелі</strong></a> &nbsp;·&nbsp; <a href="#-оновлення-з-версії-12"><strong>Оновлення з версії 1.2</strong></a> &nbsp;·&nbsp; <a href="#-інструкції-англійською"><strong>Інструкції англійською</strong></a></p>
 
 <p align="center">
   <a href="https://github.com/solarssk/ztm_warsaw/releases"><img src="https://img.shields.io/github/v/release/solarssk/ztm_warsaw?include_prereleases&label=release&color=066fd1" alt="release"></a>
@@ -42,136 +20,74 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-<details>
-<summary><strong>Зміст</strong></summary>
+> Цей посібник стосується версії 2.0. Досі користуєтеся 1.x? [Відкрити посібник для версії 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.uk.md)
 
-- [Можливості](#-можливості)
-- [Скріншоти](#-скріншоти)
-- [Вимоги](#-вимоги)
-- [Як отримати ключ або токен](#-як-отримати-ключ-або-токен)
-- [Встановлення](#-встановлення)
-- [Налаштування](#-налаштування)
-- [Вирішення проблем](#-вирішення-проблем)
-- [Документація](#-документація)
-- [Участь і безпека](#-участь-і-безпека)
-- [Дані та подяки](#-дані-та-подяки)
-- [Ліцензія](#-ліцензія)
+## 🚀 Перші кроки
 
-</details>
+1. Установіть **Warsaw Public Transport** через Marketplace або HACS і перезапустіть Home Assistant.
+2. Перейдіть до **Налаштування → Пристрої та служби → Додати інтеграцію** і виберіть **Громадський транспорт Варшави**.
+3. Знайдіть зупинку або станцію, виберіть місце посадки й маршрут, а потім додайте картку **ZTM Warsaw** на панель. Ключ API та налаштування YAML не потрібні.
 
-Інтеграція відображає в Home Assistant, **коли від вашої зупинки відправиться найближчий автобус, трамвай чи потяг**. Для кожного маршруту на вибраному місці посадки вона створює один сенсор, який можна додати на панель або використати в автоматизації, наприклад щоб отримати сповіщення, коли час виходити з дому. Дані інтеграція бере з відкритих даних міста Варшави, тож додаткове обладнання не потрібне.
+## ✨ Можливості
 
-Інтеграція читає розклад, тому відображає **заплановані** відправлення. Вона не показує затримок і порушень руху, не знає розкладів на інші дні, крім поточної розкладової доби, і не планує подорожей (для цього є [wtp.waw.pl](https://wtp.waw.pl)). З токеном на мапі можна також побачити транспорт ваших маршрутів.
+| Функція | Що можна зробити |
+| --- | --- |
+| 🚋 **Міський транспорт** | Об’єднайте на одному табло відправлення автобусів, трамваїв і метро з різних зупинок. |
+| 🚆 **Залізниця** | Виберіть станцію SKM, Koleje Mazowieckie (R і RE) або WKD. Наявність прогнозу залежить від рейсу. |
+| 🚶 **Час на дорогу** | Укажіть, скільки хвилин іти до кожної зупинки, щоб приховати рейси, на які вже не встигнете. |
+| 🔔 **Автоматизації** | Налаштуйте в календарі нагадування за вісім хвилин до відправлення за розкладом. |
 
----
+## 📱 На панелі
 
-## 🔧 Можливості
+**Мала плитка** займає один рядок, **велика** — два. На **табло** можна порівняти до 20 відправлень, вибрати напрямок, зафіксувати висоту й додати завтрашні рейси.
 
-- ✅ Інтеграція підтримує автобуси, трамваї, метро та міську електричку (SKM), зокрема нічні, експресні й місцеві маршрути.
-- ✅ Станом сенсора є час найближчого відправлення. Наступні три відправлення, а також перше й останнє відправлення доби ви знайдете в атрибутах.
-- ✅ Окремий сенсор *Статус* простими словами пояснює, що відбувається, наприклад: «Сьогодні відправлень більше немає».
-- ✅ Зупинку ви додаєте, ввівши частину її назви. Потім вибираєте напрямок, у якому їдете (якщо зупинка має більше ніж одне місце посадки), і маршрут, тож шукати номери не потрібно.
-- ✅ Можна додати кілька маршрутів і зупинок, задати час дороги пішки до зупинки, увімкнути календар відправлень і побачити транспорт на мапі. Календар і транспорт за замовчуванням вимкнені.
-- ✅ Інтерфейс доступний вісьмома мовами: англійською, польською, українською, російською, німецькою, іспанською, французькою та італійською. Шість новіших версій переклала програма, тож виправлення у вигляді pull request вітаються.
+## 🕘 Подробиці рейсу
 
----
+![Подробиці рейсу із затримкою та відправлення після опівночі](docs/images/trips-uk.png)
 
-## 📸 Скріншоти
+Натисніть **S1**. Через затримку на п’ять хвилин час відправлення змінюється з **08:21 на 08:26**. Можна показати ще до п’яти наступних рейсів. На нічному табло видно останній рейс сьогодні й перші рейси завтра.
 
-### Налаштування інтеграції
-*Форма налаштування даних доступу, маршруту та зупинки.*
+## 📍 Розташування транспорту
 
-<div align="center"><img width="478" alt="image" src="https://github.com/user-attachments/assets/9a77591e-5b1a-4fe5-a29d-637d3c9b566c" /></div>
+**Зелена крапка** означає, що за прогнозом транспорт вирушить вчасно. **Позначка на мапі** з’являється, коли свіжі дані GPS відповідають рейсу. Позначки й датчики відстані вмикаються окремо в налаштуваннях маршруту. Для деяких потягів KM і WKD доступні прогнози без позиції на мапі.
 
-### Вигляд сутності
+## 🔄 Оновлення з версії 1.2
 
-<div align="center"><img width="555" alt="image" src="https://github.com/user-attachments/assets/ef709b81-1575-4718-9c39-f6c135cf3cca" /></div>
+Перед оновленням створіть резервну копію Home Assistant. Зупинки, час на дорогу та ідентифікатори сутностей збережуться. Інтеграція видалить локально збережений ключ міського API. За потреби знову виберіть те саме місце посадки. Щоб повернутися до 1.x, відновіть резервну копію.
 
-### Атрибути
-*Дані розкладу, зокрема час відправлення та напрямок руху.*
+## 🩺 Усунення проблем
 
-<div align="center"><img width="530" alt="image" src="https://github.com/user-attachments/assets/95cde9db-1182-41ba-9ae6-3187bd6a527c" /></div>
+Досі бачите стару картку? Видаліть окремо встановлену копію з ресурсів панелі й оновіть сторінку. Якщо прогнозу немає, орієнтуйтеся на розклад.
 
----
+## 📚 Інструкції англійською
 
-## 📋 Вимоги
-
-- Home Assistant 2026.1 або новіший
-- Ключ API або токен від міста Варшави (нижче)
-
----
-
-## 🧭 Як отримати ключ або токен
-
-Безкоштовний токен ви отримаєте на [dane.um.warszawa.pl/pl/key-api](https://dane.um.warszawa.pl/pl/key-api): введіть будь-який псевдонім, прийміть умови й завантажте токен. Токен — це довгий текст із трьох частин, розділених крапками.
-
-Старий ключ API (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, з [api.um.warszawa.pl](https://api.um.warszawa.pl)) більше не працює. Сервер, який його обслуговував, перестав відповідати 21 жовтня 2026 року, і інтеграція його вже не опитує. Тому маршрут зі старим ключем не отримує нового розкладу, доки ви не замінете ключ на токен: відкрийте сповіщення в розділі **Виправлення проблем** або виберіть біля маршруту **Налаштувати** й вставте токен. Налаштування маршруту збережуться.
-
----
-
-## 📦 Встановлення
-
-<!-- ha-marketplace:exclude-start -->
-
-### Через Marketplace (Home Assistant 2026.11+)
-
-Відкрийте **Налаштування → Marketplace**, знайдіть **Warsaw Public Transport** і встановіть інтеграцію. Потім перейдіть до налаштування нижче; перезапустіть Home Assistant, якщо з’явиться відповідний запит.
-
-Уже користуєтеся HACS? Home Assistant автоматично перенесе встановлені репозиторії та їхні оновлення до Marketplace.
-
-### Через HACS (Home Assistant 2026.1–2026.10)
-
-1. У Home Assistant відкрийте **HACS → Інтеграції**.
-2. Знайдіть **Громадський транспорт Варшави**.
-3. Натисніть **Завантажити** й підтвердьте.
-4. Перезапустіть Home Assistant.
-
-### Вручну
-
-1. Завантажте останню версію з [GitHub Releases](https://github.com/solarssk/ztm_warsaw/releases).
-2. Скопіюйте теку `ztm_warsaw` до `/config/custom_components/`.
-3. Перезапустіть Home Assistant.
-
----
-
-<!-- ha-marketplace:exclude-end -->
-
-## 🔌 Налаштування
-
-1. Відкрийте **Налаштування → Пристрої та сервіси**.
-2. Натисніть **+ Додати інтеграцію** й знайдіть **Громадський транспорт Варшави**.
-3. Вставте токен, введіть частину назви зупинки (наприклад, `Rondo Daszyńskiego`) або її ID і виберіть зупинку.
-4. Виберіть місце посадки за тим, куди воно їде (номер указано на табличці зупинки, а інтеграція показує напрямок, прочитаний із розкладу), потім маршрут: у списку лише маршрути, що сьогодні там зупиняються.
-
-Інтеграція назве сенсор, наприклад, `sensor.line_151_from_7009_01`. Іншу зупинку цього маршруту ви додасте кнопкою **Додати зупинку**. Якщо ви знаєте номери, на першому екрані поставте позначку **Я знаю номери: введу їх самостійно**. Час дороги пішки, календар, транспорт на мапі та видалення маршруту описано у [вікі](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration).
-
----
-
-## 🩺 Вирішення проблем
-
-- **Сенсор має стан `unknown` й атрибут «No service».** Маршрут сьогодні не курсує або його останнє відправлення вже було. Це не помилка. Яка з цих двох ситуацій, підкаже сенсор *Статус*. Розклад можна перевірити на [wtp.waw.pl](https://wtp.waw.pl) або за номером 19115.
-- **Сенсор має стан `unavailable`.** Місто не повернуло коректного розкладу, бо відхилило токен або не знає зупинки, місця посадки чи маршруту. Причину ви знайдете в журналі Home Assistant. Ключі й токени в ньому ніколи не з’являються.
-- **Маршрут повідомляє, що старе API не працює.** Старе API міста перестало відповідати 21 жовтня 2026 року, і інтеграція його вже не опитує. Маршрут зберігає наявний розклад до кінця розкладової доби. Замініть старий ключ на токен, як описано вище.
-- **Home Assistant просить новий ключ.** Місто тричі поспіль відхилило ключ. Введіть у формі новий ключ або токен. Налаштування збережуться.
-- **Ви хочете повідомити про проблему.** Виберіть біля запису *Завантажити діагностику* й додайте файл до звернення. Ключ і токен у ньому замінено написом `**REDACTED**`.
-
-Більше відповідей є у [вікі](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting).
-
----
-
-## 📚 Документація
-
-Посібник користувача є у [вікі](https://github.com/solarssk/ztm_warsaw/wiki): [Налаштування](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration) описують час дороги пішки та видалення маршруту, [Поняття](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts) пояснюють розкладову добу й те, що відображає кожна сутність, [Приклади](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples) містять картки й автоматизації для копіювання, а [Вирішення проблем](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting) відповідають на типові запитання. Вікі написано англійською, а вихідні файли лежать у [`docs/wiki/`](docs/wiki).
-
----
+- [Установлення й оновлення](docs/wiki/0.-Installation.md)
+- [Додавання зупинки чи станції](docs/wiki/1.-Configuration.md)
+- [Робота датчиків](docs/wiki/2.-Concepts.md)
+- [Картки й сповіщення](docs/wiki/3.-Examples.md)
+- [Перевірка GPS і відсутніх даних](docs/wiki/4.-Troubleshooting.md)
+- [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [2.0](docs/wiki/Home.md) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Участь і безпека
 
 Ви можете пропонувати ідеї, повідомляти про помилки й надсилати pull request. Правила участі наведено в [CONTRIBUTING.md](CONTRIBUTING.md). Про вразливості повідомляйте за інструкцією в [SECURITY.md](SECURITY.md).
 
----
+<p align="center">
+  <a href="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml"><img src="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  &nbsp;
+  <a href="https://codecov.io/gh/solarssk/ztm_warsaw"><img src="https://codecov.io/gh/solarssk/ztm_warsaw/graph/badge.svg" alt="Codecov"></a>
+  &nbsp;
+  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_ztm_warsaw"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_ztm_warsaw&metric=alert_status" alt="Quality Gate Status"></a>
+  &nbsp;
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/ztm_warsaw"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/ztm_warsaw/badge" alt="OpenSSF Scorecard"></a>
+</p>
 
 ## 🙌 Дані та подяки
+
+**Джерела даних** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [zbiorkom.live](https://zbiorkom.live/)
+
+<details>
+<summary>Історія проєкту й подяки за версію 1.x</summary>
 
 Дані: Місто Варшава (**Miasto Stołeczne Warszawa**) та Управління міського транспорту Варшави (**Zarząd Transportu Miejskiego**, ZTM) через портал відкритих даних міста ([dane.um.warszawa.pl](https://dane.um.warszawa.pl)) за ліцензією [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/deed.uk).
 
@@ -183,7 +99,7 @@ ChatGPT допомагав мені із синтаксисом, пошуком 
 
 Запрошую долучатися до розвитку проєкту: пропонувати ідеї, повідомляти про помилки та надсилати вдосконалення.
 
----
+</details>
 
 ## 📄 Ліцензія
 
