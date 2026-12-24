@@ -11,8 +11,8 @@ Each thing on the map has exactly one owner, so nothing is drawn twice however m
 
 The pins of the poles are ``geo_location`` entities without a registry entry (they are shared by lines, and a registry entry belongs to
 one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
-entities that come and go. A missing GPS position removes only the live state. Registry cleanup waits for a new subscription
-and a successful snapshot, preserving customizations. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
+entities that come and go. A missing GPS position removes only the live state. Two successive GPS snapshots retire missing default registrations,
+preserving customizations on pins and their shared device independently. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
 a vehicle is made from the name it has when it is first added ("Line 126 · 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
 into the name only, because the timetable changes while an ID must not. The device is named like the line, so Home Assistant does not
 put another name in front of the pin's.
@@ -68,20 +68,22 @@ class Planned:
     direction: str
     route: str | None
     notes: str | None
-    stop: str
-    departure: str  # the local time, ISO 8601
+    stop: str | None
+    departure: str | None  # the local time, ISO 8601
 
 
 def _nearest_departure(coordinator: ZTMStopCoordinator, brigade: str, now: Any) -> tuple[timedelta, Any] | None:
-    """The departure of this brigade nearest to ``now`` that one stop's timetable has, within ``HEADING_WITHIN`` (the departures of the
-    previous answer too: after the rollover the coordinator keeps yesterday's late ones), with how far from now it is."""
+    """Use the exact service instance even on long journeys.
+
+    Only legacy brigade numbers need a time window because they repeat across trips.
+    """
     best: tuple[timedelta, Any] | None = None
     for reading in coordinator.known():
         key = reading.trip_id or (brigade_key(reading.brygada) if reading.brygada else None)
         if reading.dt is None or key != brigade or reading.kierunek in ("", "unknown"):
             continue
         gap = abs(reading.dt - now)
-        if gap <= HEADING_WITHIN and (best is None or gap < best[0]):
+        if (reading.trip_id or gap <= HEADING_WITHIN) and (best is None or gap < best[0]):
             best = (gap, reading)
     return best
 
@@ -99,7 +101,10 @@ def planned_of(entry: ZtmConfigEntry, brigade: str) -> Planned | None:
             best = (found[0], found[1], coordinator)
     if best is None:
         return None
-    _gap, reading, coordinator = best
+    gap, reading, coordinator = best
+    if gap > HEADING_WITHIN:
+        # A long trip confirms the headsign, not a reason to disclose a configured stop.
+        return Planned(reading.kierunek, None, None, None, None)
     name = stop_info_of(coordinator).get("nazwa_zespolu")
     stop = f"{name} {coordinator.stop_nr}" if name else f"{coordinator.stop_id}/{coordinator.stop_nr}"
     notes = ", ".join(str(n) for n in (reading.symbol_1, reading.symbol_2) if n)
@@ -249,7 +254,7 @@ class VehiclePin(_Pin):
             **({"Direction": planned.direction} if planned else {}),
             **({"Route": planned.route} if planned and planned.route else {}),
             **({"Notes": planned.notes} if planned and planned.notes else {}),
-            **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned else {}),
+            **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned and planned.stop else {}),
             "Brigade": vehicle.brigade or "Not available",
             "Vehicle number": vehicle.number,
             **self._details,
@@ -332,7 +337,9 @@ class LineVehicles:
         brigade (``planned``) and what the City's fleet says about the vehicle."""
         self._hass, self._line, self._feed, self._adder = hass, line, feed, adder
         self._planned = planned or (lambda _brigade: None)
-        self._reconcile = reconcile  # told, once the City has answered, which vehicles are there (the registry entries of the others go)
+        self._reconcile = reconcile
+        self._registered: set[str] | None = None
+        self._previous: tuple[int, set[str]] | None = None
         self._pins: dict[str, VehiclePin] = {}
         self._unsub: Callable[[], None] | None = None
         self._fleet_unsub: Callable[[], None] | None = None
@@ -365,6 +372,16 @@ class LineVehicles:
             self._fleet_unsub()
             self._fleet_unsub = None
         self._pins.clear()
+        self._registered = None
+        self._previous = None
+
+    def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
+        """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
+        if not isinstance(self._feed, GPSFeed):
+            return self._feed.details_of(self._line, vehicle.number)
+        if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id):
+            return {"Trip ID": vehicle.trip_id}
+        return {}
 
     @callback
     def _update(self) -> None:
@@ -377,7 +394,7 @@ class LineVehicles:
         fresh = []
         for number, vehicle in now.items():
             planned = self._planned(vehicle.trip_id or vehicle.brigade)
-            details = {} if isinstance(self._feed, GPSFeed) else self._feed.details_of(self._line, number)
+            details = self._details_for(vehicle)
             if number in self._pins:
                 self._pins[number].move(vehicle, planned, details)
             else:
@@ -385,20 +402,44 @@ class LineVehicles:
                 fresh.append(pin)
         if fresh:
             self._adder(fresh)
-        if self._reconcile is not None and self._feed.has_polled(self._line):
+        self._sync_registry()
+
+    def _sync_registry(self) -> None:
+        """Retire a default registration only after two distinct full GPS snapshots omit it."""
+        if self._reconcile is None or not self._feed.has_polled(self._line):
+            return
+        if not isinstance(self._feed, GPSFeed):
             self._reconcile({f"vehicle_{self._line}_{number}" for number in self._pins})
-            self._reconcile = None  # only clean up old registrations once per setup
+            self._reconcile = None
+            return
+        stamp, numbers = self._feed.registry_snapshot(self._line)
+        previous = self._previous
+        if previous and stamp <= previous[0]:
+            return
+        self._previous = stamp, numbers
+        if previous is None:
+            return
+        keep = {f"vehicle_{self._line}_{number}" for number in previous[1] | numbers}
+        if keep != self._registered:
+            self._reconcile(keep)
+            self._registered = keep
 
 
-def _custom_pin(entity: er.RegistryEntry, devices: dr.DeviceRegistry) -> bool:
-    """Keep user settings on both the marker and its device across GPS gaps."""
-    device = devices.async_get(entity.device_id) if entity.device_id else None
+def _custom_device(devices: dr.DeviceRegistry, device_id: str) -> bool:
+    """A name or area on the shared line device belongs to the device alone."""
+    device = devices.async_get(device_id)
+    return bool(device and any((device.name_by_user, device.area_id, device.labels, device.disabled_by)))
+
+
+def _custom_pin(entity: er.RegistryEntry) -> bool:
+    """Preserve overrides, ignoring HA's automatic exclusion of map pins from Assist."""
     original = entity.unique_id.replace("vehicle_", "line_", 1).lower()
-    if device and any((device.name_by_user, device.area_id, device.labels, device.disabled_by)):
-        return True
+    line = original.split("_", 2)[1]
+    generated = {f"geo_location.{original}", f"geo_location.line_{line}_vehicles_map_{original}"}
     return any((
-        entity.entity_id != f"geo_location.{original}", entity.name, entity.icon, entity.area_id,
-        entity.labels, entity.aliases, entity.disabled_by, entity.hidden_by, entity.options,
+        entity.entity_id not in generated, entity.name, entity.icon, entity.area_id,
+        entity.labels, any(isinstance(alias, str) for alias in entity.aliases), entity.disabled_by, entity.hidden_by,
+        entity.options and entity.options != {"conversation": {"should_expose": False}},
     ))
 
 
@@ -410,11 +451,12 @@ def _forget_vehicles(hass: HomeAssistant, config_entry: ZtmConfigEntry, keep: se
     for entity in er.async_entries_for_config_entry(registry, config_entry.entry_id):
         if entity.platform != DOMAIN or entity.domain != "geo_location" or not entity.unique_id.startswith("vehicle_") or entity.unique_id in keep:
             continue
-        if config_entry.options.get(CONF_GPS_MAP) and _custom_pin(entity, devices):
+        if config_entry.options.get(CONF_GPS_MAP) and _custom_pin(entity):
             continue
         registry.async_remove(entity.entity_id)
-        if entity.device_id and not er.async_entries_for_device(registry, entity.device_id):
-            devices.async_remove_device(entity.device_id)
+        device_id = entity.device_id
+        if device_id and not er.async_entries_for_device(registry, device_id) and not _custom_device(devices, device_id):
+            devices.async_remove_device(device_id)
 
 
 def shows_vehicles(entry: ZtmConfigEntry) -> bool:

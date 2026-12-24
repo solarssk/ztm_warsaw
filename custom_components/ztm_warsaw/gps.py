@@ -79,6 +79,7 @@ class GPSFeed:
         self._pending_lines: set[str] | None = None
         self._next = 0.0
         self._polled: set[str] = set()
+        self._members: set[tuple[str, str]] = set()
         self._positions: tuple[Vehicle, ...] = ()
         self._failures = 0
         self._reason: str | None = None
@@ -105,6 +106,7 @@ class GPSFeed:
             self._wants.pop(wanted, None)
             active = self._active_lines()
             self._polled.intersection_update(active)
+            self._members = {pair for pair in self._members if pair[0] in active}
             if self._pending_lines is not None:
                 self._pending_lines.intersection_update(active)
             self._positions = tuple(v for v in self._positions if v.line in active)
@@ -180,6 +182,7 @@ class GPSFeed:
         self._received, self._usable = snapshot.received, snapshot.usable
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
         self._polled = lines
+        self._members = {(v.line, v.number) for v in self._positions}
         _LOGGER.debug("zbiorkom.live GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 
@@ -190,6 +193,10 @@ class GPSFeed:
             and 0 <= dt_util.utcnow().timestamp() - self._last < MAX_AGE_SECONDS
             and line.upper() in self._polled
         )
+
+    def registry_snapshot(self, line: str) -> tuple[int, set[str]]:
+        """Keep snapshot membership independent of pin expiry and ambiguous live matches."""
+        return self._last or 0, {number for route, number in self._members if route == line.upper()}
 
     def _fresh(self, line: str) -> list[Vehicle]:
         """Apply the line and age checks before testing either identifier for uniqueness."""

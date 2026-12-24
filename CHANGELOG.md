@@ -15,9 +15,21 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
 - **Check timetable attributes**: Brigade and city route numbers are unavailable, and first and last departures refer to the Warsaw calendar day.
 
+### Added
+
+- **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
+- **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
+- **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
+- **Departure tile**: Choose a small or large tile, highlight the countdown or clock and tap to open a dashboard view.
+- **Trip details**: Tap a departure to compare times and see the vehicle on a map when its GPS position is confirmed.
+
 ### Changed
 
-- **Map pins**: Vehicle names and settings survive GPS interruptions and line reloads.
+- **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
+- **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
+- **Vehicle list**: Pins disappear when GPS expires, and two consecutive updates must confirm an absence before unused entries are removed.
+- **Trip map**: A small pin on the line badge opens into a map that follows the vehicle as its position changes.
+- **Card updates**: Reload the dashboard after an update to see the latest tile layout.
 - **Vehicle distance**: Ambiguous GPS matches leave the distance unknown.
 - **Departure updates**: Changing stops clears old predictions, and the last departure accounts for cancellations and delays past midnight.
 - **Destinations**: Moving the pointer over a departure no longer underlines its destination.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -16,8 +17,9 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from .board import Boards, Stop, shared_boards
 from .const import DOMAIN
 from .entries import runtimes
+from .gps import GPSFeed, KEY as GPS_KEY
 from .timetable import TransitousSource
-from .transitous import TransitousError
+from .transitous import Departure, TransitousError
 
 # Core 2026.1 defines this in http. The CI version re-exports it there
 # but exposes its type to strict mypy only in http.server.
@@ -40,7 +42,8 @@ async def async_register_card(hass: HomeAssistant, _component: str) -> None:
     await hass.http.async_register_static_paths([StaticPathConfig(_URL, str(path), False)])
     shared_boards(hass)
     websocket_api.async_register_command(hass, websocket_board)
-    add_extra_js_url(hass, _URL)
+    revision = sha256(await hass.async_add_executor_job(path.read_bytes)).hexdigest()[:16]
+    add_extra_js_url(hass, f"{_URL}?v={revision}")
     hass.data[f"{DOMAIN}_card_registered"] = True
 
 
@@ -53,6 +56,24 @@ def _boarding_place(hass: HomeAssistant, entry: er.RegistryEntry, attrs: Mapping
             raise TransitousError("Boarding place unavailable")
         return source.stop
     return Stop.from_sensor(attrs)
+
+
+def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure) -> dict[str, Any]:
+    """Link only a uniquely matched, readable map entity. Never start GPS for a board."""
+    feed: GPSFeed | None = hass.data.get(GPS_KEY)
+    if not feed or departure.cancelled:
+        return {}
+    vehicle = feed.find(departure.line, departure.trip_id)
+    if not vehicle:
+        return {}
+    unique = f"vehicle_{departure.line}_{vehicle.number}"
+    pin = er.async_get(hass).async_get_entity_id("geo_location", DOMAIN, unique)
+    if not pin or not connection.user.permissions.check_entity(pin, POLICY_READ):
+        return {}
+    state = hass.states.get(pin)
+    if not state or state.attributes.get("Trip ID") != departure.trip_id:
+        return {}
+    return {"gps": {"entity": pin, "trip": departure.trip_id}}
 
 
 @websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})
@@ -88,10 +109,12 @@ async def websocket_board(
         return
     rows = [
         {
+            "trip": d.trip_id,
             "scheduled": d.scheduled.isoformat(),
             "estimated": d.estimated.isoformat() if d.estimated else None,
             "headsign": d.headsign,
             "cancelled": d.cancelled,
+            **_pin(hass, connection, d),
         }
         for d in page.departures
         if d.line == str(attrs["Line, Number"])

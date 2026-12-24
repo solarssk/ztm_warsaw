@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import transitous as api
-from .board import Stop
+from .board import WKD_PREFIX, Stop
 from .entries import line_of
 from .timetable import schedule
 from .vehicles import distance_m
@@ -29,6 +29,8 @@ def _candidate(row: dict[str, Any]) -> Stop | None:
     if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):
         return None
     name = row["name"].strip()
+    if name and ident.startswith(WKD_PREFIX):
+        return Stop(lat, lon, name, "00", False, wkd=True)
     if name and ident.startswith("pl-Polish-Trains_"):
         return Stop(lat, lon, name, "00", True)
     match = re.fullmatch(r"(.+) ([A-Z]?\d{1,2})", name)
@@ -43,21 +45,31 @@ def _label(stop: Stop) -> str:
     return stop.name if stop.pole == "00" else f"{stop.name} {stop.pole}"
 
 
+def _matching_names(hint: Stop) -> set[str]:
+    """Allow the WKD operator label to move without loosening city or mainline matches."""
+    names = {_label(hint)}
+    if hint.wkd:
+        # Geocoding and map stops can put the operator on opposite sides of the name.
+        base = hint.name.removeprefix("WKD ").removesuffix(" WKD")
+        names.update((base + " WKD", "WKD " + base))
+    return names
+
+
 def _exact(hint: Stop, candidates: list[dict[str, Any]]) -> Stop:
     """Require one ID by name and number and snap to its real coordinates."""
     matches: dict[str, Stop] = {}
-    rail = hint.pole == "00"
-    prefix = "pl-Polish-Trains_" if rail else "pl-Warszawa_"
+    names = _matching_names(hint)
     for row in candidates:
         ident = row.get("parentId" if hint.station else "stopId")
-        if not isinstance(ident, str) or not ident.startswith(prefix) or row.get("name") != _label(hint):
+        name = row.get("name")
+        if not isinstance(ident, str) or not ident.startswith(hint.prefix) or not isinstance(name, str) or name not in names:
             continue
         try:
             lat, lon = float(row["lat"]), float(row["lon"])
         except (ValueError, KeyError, TypeError):
             continue
         if 51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65 and distance_m(lat, lon, hint.lat, hint.lon) <= 700:
-            matches.setdefault(ident, Stop(lat, lon, hint.name, hint.pole, hint.station))
+            matches.setdefault(ident, Stop(lat, lon, name if hint.wkd else hint.name, hint.pole, hint.station, hint.wkd))
     if len(matches) != 1:
         raise api.TransitousError("No unique boarding place")
     return next(iter(matches.values()))
@@ -107,6 +119,7 @@ def stop_data(stop: Stop, line: str) -> dict[str, Any]:
         "transitous": {
             "Stop, Name": stop.name, "Stop, Latitude": stop.lat, "Stop, Longitude": stop.lon,
             "Stop, Number": stop.pole, "Line, Number": line, "station": stop.station,
+            **({"wkd": True} if stop.wkd else {}),
         },
     }
 

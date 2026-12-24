@@ -323,11 +323,90 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
     monkeypatch.setattr(geo_location.er, "async_entries_for_device", lambda *_: [])
     geo_location._forget_vehicles(hass, entry, set())
     pin.name = None
-    device.name_by_user = "My line"
+    pin.aliases = ["Favourite"]
+    geo_location._forget_vehicles(hass, entry, set())
+    pin.aliases = []
+    pin.options = {"conversation": {"should_expose": True}}
     geo_location._forget_vehicles(hass, entry, set())
     registry.async_remove.assert_not_called()
+    device.name_by_user = "My line"
+    pin.options = {"conversation": {"should_expose": False}}
+    pin.entity_id = "geo_location.line_151_vehicles_map_line_151_test"
+    geo_location._forget_vehicles(hass, entry, set())
+    registry.async_remove.assert_called_once_with(pin.entity_id)
     devices.async_remove_device.assert_not_called()
+    registry.async_remove.reset_mock()
     device.name_by_user = None
     geo_location._forget_vehicles(hass, entry, set())
     registry.async_remove.assert_called_once_with(pin.entity_id)
     devices.async_remove_device.assert_called_once_with("test")
+
+
+def test_map_must_drop_the_trip_link_when_a_second_vehicle_claims_it(runtime):
+    hass, feed, _ = runtime
+    vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    feed._positions = (vehicle,)
+    assert pins._details_for(vehicle) == {"Trip ID": TRIP}
+    feed._positions = (vehicle, replace(vehicle, number="OTHER"))
+    assert pins._details_for(vehicle) == {}
+
+
+async def test_clean_changed_fleet_only_after_success(runtime):
+    hass, feed, clock = runtime
+    cleanup = MagicMock()
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock(), reconcile=cleanup)
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    feed._accept(snapshot, {"151"})
+    pins._update()
+    pins._update()
+    cleanup.assert_not_called()
+    clock[0] = 45
+    feed._accept(replace(snapshot, timestamp=STAMP + 45), {"151"})
+    pins._update()
+    cleanup.assert_called_once_with({"vehicle_151_TEST"})
+
+    # The position expires while the second feed header is still fresh.
+    clock[0] = 90
+    feed._publish()
+    pins._update()
+    await asyncio.sleep(0)
+    assert not pins._pins
+    assert feed.has_polled("151")
+    assert feed.registry_snapshot("151") == (STAMP + 45, {"TEST"})
+    cleanup.assert_called_once()
+    empty = wire.Snapshot(STAMP + 90, 0, 0, ())
+    feed._accept(empty, {"151"})
+    pins._update()
+    feed._accept(empty, {"151"})
+    pins._update()
+    feed._failure(gps.FeedError("timeout"))
+    pins._update()
+    cleanup.assert_called_once()
+    clock[0] = 120
+    feed._accept(replace(empty, timestamp=STAMP + 120), {"151"})
+    pins._update()
+    cleanup.assert_called_with(set())
+
+
+def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(monkeypatch):
+    reading = SimpleNamespace(dt=NOW + timedelta(minutes=55), trip_id=TRIP, kierunek="Test A")
+    coordinator = MagicMock()
+    coordinator.known.return_value = [reading]
+    monkeypatch.setattr(geo_location.dt_util, "utcnow", lambda: NOW)
+    monkeypatch.setattr(geo_location, "runtimes", lambda _: {"one": {"coordinator": coordinator}})
+    distant = geo_location.planned_of(None, TRIP)
+    assert geo_location._nearest_departure(coordinator, TRIP, NOW) == (timedelta(minutes=55), reading)
+    assert geo_location._nearest_departure(coordinator, "other", NOW) is None
+    vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    assert distant == geo_location.Planned("Test A", None, None, None, None)
+    pin = geo_location.VehiclePin(None, "151", vehicle, distant)
+    assert pin.extra_state_attributes["Direction"] == "Test A"
+    assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
+    plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
+    assert pin._full_name == "151 · TEST → Test A"
+    pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
+    assert pin._full_name == "151 · TEST → Test B"
+    pin.move(replace(vehicle, trip_id="unknown"))
+    assert pin._full_name == "151 · TEST"
+    assert "Direction" not in pin.extra_state_attributes

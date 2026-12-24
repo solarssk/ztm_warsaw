@@ -222,7 +222,7 @@ test("automatic redraw restores keyboard focus only on the same departure withou
   assert.equal(buttons()[0].focusOptions, undefined);
 });
 
-test("visible card automatically shows distinct statuses, opens more-info and falls back on failure", async t => {
+test("visible card automatically shows distinct statuses, opens trip details and falls back on failure", async t => {
   t.mock.method(Date, "now", () => now);
   const card = document.createElement("ztm-warsaw-card");
   t.after(() => card.disconnectedCallback());
@@ -255,7 +255,13 @@ test("visible card automatically shows distinct statuses, opens more-info and fa
   let opened;
   card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
   rows()[2].dispatchEvent(new Event("click"));
-  assert.equal(opened, "demo");
+  assert.equal(opened, undefined);
+  assert.equal(card.dialog.open, true);
+  assert.match(card.dialog.text(), /Prognoza 08:23 Plan 08:12 \+11 min 8 min Brak potwierdzonej pozycji GPS/);
+  card.dialog.dispatchEvent(new Event("closed"));
+  assert.equal(card.dialog.open, false);
+  rows()[0].dispatchEvent(new Event("click"));
+  assert.match(card.dialog.text(), /Odwołany/);
   card.hass = {language:"pl", states, callWS:async () => { throw new Error("offline"); }};
   await card.refresh();
   assert.equal(rows().length, 2);
@@ -370,7 +376,7 @@ test("native editor changes one field at a time without closing groups or droppi
   editor.setConfig({entity:"demo", title:"Test", direction:"Test A", limit:4, icons:false});
   editor.hass = {language:"pl", states};
   const groups = editor.shadowRoot.all().filter(n => n.tag === "details");
-  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy"]);
+  assert.deepEqual(groups.map(n => n.children[0].textContent), ["Wygląd","Prognozy","Szczegóły odjazdu"]);
   groups[0].open = true;
   const change = (name, value) => editor.forms.get(name).dispatchEvent(
     new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
@@ -542,7 +548,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 9);
+    assert.equal(new Set(hints).size, 16);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -974,4 +980,432 @@ test("a full scheduled window cannot prove the one remaining running trip is the
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(card.content.querySelectorAll("button").length,1);
   assert.ok(!card.content.text().includes("Last departure today"));
+});
+
+async function tripCard(t, config = {}, data = states, rows = []) {
+  const card = document.createElement("ztm-warsaw-card");
+  t.after(() => card.disconnectedCallback());
+  card.hass = {language:"en", states:data, callWS:async () => ({age:0, rows})};
+  card.setConfig({entity:"demo", ...config});
+  card.isConnected = true;
+  card.connectedCallback();
+  await new Promise(resolve => setImmediate(resolve));
+  return card;
+}
+
+test("tile follows predictions, skips cancellations and opens only a local view", async t => {
+  t.mock.method(Date, "now", () => now);
+  const routes = [];
+  window.history = {pushState:(_state, _title, path) => routes.push(path)};
+  window.dispatchEvent = event => routes.push(event.type);
+  t.after(() => { delete window.history; delete window.dispatchEvent; });
+  const card = await tripCard(t, {tile:true, navigation_path:"/dashboard-test/board"}, states, sample.get("demo").rows);
+  assert.equal(card.getGridOptions().rows, 1);
+  assert.equal(card.getCardSize(), 1);
+  assert.equal(card.content.children.length, 1);
+  assert.match(card.content.text(), /000 B 4 min 08:19 -2 min/);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.deepEqual(routes, ["/dashboard-test/board", "location-changed"]);
+  card.setConfig({entity:"demo", tile:true, navigation_path:"//example.invalid"});
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.equal(routes.length, 2);
+  assert.equal(card.dialog.headerTitle, "000 · B");
+  card.setConfig({entity:"demo", tile:false, limit:3});
+  assert.equal(card.dialog.open, false);
+  assert.equal(card.content.children.length, 3);
+});
+
+test("tile tells the next day, end of service and unavailable data apart", async t => {
+  t.mock.method(Date, "now", () => now);
+  const card = await tripCard(t, {tile:true,realtime:false}, {demo:sensor("101",at(1440))});
+  assert.match(card.content.text(), /08:15 Tomorrow/);
+  card.setConfig({entity:"demo",tile:true,realtime:false, show_tomorrow:false});
+  assert.match(card.content.text(), /No departures/);
+  card.hass = {states:{demo:{state:"unavailable"}}};
+  assert.match(card.content.text(), /No data/);
+  assert.equal(card.content.children[0].disabled, true);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.equal(card.dialog, undefined);
+});
+
+test("tile editor preserves the board settings and uses a native navigation selector", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.hass = {states, language:"pl"};
+  editor.setConfig({entity:"demo",limit:4});
+  const path = editor.forms.get("navigation_path");
+  assert.equal(path.hidden, true);
+  editor.forms.get("display").dispatchEvent(new CustomEvent("value-changed", {detail:{value:{display:"small"}}}));
+  assert.deepEqual(path.schema[0].selector, {navigation:{}});
+  assert.equal(path.hidden, false);
+  assert.equal(editor.forms.get("limit").hidden, true);
+  assert.equal(editor.config.limit, 4);
+});
+
+const markerId = "geo_location.test";
+const gpsRow = {scheduled:at(10),headsign:"Test A",gps:{entity:markerId,trip:"example"}};
+function withPosition(seen, trip = "example") {
+  return {...states, [markerId]:{state:"1", attributes:{
+    "Trip ID":trip, "Position time":seen, "Vehicle number":"TEST", Line:"000",
+  }}};
+}
+
+test("GPS is independent of estimates, loads the HA map on tap and expires while open", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  let map;
+  window.loadCardHelpers = async () => ({createCardElement:config => {
+    map = config;
+    return document.createElement("hui-map-card");
+  }});
+  t.after(() => { delete window.loadCardHelpers; });
+  const card = await tripCard(t, {}, withPosition(at(-1)), [gpsRow]);
+  const gps = () => card.content.all().filter(n => n.className === "gps");
+  assert.equal(gps().length, 1);
+  assert.equal(map, undefined);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(map.type, "map");
+  assert.deepEqual(map.entities, [markerId]);
+  assert.match(card.dialog.text(), /Vehicle TEST GPS position 08:14/);
+  card.render();
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 1);
+  stamp += 30000;
+  card.render();
+  assert.equal(gps().length, 0);
+  assert.match(card.dialog.text(), /No confirmed GPS/);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+  card.hass = {...card._hass, states:withPosition(at(0),"different")};
+  assert.equal(gps().length, 0);
+  card.hass = {...card._hass, states:withPosition(at(0))};
+  assert.equal(gps().length, 1);
+  card.hass = {...card._hass, states};
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(gps().length, 0);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+});
+
+test("the tile never infers GPS from a prediction and a pending map cannot outlive a trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const pending = Promise.withResolvers();
+  window.loadCardHelpers = () => pending.promise;
+  t.after(() => { delete window.loadCardHelpers; });
+  const card = await tripCard(t, {tile:true}, withPosition(at(0)), [{...gpsRow, estimated:at(11)}]);
+  assert.equal(card.content.all().filter(n => n.className === "gps").length, 1);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  card.hass = {...card._hass, states:withPosition(at(1))};
+  assert.equal(card.content.all().filter(n => n.className === "gps").length, 0);
+  pending.resolve({createCardElement:() => document.createElement("hui-map-card")});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+  card.hass = {...card._hass, states:withPosition(at(0))};
+  window.loadCardHelpers = async () => { throw new Error("offline"); };
+  card.dialog.dispatchEvent(new Event("closed"));
+  card.content.children[0].dispatchEvent(new Event("click"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(card.dialog.text(), /Vehicle TEST/);
+});
+
+test("editor changes tile height without losing a line, filter, width or navigation path", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.hass = {states, language:"pl"};
+  const grid = Object.freeze({columns:6,rows:1});
+  editor.setConfig({entity:"demo",tile:true,direction:"Test A",navigation_path:"/dashboard-test/home",grid_options:grid});
+  const mode = editor.forms.get("display");
+  const change = display => mode.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{display}}}));
+  assert.equal(mode.data.display,"small");
+  assert.equal(editor.forms.get("icons").hidden,true);
+  change("large");
+  assert.equal(editor.config.tile_size,"large");
+  assert.equal(editor.config.display,undefined);
+  assert.deepEqual(editor.config.grid_options,{columns:6,rows:2});
+  assert.equal(editor.forms.get("icons").hidden,false);
+  assert.equal(editor.forms.get("tile_time").hidden,false);
+  assert.equal(editor.forms.get("tile_status").hidden,false);
+  assert.equal(editor.forms.get("tile_stop").hidden,false);
+  assert.equal(editor.forms.get("tile_time").schema[0].selector.select.options.length,3);
+  assert.equal(editor.config.direction,"Test A");
+  assert.equal(editor.config.navigation_path,"/dashboard-test/home");
+  change("small");
+  assert.deepEqual(editor.config.grid_options,grid);
+  change("board");
+  assert.deepEqual(editor.config.grid_options,{columns:6});
+  assert.equal(editor.config.tile,false);
+  assert.equal(editor.forms.get("limit").hidden,false);
+  assert.equal(editor.forms.get("tile_time").hidden,true);
+  assert.equal(editor.forms.get("tile_status").hidden,true);
+  assert.equal(editor.forms.get("tile_stop").hidden,true);
+  assert.deepEqual(editor.config.entities,["demo"]);
+});
+
+test("large tile uses two grid rows and can hide GPS, transport and delay independently", async t => {
+  t.mock.method(Date, "now", () => now);
+  const config = {entity:"demo",tile:true,tile_size:"large"};
+  const card = await tripCard(t, config, withPosition(at(0)), [{...gpsRow,estimated:at(12)}]);
+  const has = name => card.content.all().some(n=>n.className === name);
+  assert.equal(card.getCardSize(),2);
+  assert.equal(card.getGridOptions().rows,2);
+  assert.ok(has("tile-icon"));
+  assert.ok(has("gps"));
+  assert.ok(has("late"));
+  assert.match(card.content.text(),/12\s+min \+2 min 08:27/);
+  card.setConfig({...config,icons:false,show_gps:false,tile_status:false,colors:false,tile_time:"clock"});
+  assert.equal(has("tile-icon"),false);
+  assert.equal(has("gps"),false);
+  assert.equal(has("late"),false);
+  assert.match(card.content.text(),/08:27 12 min/);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(card.dialog.text(),/Vehicle TEST/);
+  card.setConfig({...config,grid_options:{columns:6,rows:1}});
+  assert.equal(card.getCardSize(),1);
+  assert.equal(has("tile-icon"),false);
+  card.setConfig({entity:"demo",tile:true,grid_options:{columns:6,rows:2}});
+  assert.equal(card.getCardSize(),2);
+  assert.ok(has("tile-icon"));
+});
+
+test("tiles prioritise the clock an hour ahead and always name tomorrow", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const config = {entity:"demo",tile:true,tile_size:"large",realtime:false};
+  const card = await tripCard(t,config,{demo:sensor("S1",at(245))});
+  const main = () => card.content.all().find(n=>n.className?.startsWith("tile-time")).textContent;
+  assert.equal(main(),"12:20");
+  card.setConfig({...config,tile_time:"countdown"});
+  assert.equal(main(),"4 hr 5 min");
+  card.hass = {language:"en",states:{demo:sensor("S1",at(1440))}};
+  assert.equal(main(),"08:15");
+  assert.match(card.content.text(),/Tomorrow/);
+  card.hass = {language:"en",states:{demo:{state:"unavailable"}}};
+  assert.match(card.content.text(),/No data/);
+  assert.equal(card.getCardSize(),2);
+});
+
+
+test("intent prepares one native map and live changes follow the same vehicle", async t => {
+  t.mock.method(Date, "now", () => now);
+  const marker = document.createElement("hui-map-card");
+  const createCardElement = t.mock.fn(() => marker);
+  window.loadCardHelpers = async () => ({createCardElement});
+  t.after(() => { delete window.loadCardHelpers; });
+  const first = withPosition(at(-1));
+  first.demo = {...first.demo, attributes:{...first.demo.attributes, "Stop, Name":"Test stop", "Stop, Number":"02"}};
+  const card = await tripCard(t, {}, first, [{...gpsRow, estimated:gpsRow.scheduled}]);
+  const button = card.content.children[0];
+  const badge = button.all().find(n=>n.className === "ztm-line");
+  assert.equal(badge.all().find(n=>n.className === "gps").icon, "mdi:map-marker");
+  for (const event of ["pointerenter", "focus", "pointerdown"]) button.dispatchEvent(new Event(event));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(createCardElement.mock.callCount(), 1);
+  assert.equal(createCardElement.mock.calls[0].arguments[0].auto_fit, true);
+  assert.equal(marker.hass, undefined);
+  button.dispatchEvent(new Event("click"));
+  assert.ok(card.dialog.all().some(n=>n.className === "map-slot"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(card.dialog.text(), /Test stop 02 Scheduled 08:25 On time/);
+  assert.equal(card.dialog.text().match(/08:25/g).length, 1);
+  const moved = withPosition(at(0));
+  moved[markerId].attributes.latitude = 52.1;
+  moved.demo = first.demo;
+  card.hass = {...card._hass,states:moved};
+  assert.equal(marker.hass.states[markerId].attributes.latitude,52.1);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card")[0],marker);
+  assert.equal(createCardElement.mock.callCount(),1);
+  card.hass = {...card._hass,states:withPosition(at(0),"new-trip")};
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length,0);
+  assert.equal(card.dialog.all().some(n=>n.className === "map-slot"), false);
+});
+
+test("the large tile labels the boarding pole of the winning trip only", async t => {
+  t.mock.method(Date, "now", () => now);
+  const a = sensor("123", at(6));
+  const b = sensor("321", at(3));
+  a.attributes["Stop, Name"] = "First";
+  b.attributes["Stop, Name"] = "Second";
+  b.attributes["Stop, Number"] = "07";
+  const config = {entity:undefined,entities:["a","b"],tile:true,tile_size:"large",realtime:false};
+  const card = await tripCard(t, config, {a,b});
+  const origin = () => card.content.all().find(n=>n.className === "tile-origin");
+  assert.equal(origin().title, "Second 07");
+  assert.equal(origin().text(), "Second 07");
+  card.setConfig({...config,entities:["a"]});
+  assert.equal(origin().text(),"First");
+  card.setConfig({...config,tile_stop:false});
+  assert.equal(origin(),undefined);
+  card.setConfig({...config,tile_size:"small"});
+  assert.equal(origin(),undefined);
+});
+
+for (const outcome of ["drawn", "leaflet", "error", "registration failure", "timeout", "lost GPS", "closed"]) {
+  test("native map keeps its controls hidden until ready: " + outcome, async t => {
+    t.mock.method(Date, "now", () => now);
+    const native = document.createElement("hui-map-card");
+    let inspect, map, fallback, alert, loaded;
+    const disconnected = t.mock.fn();
+    const timer = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+      if (ms === 4000) fallback = fn;
+      return timer(fn, ms, ...args);
+    });
+    globalThis.MutationObserver = class {
+      constructor(fn) { inspect = fn; }
+      observe(root) { assert.ok(root === native.shadowRoot || root === map?.shadowRoot); }
+      disconnect() { disconnected(); }
+    };
+    customElements.whenDefined = async name => {
+      assert.equal(name,"hui-map-card");
+      if (outcome === "registration failure") throw new Error("Map unavailable");
+    };
+    window.loadCardHelpers = async () => ({createCardElement:() => native});
+    t.after(() => {
+      delete globalThis.MutationObserver;
+      delete customElements.whenDefined;
+      delete window.loadCardHelpers;
+    });
+    native.shadowRoot = {querySelector:s => s === "ha-alert" ? alert : map};
+    const card = await tripCard(t, {}, withPosition(at(0)), [gpsRow]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const {slot} = card.map;
+    assert.equal(slot.dataset.loading, "true");
+    await new Promise(resolve => setImmediate(resolve));
+    if (outcome === "registration failure") {
+      assert.equal(slot.inert,false);
+      assert.equal(slot.dataset.loading,undefined);
+      assert.equal(disconnected.mock.callCount(),1);
+      return;
+    }
+    const layer = {
+      classList:{contains:c => c === "leaflet-container" ? outcome === "leaflet" : c === "drawn" && loaded},
+      querySelector:s => s === ".leaflet-tile-loaded" && loaded,
+    };
+    map = {shadowRoot:{querySelector:s => s === "#map" && layer}};
+    inspect();
+    assert.equal(slot.inert,true);
+    assert.equal(slot.dataset.loading,"true");
+    assert.equal(disconnected.mock.callCount(),0);
+    if (outcome === "timeout") fallback();
+    else if (outcome === "closed") card.clearTrip();
+    else if (outcome === "lost GPS") card.hass = {...card._hass,states:withPosition(at(-15))};
+    else {
+      alert = outcome === "error";
+      loaded = !alert;
+      inspect();
+    }
+    assert.equal(slot.inert,false);
+    assert.equal(slot.dataset.loading,undefined);
+    inspect();
+    assert.equal(disconnected.mock.callCount(),1);
+  });
+}
+
+test("later trips use the whole available board but respect the pole, destination and day", async t => {
+  t.mock.method(Date, "now", () => now);
+  const rows = [
+    {scheduled:at(5),headsign:"A"},
+    {scheduled:at(8),headsign:"A",cancelled:true},
+    {scheduled:at(11),headsign:"B"},
+    {scheduled:at(20),estimated:at(25),headsign:"A"},
+    {scheduled:at(1440),headsign:"A"},
+  ];
+  const config = {entity:"demo", tile:true};
+  const card = await tripCard(t,config,{demo:sensor("WKD",at(5))},rows);
+  const open = settings => {
+    card.setConfig({...config,...settings});
+    card.content.children[0].dispatchEvent(new Event("click"));
+    return card.dialog.all().filter(n=>n.className === "next-item").map(n=>n.text());
+  };
+  assert.deepEqual(open({}),["08:40 +5 min","Tomorrow · 08:15"]);
+  assert.deepEqual(open({show_tomorrow:false}),["08:40 +5 min"]);
+  assert.deepEqual(open({detail_count:1,detail_direction:false}),["08:26 B"]);
+  for (const detail_count of [0,-1,6,1.5]) assert.deepEqual(open({detail_count}),[]);
+  assert.deepEqual(open({tile:false, limit:1}),["08:40 +5 min","Tomorrow · 08:15"]);
+  assert.doesNotMatch(card.dialog.text(),/On time/);
+  const a = sensor("R1",at(5)), b = sensor("R1",at(15));
+  a.attributes["Stop, Number"] = "00";
+  a.attributes["Stop, Name"] = "Station";
+  const rail = await tripCard(t,{entities:["a","b"],tile:true,tile_size:"large",realtime:false},{a,b});
+  rail.content.children[0].dispatchEvent(new Event("click"));
+  assert.doesNotMatch(rail.dialog.text(),/Next departures|Station 00/);
+  assert.equal(rail.content.all().find(n=>n.className==="tile-icon").icon,"mdi:train");
+});
+
+test("map and schedule options in the dialog are independent of the GPS badge", async t => {
+  t.mock.method(Date,"now",()=>now);
+  window.loadCardHelpers = t.mock.fn();
+  t.after(()=>{delete window.loadCardHelpers;});
+  const config = {entity:"demo",detail_map:false,detail_plan:false};
+  const card = await tripCard(t, config, withPosition(at(0)), [{...gpsRow,estimated:at(12)}]);
+  assert.ok(card.content.all().some(n=>n.className==="gps"));
+  for (const type of ["focus","click"]) card.content.children[0].dispatchEvent(new Event(type));
+  assert.equal(window.loadCardHelpers.mock.callCount(),0);
+  assert.match(card.dialog.text(),/Expected 08:27 \+2 min/);
+  assert.doesNotMatch(card.dialog.text(),/GPS|Scheduled|Vehicle/);
+  card.setConfig({...config,detail_map:true,detail_no_gps:false});
+  card.hass = {...card._hass,states:withPosition(at(-15))};
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.doesNotMatch(card.dialog.text(),/No confirmed GPS/);
+});
+
+test("native detail controls keep zero, reject invalid counts and hide irrelevant settings", () => {
+  const editor = document.createElement("ztm-warsaw-editor");
+  editor.isConnected = true;
+  editor.setConfig({entity:"demo",tile:true});
+  editor.hass = {language:"pl",states};
+  const change = (name,value) => editor.forms.get(name).dispatchEvent(
+    new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  const filter = editor.forms.get("detail_direction");
+  assert.equal(filter.hidden,false);
+  change("direction","Test A");
+  assert.equal(filter.hidden,true);
+  change("direction","*");
+  assert.equal(filter.hidden,false);
+  const count = editor.forms.get("detail_count");
+  assert.deepEqual(count.schema[0].selector.number,{min:0,max:5,step:1,mode:"box"});
+  for(const n of [-1,6,1.2,undefined]) change("detail_count",n);
+  assert.equal(editor.config.detail_count,3);
+  change("detail_count",0);
+  assert.equal(editor.config.detail_count,0);
+  assert.equal(editor.forms.get("detail_direction").hidden,true);
+  change("detail_map",false);
+  assert.equal(editor.forms.get("detail_no_gps").hidden,true);
+  change("display","board");
+  assert.equal(editor.config.detail_count,0);
+  assert.equal(editor.config.detail_map,false);
+});
+
+for (const tile of [false, true]) {
+  test("a same-time replacement cannot inherit the selected trip, tile=" + tile, async t => {
+    t.mock.method(Date, "now", () => now);
+    const first = {scheduled:at(10), headsign:"Test A", trip:"first"};
+    const other = {...first, trip:"second", estimated:at(11)};
+    const card = await tripCard(t, {tile}, states, [first, other]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const page = card.pages.get("demo");
+    card.pages.set("demo", {...page, rows:[{...first, estimated:at(9)}, other]});
+    card.render();
+    assert.equal(card.dialog.open,true);
+    card.pages.set("demo", {...page, rows:[{...first, estimated:at(12)}, other]});
+    card.render();
+    assert.equal(card.dialog.open,false);
+    assert.equal(card.map,undefined);
+  });
+}
+
+test("a stalled HA helper cannot leave a permanent map spinner", async t => {
+  t.mock.method(Date, "now", () => now);
+  const pending = Promise.withResolvers();
+  window.loadCardHelpers = () => pending.promise;
+  t.after(() => { delete window.loadCardHelpers; });
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const card = await tripCard(t, {}, withPosition(at(0)), [gpsRow]);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.equal(card.map.slot.dataset.loading,"true");
+  t.mock.timers.tick(3999);
+  assert.equal(card.map.slot.dataset.loading,"true");
+  t.mock.timers.tick(1);
+  assert.equal(card.dialog.all().some(n => n.className === "map-slot"),false);
+  pending.resolve({createCardElement:() => document.createElement("hui-map-card")});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(card.map,undefined);
+  assert.equal(card.dialog.open,true);
 });

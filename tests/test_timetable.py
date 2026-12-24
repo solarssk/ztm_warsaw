@@ -210,6 +210,7 @@ async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monke
     entry = MagicMock(options={"show_vehicles": True})
     entry.runtime_data = {"units": {"stop": {"client": scheduled.client, "coordinator": scheduled}}}
     registry, devices = MagicMock(), MagicMock()
+    devices.async_get.return_value = SimpleNamespace(name_by_user=None, area_id=None, labels=set(), disabled_by=None)
     monkeypatch.setattr(sensor.er, "async_get", lambda _: registry)
     monkeypatch.setattr(geo_location.dr, "async_get", lambda _: devices)
     monkeypatch.setattr(geo_location, "MapLayers", MagicMock())
@@ -231,3 +232,51 @@ async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monke
     registry.async_update_entity.assert_called_once_with(
         "sensor.b_vehicle_distance", disabled_by=sensor.er.RegistryEntryDisabler.INTEGRATION,
     )
+
+
+@pytest.mark.parametrize(("line", "prefix", "query", "station"), [
+    ("WKD", board.WKD_PREFIX, "WKD Test", False),
+    ("R1", "pl-Polish-Trains_", "Test", True),
+    ("RE31", "pl-Polish-Trains_", "Test", True),
+])
+async def test_regional_station_from_search_to_reload_and_board(monkeypatch, line, prefix, query, station):
+    from custom_components.ztm_warsaw import utils
+
+    ident = prefix + "test"
+    sign = "Test" if station else "Test WKD"
+    place = dict(PLACE, name=sign, stopId=ident + "_platform" if station else ident)
+    if station:
+        place["parentId"] = ident
+    hint = dict(HINT, id=ident, name=query)
+    dep = _row(place["stopId"], routeShortName=line)
+    dep["place"].update(place)
+    page = {"place": {"stopId": ident}, "stopTimes": [dep]}
+    fetch = AsyncMock(side_effect=[[hint], [place], [place], page, [place], page])
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
+    search = picker.Picker()
+    hass = SimpleNamespace(data={})
+    await search.search(hass, query)
+    await search.select(hass, query)
+    assert search.lines == {line: f"{line} → Test terminus"}
+    assert search.stop.name == sign
+    assert utils.get_line_icon(line) == "mdi:train"
+    assert utils.get_line_class(line) == "rail"
+    if line == "WKD":
+        assert utils.get_line_type(line) == "Urban rail"
+        with pytest.raises(api.TransitousError):
+            picker._exact(search.stop, [place, dict(place, stopId=ident + "_other")])
+    saved = picker.stop_data(search.stop, line)
+    if line == "WKD":
+        assert board.Stop.from_sensor(picker.stop_data(search.stop, "A1")["transitous"]) == search.stop
+        assert saved["transitous"].pop("wkd") is True  # Simulate the first WKD preview.
+    else:
+        assert "wkd" not in saved["transitous"]
+    restored = board.Stop.from_sensor(saved["transitous"])
+    assert restored == search.stop
+    with pytest.raises(api.TransitousError):
+        restored.resolve([dict(place, stopId="pl-Warszawa_test", parentId="pl-Warszawa_test")])
+    result, _ = await board.Boards().get(hass, restored)
+    assert [row.line for row in result.departures] == [line]
+    assert fetch.await_args.args[2]["stopId"] == ident
+    assert ("exactRadius" in fetch.await_args.args[2]) is not station

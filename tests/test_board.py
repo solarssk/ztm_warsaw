@@ -108,7 +108,7 @@ async def test_ws_returns_only_the_requested_line_and_preserves_cancellation(cli
     connection.send_result.assert_called_once_with(
         8,
         {
-            "rows": [{"scheduled": at.isoformat(), "estimated": None, "headsign": "Test", "cancelled": True}],
+            "rows": [{"trip": "trip", "scheduled": at.isoformat(), "estimated": None, "headsign": "Test", "cancelled": True}],
             "age": 10,
         },
     )
@@ -123,12 +123,13 @@ async def test_frontend_registers_one_file_once(monkeypatch):
     hass = MagicMock()
     hass.data = {}
     hass.http.async_register_static_paths = AsyncMock()
+    hass.async_add_executor_job = AsyncMock(return_value=b"abc")
     add, command = MagicMock(), MagicMock()
     monkeypatch.setattr(frontend, "add_extra_js_url", add)
     monkeypatch.setattr(card.websocket_api, "async_register_command", command)
     await card.async_register_card(hass, "frontend")
     await card.async_register_card(hass, "frontend")
-    add.assert_called_once_with(hass, card._URL)
+    add.assert_called_once_with(hass, card._URL + "?v=ba7816bf8f01cfea")
     command.assert_called_once_with(hass, card.websocket_board)
     hass.http.async_register_static_paths.assert_awaited_once()
     (static,) = hass.http.async_register_static_paths.await_args.args[0]
@@ -199,3 +200,28 @@ async def test_ws_uses_remapped_station_even_if_original_pole_is_numeric(client)
 
 def test_malformed_coordinates_cannot_mask_a_valid_pole():
     assert POLE.resolve([dict(MATCH, lat=None), MATCH]) == MATCH["stopId"]
+
+
+@pytest.mark.parametrize("case", ["match", "disabled", "denied", "gone", "reassigned", "ambiguous", "cancelled", "unregistered"])
+async def test_board_links_only_a_readable_current_trip(client, case):
+    hass, connection, registry = client
+    pin = "geo_location.test_renamed"
+    departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled")
+    hass.data[card._CACHE].get.return_value = api.BoardPage((departure,), None), 0
+    feed = MagicMock()
+    feed.find.return_value = None if case == "ambiguous" else MagicMock(number="TEST")
+    if case != "disabled":
+        hass.data[card.GPS_KEY] = feed
+    registry.async_get_entity_id.return_value = None if case == "unregistered" else pin
+    connection.user.permissions.check_entity.side_effect = lambda entity, _policy: entity != pin or case != "denied"
+    marker = MagicMock(attributes={"Trip ID": "other" if case == "reassigned" else "run"})
+    hass.states.get.side_effect = [MagicMock(attributes=ATTRS), None if case == "gone" else marker]
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    rows = connection.send_result.call_args.args[1]["rows"]
+    assert len(rows) == 1
+    if case == "match":
+        assert rows[0]["gps"] == {"entity": pin, "trip": "run"}
+        feed.find.assert_called_once_with("000", "run")
+        registry.async_get_entity_id.assert_called_once_with("geo_location", "ztm_warsaw", "vehicle_000_TEST")
+    else:
+        assert "gps" not in rows[0]

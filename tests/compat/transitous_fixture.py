@@ -62,7 +62,7 @@ async def exercise_gps(hass, entry, entity_id):
         assert lines == {"151"}
         now = datetime.now(UTC)
         vehicle = Vehicle("TEST01", "151", "", PLACE["lat"] + 0.001, PLACE["lon"], now, "synthetic")
-        return gps.Snapshot(int(now.timestamp()), 1, 1, (vehicle,))
+        return gps.Snapshot(int(now.timestamp()) - 5, 1, 1, (vehicle,))
 
     async def select(enabled):
         """Commit both choices through the same options flow as the HA frontend."""
@@ -89,6 +89,7 @@ async def exercise_gps(hass, entry, entity_id):
         assert round(float(distance.state)) == 111
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
+        assert pins[0].attributes['Trip ID'] == 'synthetic'
         registry = er.async_get(hass)
         pin_id = pins[0].entity_id
         registry.async_update_entity(pin_id, name="Test pin")
@@ -104,6 +105,27 @@ async def exercise_gps(hass, entry, entity_id):
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Vehicle number"] == "TEST01"
         assert registry.async_get(pin_id).name == "Test pin"
+        registry.async_update_entity(pin_id, name=None)
+        registry.async_update_entity_options(pin_id, "conversation", {"should_expose": False})
+        await hass.async_block_till_done()
+        feed._positions = ()
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id) is None
+        assert registry.async_get(pin_id) is not None
+        stamp = feed._last
+        feed._accept(gps.Snapshot(stamp + 1, 0, 0, ()), {"151"})
+        feed._publish()
+        await hass.async_block_till_done()
+        assert registry.async_get(pin_id) is not None
+        feed._accept(gps.Snapshot(stamp + 2, 0, 0, ()), {"151"})
+        feed._publish()
+        await hass.async_block_till_done()
+        assert registry.async_get(pin_id) is None
+        feed._accept(gps.Snapshot(stamp + 3, 1, 1, saved), {"151"})
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Trip ID"] == "synthetic"
         await select(False)
         assert hass.states.get(entity_id + "_vehicle_distance") is None
         assert hass.states.get(pins[0].entity_id) is None
