@@ -210,6 +210,7 @@ async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monke
     entry = MagicMock(options={"show_vehicles": True})
     entry.runtime_data = {"units": {"stop": {"client": scheduled.client, "coordinator": scheduled}}}
     registry, devices = MagicMock(), MagicMock()
+    devices.async_get.return_value = SimpleNamespace(name_by_user=None, area_id=None, labels=set(), disabled_by=None)
     monkeypatch.setattr(sensor.er, "async_get", lambda _: registry)
     monkeypatch.setattr(geo_location.dr, "async_get", lambda _: devices)
     monkeypatch.setattr(geo_location, "MapLayers", MagicMock())
