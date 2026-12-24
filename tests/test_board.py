@@ -206,7 +206,7 @@ def test_malformed_coordinates_cannot_mask_a_valid_pole():
 async def test_board_links_only_a_readable_current_trip(client, case):
     hass, connection, registry = client
     pin = "geo_location.test_renamed"
-    departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled")
+    departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled", wheelchair_confirmed=case == "disabled")
     hass.data[card._CACHE].get.return_value = api.BoardPage((departure,), None), 0
     feed = MagicMock()
     feed.find.return_value = None if case == "ambiguous" else MagicMock(number="TEST")
@@ -219,6 +219,7 @@ async def test_board_links_only_a_readable_current_trip(client, case):
     await card.websocket_board.__wrapped__(hass, connection, MSG)
     rows = connection.send_result.call_args.args[1]["rows"]
     assert len(rows) == 1
+    assert rows[0].get("wheelchair") is (True if case == "disabled" else None)
     if case == "match":
         assert rows[0]["gps"] == {"entity": pin, "trip": "run"}
         feed.find.assert_called_once_with("000", "run")

@@ -40,6 +40,7 @@ class Departure:
     scheduled: datetime
     estimated: datetime | None
     cancelled: bool
+    wheelchair_confirmed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +102,8 @@ def _event(row: dict[str, Any], stop_id: str, station: bool) -> Departure | None
         _instant(place["scheduledDeparture"]),
         estimate,
         cancelled,
+        # MOTIS has no separate unknown value. Only a positive declaration is useful.
+        wheelchair_confirmed=not cancelled and row.get("wheelchairAccessible") == "ACCESSIBLE",
     )
 
 

@@ -548,7 +548,7 @@ test("each switch uses native helper text in all eight languages", () => {
         hints.push(hint);
       } else assert.equal(hint, "");
     }
-    assert.equal(new Set(hints).size, 16);
+    assert.equal(new Set(hints).size, 17);
     translations.add(hints.join());
   }
   assert.equal(translations.size, 8);
@@ -1346,6 +1346,25 @@ test("map and schedule options in the dialog are independent of the GPS badge", 
   assert.doesNotMatch(card.dialog.text(),/No confirmed GPS/);
 });
 
+test("wheelchair access belongs to one trip, even without GPS or a prediction", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const stop = {...states.demo,attributes:{...states.demo.attributes,"Stop, Name":"Test","Stop, Number":"01"}};
+  for (const [wheelchair, cancelled, enabled, show] of [
+    [true,false,true,true],[true,false,false,false],[true,true,true,false],
+    [undefined,false,true,false],["false",false,true,false],[false,false,true,false],
+  ]) {
+    const card = await tripCard(t,{detail_accessibility:enabled,detail_map:false},{demo:stop},
+      [{scheduled:at(2),headsign:"Test A",wheelchair,cancelled}]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    const icon = card.dialog.all().find(n=>n.className === "wheelchair");
+    assert.equal(Boolean(icon),show);
+    if (show) {
+      assert.equal(icon.icon,"mdi:wheelchair-accessibility");
+      assert.match(icon.ariaLabel,/wheelchair accessible/);
+    }
+  }
+});
+
 test("native detail controls keep zero, reject invalid counts and hide irrelevant settings", () => {
   const editor = document.createElement("ztm-warsaw-editor");
   editor.isConnected = true;
@@ -1353,6 +1372,15 @@ test("native detail controls keep zero, reject invalid counts and hide irrelevan
   editor.hass = {language:"pl",states};
   const change = (name,value) => editor.forms.get(name).dispatchEvent(
     new CustomEvent("value-changed", {detail:{value:{[name]:value}}}));
+  const access = editor.forms.get("detail_accessibility");
+  assert.deepEqual(access.schema[0].selector.boolean,{});
+  assert.match(access.computeHelper(access.schema[0]),/wózka/);
+  change("detail_accessibility",false);
+  assert.equal(editor.config.detail_accessibility,false);
+  change("realtime",false);
+  assert.equal(access.hidden,true);
+  change("realtime",true);
+  assert.equal(access.hidden,false);
   const filter = editor.forms.get("detail_direction");
   assert.equal(filter.hidden,false);
   change("direction","Test A");
