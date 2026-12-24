@@ -65,11 +65,11 @@ If I cannot meet the timeline (e.g. complex root cause), I’ll explain why and 
 
 ## 5. API Keys and Other Secrets
 
-This integration needs a personal API key from the City of Warsaw. Home Assistant stores it in the integration's configuration entry on your own system, and the integration sends it to the city's API.
+Version 2.0 uses public transport data without a personal city API key. Migration clears saved city credentials from converted line entries. Older backups and skipped legacy entries may still contain credentials. This includes disabled single-stop entries and those that could not be grouped by line. Revoke any compromised key at the provider.
 
-* **Never paste your API key into an issue, a discussion or a log excerpt.** Remove it first (the bug form asks you to confirm that you did). If a key did leak, treat it as burned: generate a new one on the city's open-data portal and stop using the old one.
-* **No credential belongs in this repository or its history**: not a real key, token or password in code, tests, fixtures, logs or workflow files. Tests use clearly synthetic keys. The optional test against the real API reads its key from an environment variable, never prints it, and is not run in CI.
-* If you find a credential in this repository's history, report it privately as described in Section 2 and do not use it.
+* **Keep reports private when necessary.** Remove secrets, personal URLs, home coordinates and identifying details from screenshots, logs and diagnostics before sharing.
+* **Keep credentials out of the repository.** Use synthetic values in tests and fixtures. Never print real keys in exceptions or workflow logs.
+* If you find a credential in the repository’s history, report it privately as described in Section 2 and do not use it.
 
 ---
 
@@ -98,14 +98,14 @@ I thank all researchers and users who privately disclosed vulnerabilities and he
 
 ---
 
-## 8. Data-Source Disclaimer 📢
+## 8. Transport data and privacy
 
-**I am *not* the provider of the timetable data.**  
-This integration merely **reads** publicly available information from the City of Warsaw open-data APIs: `api.um.warszawa.pl` for an old-style key (a UUID) and `dane.um.warszawa.pl` for a token. A key is sent only to the host that accepts it.
+[Transitous](https://transitous.org/sources/) supplies stop search, scheduled departures and live estimates. Queries can contain the search text, public stop coordinates and stop or station identifiers. Use public stop or station names when searching.
 
-* If you believe the **API itself** exposes sensitive data or behaves insecurely, please contact **Urząd Miasta Stołecznego Warszawy**.  
-* Issues regarding **how the integration uses that data** (parsing, storage, display) should be reported to me as described in Section 2.
+Optional vehicle tracking requests the shared Warsaw vehicle position feed from [zbiorkom.live](https://zbiorkom.live/). This request excludes home coordinates, configured stops and selected lines. Home Assistant can record entity history according to your Recorder settings.
+
+Report vulnerabilities in a data provider’s service directly to that provider. Report problems in how the integration handles data privately as described in Section 2.
 
 ---
 
-*Last updated: 2026-10-17* | Maintainer: **@solarssk**
+*Last updated 2026-12-24* | Maintainer **@solarssk**

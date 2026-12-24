@@ -1,36 +1,14 @@
-<h1 align="center">🚍 ZTM Varsavia per Home Assistant</h1>
+<h1 align="center">ZTM Varsavia per Home Assistant</h1>
 
 <p align="center">
-  <strong>Gli orari del trasporto pubblico di Varsavia in Home Assistant.<br>Le prossime partenze nelle dashboard e nelle automazioni. Configurazione senza YAML.</strong>
+  🇬🇧 <a href="README.md">English</a> · 🇵🇱 <a href="README.pl.md">Polski</a> · 🇺🇦 <a href="README.uk.md">Українська</a> · 🇷🇺 <a href="README.ru.md">Русский</a> · 🇩🇪 <a href="README.de.md">Deutsch</a> · 🇪🇸 <a href="README.es.md">Español</a> · 🇫🇷 <a href="README.fr.md">Français</a> · 🇮🇹 <strong>Italiano</strong>
 </p>
 
-<p align="center">
-  🇬🇧 <a href="README.md">English</a>
-  &nbsp;·&nbsp;
-  🇵🇱 <a href="README.pl.md">Polski</a>
-  &nbsp;·&nbsp;
-  🇺🇦 <a href="README.uk.md">Українська</a>
-  &nbsp;·&nbsp;
-  🇷🇺 <a href="README.ru.md">Русский</a>
-  &nbsp;·&nbsp;
-  🇩🇪 <a href="README.de.md">Deutsch</a>
-  &nbsp;·&nbsp;
-  🇪🇸 <a href="README.es.md">Español</a>
-  &nbsp;·&nbsp;
-  🇫🇷 <a href="README.fr.md">Français</a>
-  &nbsp;·&nbsp;
-  🇮🇹 <strong>Italiano</strong>
-</p>
+<p align="center"><strong>Fai in tempo a raggiungere la fermata? Controlla partenze, ritardi e posizione dei mezzi di Varsavia dalla plancia di Home Assistant.</strong></p>
 
-<p align="center">
-  <a href="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml"><img src="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  &nbsp;
-  <a href="https://codecov.io/gh/solarssk/ztm_warsaw"><img src="https://codecov.io/gh/solarssk/ztm_warsaw/graph/badge.svg" alt="Codecov"></a>
-  &nbsp;
-  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_ztm_warsaw"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_ztm_warsaw&metric=alert_status" alt="Quality Gate Status"></a>
-  &nbsp;
-  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/ztm_warsaw"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/ztm_warsaw/badge" alt="OpenSSF Scorecard"></a>
-</p>
+![Tabellone delle partenze e due formati di riquadro con dati di esempio](docs/images/board-it.png)
+
+<p align="center"><a href="#-primi-passi"><strong>Primi passi</strong></a> &nbsp;·&nbsp; <a href="#-funzionalità"><strong>Funzionalità</strong></a> &nbsp;·&nbsp; <a href="#-sulla-plancia"><strong>Sulla plancia</strong></a> &nbsp;·&nbsp; <a href="#-aggiornamento-dalla-versione-12"><strong>Aggiornamento dalla versione 1.2</strong></a> &nbsp;·&nbsp; <a href="#-guide-in-inglese"><strong>Guide in inglese</strong></a></p>
 
 <p align="center">
   <a href="https://github.com/solarssk/ztm_warsaw/releases"><img src="https://img.shields.io/github/v/release/solarssk/ztm_warsaw?include_prereleases&label=release&color=066fd1" alt="release"></a>
@@ -42,136 +20,78 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-<details>
-<summary><strong>Indice</strong></summary>
+> Questa guida riguarda la versione 2.0. Usi ancora la 1.x? [Leggi la guida per la versione 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.it.md)
 
-- [Funzionalità](#-funzionalità)
-- [Schermate](#-schermate)
-- [Requisiti](#-requisiti)
-- [Come ottenere una chiave o un token](#-come-ottenere-una-chiave-o-un-token)
-- [Installazione](#-installazione)
-- [Configurazione](#-configurazione)
-- [Risoluzione dei problemi](#-risoluzione-dei-problemi)
-- [Documentazione](#-documentazione)
-- [Contribuire e sicurezza](#-contribuire-e-sicurezza)
-- [Dati e ringraziamenti](#-dati-e-ringraziamenti)
-- [Licenza](#-licenza)
+## 🚀 Primi passi
 
-</details>
+1. Installa **Warsaw Public Transport** da Marketplace o HACS e riavvia Home Assistant.
+2. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e seleziona **Trasporto pubblico di Varsavia**.
+3. Cerca una fermata o una stazione, scegli il punto di partenza e la linea, poi aggiungi la scheda **ZTM Warsaw** alla plancia. Non servono chiavi API né configurazioni YAML.
 
-L’integrazione mostra in Home Assistant **quando parte dalla tua fermata il prossimo autobus, tram o treno**. Per ogni linea al punto di fermata scelto crea un sensore che puoi mettere in una dashboard o usare in un’automazione, per esempio per ricevere una notifica quando è ora di uscire di casa. Usa i dati aperti della città di Varsavia, quindi non serve hardware aggiuntivo.
+## ✨ Funzionalità
 
-L’integrazione legge gli orari, perciò mostra partenze **programmate**. Non mostra ritardi né disservizi, non conosce gli orari di giorni diversi dal giorno di servizio in corso e non pianifica viaggi (per questo c’è [wtp.waw.pl](https://wtp.waw.pl)). Con un token puoi anche vedere sulla mappa i veicoli delle tue linee.
+| Funzione | Cosa puoi fare |
+| --- | --- |
+| 🚋 **Trasporto urbano** | Riunisci le partenze di autobus, tram e metropolitana da più fermate in un unico tabellone. |
+| 🚆 **Treni** | Scegli una stazione servita da SKM, Koleje Mazowieckie (R e RE) o WKD. Le previsioni dipendono dalla corsa. |
+| 🚶 **Tempo a piedi** | Indica quanto impieghi a raggiungere ogni fermata per nascondere le corse che non fai più in tempo a prendere. |
+| 🔔 **Automazioni** | Usa il calendario per ricevere un promemoria otto minuti prima della partenza programmata. |
 
----
+## 📱 Sulla plancia
 
-## 🔧 Funzionalità
+Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
 
-- ✅ L’integrazione supporta autobus, tram, metropolitana e treni urbani (SKM), comprese le linee notturne, espresse e locali.
-- ✅ Lo stato del sensore è l’ora della prossima partenza. Le tre successive, la prima e l’ultima partenza della giornata si trovano negli attributi.
-- ✅ Un sensore *Stato* a parte spiega con parole semplici cosa succede, per esempio «Oggi non ci sono più partenze».
-- ✅ Aggiungi una fermata scrivendo una parte del suo nome. Poi scegli la direzione in cui viaggi (se la fermata ha più di un punto di fermata) e la linea, quindi non devi cercare nessun numero.
-- ✅ Puoi aggiungere più linee e fermate, impostare un tempo di cammino fino alla fermata, attivare un calendario delle partenze e vedere il veicolo sulla mappa. Calendario e veicolo sono disattivati per impostazione predefinita.
-- ✅ L’interfaccia è disponibile in otto lingue: inglese, polacco, ucraino, russo, tedesco, spagnolo, francese e italiano. Un programma ha tradotto le sei più recenti, quindi le correzioni come pull request sono benvenute.
+## 🕘 Dettagli della partenza
 
----
+![Autobus 101 con simbolo della sedia a rotelle e mappa, treno S1 in ritardo e partenze notturne](docs/images/trips-it.jpg)
 
-## 📸 Schermate
+*Dati di esempio* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
 
-### Configurazione dell’integrazione
-*Il modulo di configurazione con le credenziali e i dati della linea e della fermata.*
+A sinistra, il simbolo accanto alla fermata indica che, secondo l’orario, questa corsa del **101** è accessibile in sedia a rotelle. Anche le corse senza simbolo potrebbero esserlo. Con le previsioni in tempo reale attive, puoi nascondere il simbolo nell’editor della scheda.
 
-<div align="center"><img width="478" alt="image" src="https://github.com/user-attachments/assets/9a77591e-5b1a-4fe5-a29d-637d3c9b566c" /></div>
+Tocca **S1** per vedere come cinque minuti di ritardo spostano la partenza dalle **08:21 alle 08:26**. Puoi mostrare fino a cinque partenze successive. Di notte il tabellone distingue l’ultima corsa di oggi dalle prime di domani.
 
-### Aspetto dell’entità
+## 📍 Posizione dei mezzi
 
-<div align="center"><img width="555" alt="image" src="https://github.com/user-attachments/assets/ef709b81-1575-4718-9c39-f6c135cf3cca" /></div>
+Il **punto verde** indica che è prevista una partenza puntuale. Il **segnaposto** compare quando una posizione GPS recente corrisponde alla corsa. Attiva separatamente i segnaposto e i sensori di distanza nelle impostazioni della linea. Alcuni treni KM e WKD hanno previsioni senza posizione sulla mappa.
 
-### Attributi
-*I dettagli dell’orario, comprese le ore di partenza e la direzione di viaggio.*
+## 🔄 Aggiornamento dalla versione 1.2
 
-<div align="center"><img width="530" alt="image" src="https://github.com/user-attachments/assets/95cde9db-1182-41ba-9ae6-3187bd6a527c" /></div>
-
----
-
-## 📋 Requisiti
-
-- Home Assistant 2026.1 o successivo
-- Una chiave API o un token della città di Varsavia (sotto)
-
----
-
-## 🧭 Come ottenere una chiave o un token
-
-Un token gratuito si ottiene su [dane.um.warszawa.pl/pl/key-api](https://dane.um.warszawa.pl/pl/key-api): inserisci un nickname qualsiasi, accetta le condizioni e scarica il token. Un token è un testo lungo composto da tre parti separate da punti.
-
-Una vecchia chiave API (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, da [api.um.warszawa.pl](https://api.um.warszawa.pl)) non funziona più. Il server che la gestiva ha smesso di rispondere il 21 ottobre 2026 e l’integrazione non lo interroga più. Una linea con una vecchia chiave non riceve quindi nuovi orari finché non sostituisci la chiave con un token: apri l’avviso in **Riparazioni** oppure scegli **Configura** sulla linea e incolla il token. Le impostazioni della linea restano.
-
----
-
-## 📦 Installazione
-
-<!-- ha-marketplace:exclude-start -->
-
-### Con Marketplace (Home Assistant 2026.11+)
-
-Apri **Impostazioni → Marketplace**, cerca **Warsaw Public Transport** e installa l’integrazione. Poi segui la configurazione qui sotto; riavvia Home Assistant se richiesto.
-
-Usi già HACS? Home Assistant trasferisce automaticamente i repository installati e i relativi aggiornamenti in Marketplace.
-
-### Con HACS (Home Assistant 2026.1–2026.10)
-
-1. In Home Assistant vai su **HACS → Integrazioni**.
-2. Cerca **Trasporto pubblico di Varsavia**.
-3. Clicca su **Scarica** e conferma.
-4. Riavvia Home Assistant.
-
-### Manualmente
-
-1. Scarica l’ultima versione da [GitHub Releases](https://github.com/solarssk/ztm_warsaw/releases).
-2. Copia la cartella `ztm_warsaw` in `/config/custom_components/`.
-3. Riavvia Home Assistant.
-
----
-
-<!-- ha-marketplace:exclude-end -->
-
-## 🔌 Configurazione
-
-1. Vai su **Impostazioni → Dispositivi e servizi**.
-2. Fai clic su **+ Aggiungi integrazione** e cerca **Trasporto pubblico di Varsavia**.
-3. Incolla il token, scrivi una parte del nome della fermata (per esempio `Rondo Daszyńskiego`) o il suo ID e scegli la fermata.
-4. Scegli il punto di fermata in base a dove va (il numero è sul cartello della fermata, e l’integrazione mostra la direzione letta dall’orario), poi la linea: sono elencate solo le linee che oggi vi fermano.
-
-L’integrazione chiama il sensore per esempio `sensor.line_151_from_7009_01`. Un’altra fermata della linea si aggiunge con **Aggiungi fermata**. Se conosci i numeri, spunta nella prima schermata **Conosco i numeri: li inserisco io**. Tempo di cammino, calendario, veicolo sulla mappa e rimozione di una linea sono spiegati nella [wiki](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration).
-
----
+Esegui un backup di Home Assistant prima di aggiornare. Le fermate, i tempi a piedi e gli ID delle entità rimangono invariati. L’aggiornamento elimina la chiave dell’API comunale dalle voci migrate. La chiave può rimanere nei vecchi backup e nelle voci ignorate, ad esempio quelle disattivate o che non è stato possibile raggruppare per linea. Se richiesto, seleziona di nuovo lo stesso punto di partenza. Per tornare alla versione 1.x, ripristina il backup.
 
 ## 🩺 Risoluzione dei problemi
 
-- **Il sensore è `unknown` e ha l’attributo «No service».** La linea oggi non circola oppure la sua ultima partenza è passata. Non è un errore. Quale dei due casi sia lo dice il sensore *Stato*. L’orario si controlla su [wtp.waw.pl](https://wtp.waw.pl) o chiamando il 19115.
-- **Il sensore è `unavailable`.** La città non ha restituito un orario valido, perché ha rifiutato il token oppure non conosce la fermata, il punto di fermata o la linea. Il motivo è nel registro di Home Assistant. Chiavi e token non vi compaiono mai.
-- **La tua linea indica che la vecchia API non funziona più.** La vecchia API della città ha smesso di rispondere il 21 ottobre 2026 e l’integrazione non la interroga più. La linea tiene l’orario che aveva fino alla fine del giorno di servizio. Sostituisci la vecchia chiave con un token, come descritto sopra.
-- **Home Assistant chiede una nuova chiave.** La città ha rifiutato la chiave tre volte di fila. Inserisci nel modulo una nuova chiave o un nuovo token. Le impostazioni restano.
-- **Vuoi segnalare un problema.** Scegli *Scarica la diagnostica* sulla voce e allega il file alla tua issue. La chiave e il token vi compaiono come `**REDACTED**`.
+Vedi ancora la vecchia scheda? Rimuovi la copia installata separatamente dalle risorse della plancia e ricarica la pagina. Se manca la previsione, consulta l’orario programmato.
 
-Altre risposte sono nella [wiki](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting).
+## 📚 Guide in inglese
 
----
-
-## 📚 Documentazione
-
-Il manuale d’uso è nella [wiki](https://github.com/solarssk/ztm_warsaw/wiki): [Configurazione](https://github.com/solarssk/ztm_warsaw/wiki/1.-Configuration) descrive il tempo di cammino e la rimozione di una linea, [Concetti](https://github.com/solarssk/ztm_warsaw/wiki/2.-Concepts) spiega il giorno di servizio e cosa mostra ogni entità, [Esempi](https://github.com/solarssk/ztm_warsaw/wiki/3.-Examples) offre schede e automazioni da copiare, e [Risoluzione dei problemi](https://github.com/solarssk/ztm_warsaw/wiki/4.-Troubleshooting) risponde alle domande più comuni. La wiki è scritta in inglese e i sorgenti sono in [`docs/wiki/`](docs/wiki).
-
----
+- [Installazione e aggiornamento](docs/wiki/0.-Installation.md)
+- [Aggiungere una fermata o stazione](docs/wiki/1.-Configuration.md)
+- [Capire i sensori](docs/wiki/2.-Concepts.md)
+- [Configurare schede e avvisi](docs/wiki/3.-Examples.md)
+- [Verificare il GPS e i dati mancanti](docs/wiki/4.-Troubleshooting.md)
+- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuire e sicurezza
 
 Idee, segnalazioni di errori e pull request sono benvenute. Le indicazioni per contribuire sono in [CONTRIBUTING.md](CONTRIBUTING.md). Per segnalare una vulnerabilità, segui le istruzioni in [SECURITY.md](SECURITY.md).
 
----
+<p align="center">
+  <a href="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml"><img src="https://github.com/solarssk/ztm_warsaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  &nbsp;
+  <a href="https://codecov.io/gh/solarssk/ztm_warsaw"><img src="https://codecov.io/gh/solarssk/ztm_warsaw/graph/badge.svg" alt="Codecov"></a>
+  &nbsp;
+  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_ztm_warsaw"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_ztm_warsaw&metric=alert_status" alt="Quality Gate Status"></a>
+  &nbsp;
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/ztm_warsaw"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/ztm_warsaw/badge" alt="OpenSSF Scorecard"></a>
+</p>
 
 ## 🙌 Dati e ringraziamenti
+
+**Fonti dei dati** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [zbiorkom.live](https://zbiorkom.live/)
+
+<details>
+<summary>Storia del progetto e ringraziamenti per la versione 1.x</summary>
 
 Dati: la città di Varsavia (**Miasto Stołeczne Warszawa**) e l’Autorità del trasporto pubblico di Varsavia (**Zarząd Transportu Miejskiego**, ZTM), tramite il portale dei dati aperti della città ([dane.um.warszawa.pl](https://dane.um.warszawa.pl)), con licenza [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/deed.it).
 
@@ -183,7 +103,7 @@ Grazie a [@peetereczek](https://github.com/peetereczek/ztm), il cui progetto pre
 
 Puoi contribuire allo sviluppo del progetto con idee, segnalazioni di errori e proposte di miglioramento.
 
----
+</details>
 
 ## 📄 Licenza
 
