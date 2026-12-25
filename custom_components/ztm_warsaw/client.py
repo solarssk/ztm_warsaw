@@ -291,10 +291,8 @@ def _ctx(params: dict[str, Any] | None = None, *, stop_id: str | None = None, st
         stop_nr = params.get("busstopNr") if stop_nr is None else stop_nr
         line = params.get("line") if line is None else line
 
-    def _safe(v: str | None) -> str:
+    def _safe(v: str) -> str:
         """Reduce a value to letters, digits, ``_`` and ``-`` (anything else becomes ``*``), so it is safe in a log line."""
-        if v is None:
-            return ""
         # Keep only alphanumerics and a few safe characters; mask the rest
         s = str(v)
         s = re.sub(r"[^A-Za-z0-9_\-]", "*", s)
