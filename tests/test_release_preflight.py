@@ -146,12 +146,13 @@ def run_main(
     mainline: list[str] | None = None,
     commit: str = COMMIT,
     workflow_runs: list[dict] | None = None,
+    tag: str = "v1.2.3",
 ) -> int:
     """Write the inputs to files and run the script's `main` on them; returns its exit status. The mainline defaults to the commit alone and the workflow runs to a single push run."""
     runs_file = write_lines(tmp_path / "runs.jsonl", runs)
     workflow_file = write_lines(tmp_path / "workflow-runs.jsonl", [push_run()] if workflow_runs is None else workflow_runs)
     mainline_file = write_mainline(tmp_path / "mainline.txt", [OTHER, COMMIT] if mainline is None else mainline)
-    return preflight.main([str(runs_file), str(workflow_file), str(mainline_file), commit])
+    return preflight.main([str(runs_file), str(workflow_file), str(mainline_file), commit, tag])
 
 
 def test_main_succeeds_on_a_mainline_commit_with_green_checks(preflight: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -190,7 +191,7 @@ def test_main_fails_cleanly_on_a_file_that_is_not_json_lines(preflight: ModuleTy
     runs_file.write_text(content, encoding="utf-8")
     workflow_file = write_lines(tmp_path / "workflow-runs.jsonl", [push_run()])
     mainline_file = write_mainline(tmp_path / "mainline.txt", [COMMIT])
-    assert preflight.main([str(runs_file), str(workflow_file), str(mainline_file), COMMIT]) == 1
+    assert preflight.main([str(runs_file), str(workflow_file), str(mainline_file), COMMIT, "v1.2.3"]) == 1
     assert content.strip() not in capsys.readouterr().err
 
 
@@ -198,12 +199,12 @@ def test_main_fails_cleanly_on_missing_files(preflight: ModuleType, tmp_path: Pa
     runs_file = write_lines(tmp_path / "runs.jsonl", all_green(preflight))
     workflow_file = write_lines(tmp_path / "workflow-runs.jsonl", [push_run()])
     nope = str(tmp_path / "nope")
-    assert preflight.main([nope, nope, nope, COMMIT]) == 1
-    assert preflight.main([str(runs_file), nope, nope, COMMIT]) == 1
-    assert preflight.main([str(runs_file), str(workflow_file), nope, COMMIT]) == 1
+    assert preflight.main([nope, nope, nope, COMMIT, "v1.2.3"]) == 1
+    assert preflight.main([str(runs_file), nope, nope, COMMIT, "v1.2.3"]) == 1
+    assert preflight.main([str(runs_file), str(workflow_file), nope, COMMIT, "v1.2.3"]) == 1
 
 
-def test_main_wants_exactly_four_arguments(preflight: ModuleType) -> None:
+def test_main_requires_five_arguments_and_a_valid_tag(preflight: ModuleType) -> None:
     assert preflight.main([]) == 2
     assert preflight.main(["a"]) == 2
     assert preflight.main(["a", "b", "c"]) == 2
@@ -339,3 +340,25 @@ def test_main_refuses_a_commit_whose_only_green_checks_belong_to_its_pull_reques
 def test_main_accepts_checks_of_the_push_run_even_when_a_pull_request_run_exists(preflight: ModuleType, tmp_path: Path) -> None:
     runs = [*all_green(preflight), *[run(name, i, "failure", suite=PR_SUITE) for i, name in enumerate(preflight.REQUIRED, start=900)]]
     assert run_main(preflight, tmp_path, runs, workflow_runs=[push_run(), push_run(suite=PR_SUITE, event="pull_request")]) == 0
+
+
+@pytest.mark.parametrize(("tag", "branch"), [("v1.2.3", "main"), ("v2.0.0b1", "release/v2.0.0b1")])
+def test_release_branch_for_version(preflight: ModuleType, tag: str, branch: str) -> None:
+    assert preflight.release_branch(tag) == branch
+
+
+@pytest.mark.parametrize("tag", ["", "v2.0.0rc1", "v2.0.0b1/other", "2.0.0b1", "v2.0.0b1\n"])
+def test_invalid_release_branch_tag(preflight: ModuleType, tag: str) -> None:
+    with pytest.raises(ValueError):
+        preflight.release_branch(tag)
+
+
+def test_beta_requires_push_on_its_exact_release_branch(preflight: ModuleType, tmp_path: Path) -> None:
+    branch = "release/v2.0.0b1"
+    tag = "v2.0.0b1"
+    for wrong in ("main", "feature/v2.0.0", "release/v2.0.0b2"):
+        assert run_main(preflight, tmp_path, all_green(preflight), workflow_runs=[push_run(branch=wrong)], tag=tag) == 1
+    assert run_main(preflight, tmp_path, all_green(preflight), workflow_runs=[push_run(branch=branch, event="pull_request")], tag=tag) == 1
+    assert run_main(preflight, tmp_path, all_green(preflight), workflow_runs=[push_run(branch=branch)], mainline=[OTHER], tag=tag) == 1
+    assert run_main(preflight, tmp_path, all_green(preflight), workflow_runs=[push_run(branch=branch)], tag=tag) == 0
+    assert run_main(preflight, tmp_path, all_green(preflight), workflow_runs=[push_run(branch=branch)], tag="v2.0.0") == 1
