@@ -26,10 +26,12 @@ def test_the_release_job_waits_for_every_job_the_preflight_requires():
     assert set(jobs["release"]["needs"]) >= {by_name[name] for name in preflight.REQUIRED}
 
 
-def test_the_release_job_runs_only_on_a_push_to_main_and_calls_the_release_workflow():
+def test_the_release_job_runs_only_on_a_push_to_a_release_branch_and_calls_the_release_workflow():
     """On a pull request the job is skipped, so it never needs write permissions there."""
     job = _load("ci.yml")["jobs"]["release"]
     assert "refs/heads/main" in job["if"]
+    assert "refs/heads/release/v" in job["if"]
+    assert "release/v*b*" in _load("ci.yml")[True]["push"]["branches"]
     assert "'push'" in job["if"]
     assert job["uses"] == "./.github/workflows/release.yml"
 
@@ -46,6 +48,7 @@ def test_a_beta_is_published_as_a_pre_release_and_a_stable_version_stays_a_draft
     text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     beta, stable = text.index('if [[ "$TAG" == *b[0-9]* ]]'), text.index("else", text.index('if [[ "$TAG" == *b[0-9]* ]]'))
     assert "--prerelease" in text[beta:stable]
+    assert "--latest=false" in text[beta:stable]
     assert "--draft" not in text[beta:stable]
     assert "--draft" in text[stable:]
 
