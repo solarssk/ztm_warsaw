@@ -128,7 +128,7 @@
       },
       "route": {
         "data": {
-          "line": "Linia i kierunek"
+          "line": "Linia, kierunek i operator"
         }
       }
     },
@@ -424,6 +424,11 @@
         "boarding": {
           "data": {
             "stop": "Z którego przystanku odjeżdżasz?"
+          }
+        },
+        "route": {
+          "data": {
+            "line": "Linia, kierunek i operator"
           }
         }
       },

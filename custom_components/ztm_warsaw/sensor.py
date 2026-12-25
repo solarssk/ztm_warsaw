@@ -35,6 +35,8 @@ from .gps import gps_feed
 from .vehicles import feed_for
 from .models import ZTMDepartureDataReading, WARSAW, in_swap_window, next_swap_boundary, next_warsaw_midnight
 
+FULL_TIMETABLE = "Line, Full Timetable"
+
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0  # the entities only read what their coordinator fetched: nothing to limit
@@ -110,7 +112,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
             "Line, Number": self._line,
             "Line, Type": get_line_type(self._line),
             "Line, Timezone": TIMEZONE,
-            "Line, Full Timetable": f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(self._line))}",
+            FULL_TIMETABLE: f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(self._line))}",
             "Stop, ID": self._stop_id,
             "Stop, Number": self._stop_number,
         }
@@ -136,7 +138,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         if not isinstance(self.coordinator.client, TransitousSource):
             return
         for key in ("Stop, Street ID", "Stop, Direction", "Stop, Effective From",
-                    "Upcoming, Route ID", "Upcoming, Brigade", "Line, Full Timetable", "Note"):
+                    "Upcoming, Route ID", "Upcoming, Brigade", FULL_TIMETABLE, "Note"):
             self._attributes.pop(key, None)
         self._attributes["Timetable, Provider"] = "Transitous"
         if current is None:
@@ -293,7 +295,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._cancel_scheduled_update()
 
         self._attributes = dict(self._base_attrs)
-        self._attributes["Line, Full Timetable"] = _timetable_url(self._line)
+        self._attributes[FULL_TIMETABLE] = _timetable_url(self._line)
 
         stop_info = self._get_stop_info()
         self._attributes.update(_stop_attributes(stop_info))

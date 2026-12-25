@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .board import Stop, shared_boards
 from .models import WARSAW, ZTMDepartureData, ZTMDepartureDataReading
-from .transitous import BoardPage, TransitousError
+from .transitous import BoardPage, Departure, TransitousError
 
 
 def window(now: datetime) -> tuple[datetime, datetime]:
@@ -25,13 +25,23 @@ async def schedule(hass: HomeAssistant, stop: Stop, now: datetime) -> BoardPage:
     return await shared_boards(hass).timetable(hass, stop, *window(now))
 
 
-def readings(page: BoardPage, line: str) -> list[ZTMDepartureDataReading]:
+def line_departures(page: BoardPage, line: str, operator: str = "") -> list[Departure]:
+    """Never merge two declared operators into an unscoped legacy line."""
+    rows = [dep for dep in page.departures if dep.line == line]
+    if operator:
+        return [dep for dep in rows if dep.operator == operator]
+    if len({dep.operator for dep in rows if dep.operator}) > 1:
+        raise TransitousError("Multiple operators for this line; select the boarding place and operator again")
+    return rows
+
+
+def readings(page: BoardPage, line: str, operator: str = "") -> list[ZTMDepartureDataReading]:
     """Keep actual instants and avoid inventing city route or brigade numbers."""
     seen = set()
     rows = []
-    for dep in sorted(page.departures, key=lambda d: d.scheduled):
+    for dep in sorted(line_departures(page, line, operator), key=lambda d: d.scheduled):
         key = (dep.trip_id, dep.scheduled)
-        if dep.line != line or dep.cancelled or key in seen:
+        if dep.cancelled or key in seen:
             continue
         seen.add(key)
         rows.append(ZTMDepartureDataReading(
@@ -50,6 +60,7 @@ class TransitousSource:
     hass: HomeAssistant
     stop: Stop | None
     line: str
+    operator: str = ""
     retired: ClassVar[bool] = False
     uses_token: ClassVar[bool] = False
 
@@ -59,7 +70,7 @@ class TransitousSource:
             raise TransitousError("Select the boarding place again")
         now = dt_util.utcnow()
         page = await schedule(self.hass, self.stop, now)
-        return ZTMDepartureData(readings(page, self.line), stop_info(self.stop), now.astimezone(WARSAW).date())
+        return ZTMDepartureData(readings(page, self.line, self.operator), stop_info(self.stop), now.astimezone(WARSAW).date())
 
 
 def stop_info(stop: Stop) -> dict[str, Any]:

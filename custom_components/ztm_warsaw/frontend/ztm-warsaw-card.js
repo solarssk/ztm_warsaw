@@ -109,7 +109,7 @@ export function sources(hass) {
     if (platform && platform !== "ztm_warsaw") continue;
     const stop = a["Stop, ID"] + "/" + a["Stop, Number"];
     const name = [a["Stop, Name"] || a["Stop, ID"], poleLabel(a)].filter(Boolean).join(" ");
-    result.push({ id, stop, name, line: a["Line, Number"] });
+    result.push({ id, stop, name, line: a["Line, Number"], operator: a["Line, Operator"] });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name) || String(a.line).localeCompare(String(b.line), undefined, { numeric: true }));
 }
@@ -267,7 +267,7 @@ class ZtmEditor extends HTMLElement {
       { name: "navigation_path", selector: { navigation: {} } },
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
-      select("entities", lines.map(s => ({ value: s.id, label: this.stops.length === 1 ? String(s.line) : s.line + " · " + s.name })), true),
+      select("entities", lines.map(s => ({ value: s.id, label: [s.line, this.stops.length === 1 ? "" : s.name, s.operator].filter(Boolean).join(" · ") })), true),
       select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
       { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
       { name:"detail_count", selector:{ number:{ min:0, max:5, step:1, mode:"box" } } },
@@ -482,17 +482,25 @@ function attribution() {
   return credits;
 }
 
-function lineCode(line, mode) {
-  if (mode === "TRAM") return "T";
-  if (mode === "SUBWAY") return "M";
-  if (mode === "SUBURBAN") return line === "WKD" ? "WKD" : "S";
-  if (["REGIONAL_RAIL","REGIONAL_FAST_RAIL","LONG_DISTANCE","HIGHSPEED_RAIL","RAIL"].includes(mode)) return line === "WKD" ? "WKD" : "R";
-  if (mode === "BUS" && (/^\d{1,2}$/.test(line) || /^[MSTR]/i.test(line) || line === "WKD")) return "default";
+const modeCodes = {
+  TRAM: "T", SUBWAY: "M", SUBURBAN: "S",
+  REGIONAL_RAIL: "R", REGIONAL_FAST_RAIL: "R", LONG_DISTANCE: "R",
+  HIGHSPEED_RAIL: "R", RAIL: "R",
+};
+
+function legacyLineCode(line) {
   if (line === "WKD") return line;
   if (/^R/i.test(line) && !/^RE?\d{1,3}$/i.test(line)) return "default";
   if (/^\d{1,2}$/.test(line)) return "T";
   if (/^\d{3}$/.test(line) && !"45789".includes(line[0])) return "default";
   return line[0].toUpperCase();
+}
+
+function lineCode(line, mode) {
+  const code = Object.prototype.hasOwnProperty.call(modeCodes, mode) ? modeCodes[mode] : undefined;
+  if (code) return line === "WKD" && ["S", "R"].includes(code) ? "WKD" : code;
+  if (mode === "BUS" && (/^\d{1,2}$/.test(line) || /^[MSTR]/i.test(line) || line === "WKD")) return "default";
+  return legacyLineCode(line);
 }
 
 let formatters = {};

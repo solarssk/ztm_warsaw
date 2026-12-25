@@ -44,6 +44,14 @@ class Departure:
     route_id: str | None = None
     agency_name: str | None = None
     mode: str | None = None
+    agency_id: str | None = None
+
+    @property
+    def operator(self) -> str:
+        """Stable provider identity, falling back only to a declared operator name."""
+        if self.agency_id:
+            return f"id:{self.agency_id}"
+        return f"name:{self.agency_name}" if self.agency_name else ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +123,7 @@ def _event(row: dict[str, Any], stop_id: str, station: bool) -> Departure | None
         route_id=_optional_text(row.get("routeId")),
         agency_name=_optional_text(row.get("agencyName")),
         mode=_optional_text(row.get("mode")),
+        agency_id=_optional_text(row.get("agencyId")),
     )
 
 

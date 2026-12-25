@@ -116,7 +116,7 @@ async def test_remap_commits_walk_and_location_together(subflow, line, minutes):
     sub.data["busstop_nr"] = "01"
     await _select(subflow)
     subflow.async_update_and_abort.assert_called_once_with(
-        line, sub, data={**sub.data, "walking_time": minutes, "transitous": picker.stop_data(STOP, "151")["transitous"]},
+        line, sub, data={**sub.data, "walking_time": minutes, "transitous": picker.stop_data(STOP, "151", "id:synthetic_agency")["transitous"]},
     )
 
 
@@ -173,3 +173,34 @@ def test_legacy_vehicle_setting_migrates_once_without_overwriting_user_choices(l
     line.data, line.options = update.call_args.kwargs.values()
     migration.migrate_transitous_line(hass, line)
     update.assert_called_once()
+
+
+async def test_repair_selects_operator_without_changing_original_identity(subflow, line, monkeypatch):
+    from datetime import UTC, datetime
+
+    rows = tuple(api.Departure("test", code, "151", code, datetime.now(UTC), None, False, agency_id=code)
+                 for code in ("a", "b"))
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=api.BoardPage(rows, None)))
+    await subflow.async_step_reconfigure({"remap": True, "walking_time": 8})
+    assert (await _select(subflow))["step_id"] == "route"
+    key = next(k for k, route in subflow._selection.routes.items() if route == ("151", "id:b"))
+    await subflow.async_step_route({"line": key})
+    sub = line.subentries["original"]
+    data = subflow.async_update_and_abort.call_args.kwargs["data"]
+    assert data["busstop_id"] == sub.data["busstop_id"]
+    assert data["transitous"]["operator"] == "id:b"
+
+
+async def test_operator_change_requires_new_selection(flow, monkeypatch):
+    from datetime import UTC, datetime
+
+    def page(operator):
+        """One provider for the selected short code."""
+
+        return api.BoardPage((api.Departure("test", "trip", "151", "A", datetime.now(UTC), None, False,
+                                           agency_id=operator),), None)
+    fetch = AsyncMock(side_effect=[page("a"), page("b")])
+    monkeypatch.setattr(picker, "schedule", fetch)
+    await flow.async_step_user()
+    await _select(flow)
+    assert (await flow.async_step_route({"line": "151"}))["errors"] == {"base": "no_match"}

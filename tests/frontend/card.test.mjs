@@ -368,6 +368,9 @@ test("open HA form updates stops and destinations without resetting other fields
   assert.equal(editor.forms.get("title").data.title, "Test");
   assert.equal(editor.shadowRoot.all().filter(n => n.tag === "a").length, 2);
   assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000");
+  updated.attributes["Line, Operator"] = "Test operator";
+  editor.hass = {language:"pl", states:{"sensor.a":updated, "sensor.b":b}};
+  assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000 · Test operator");
 });
 
 test("native editor changes one field at a time without closing groups or dropping options", () => {
@@ -1497,5 +1500,23 @@ test("both tile sizes retain tomorrow, remove stale times on outage and respect 
     assert.doesNotMatch(card.content.text(),/Example/);
     card.hass = {states};
     assert.match(card.content.text(),/Test A/);
+  }
+});
+
+test("explicit transport modes govern badges and icons on board and tile", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const [line, mode, icon] of [
+    ["1", "BUS", "mdi:bus"], ["M1", "BUS", "mdi:bus"], ["R1", "BUS", "mdi:bus"],
+    ["WKD", "BUS", "mdi:bus"], ["151", "BUS", "mdi:bus"],
+    ["151", "TRAM", "mdi:tram"], ["151", "SUBWAY", "mdi:subway-variant"],
+    ["1", "SUBURBAN", "mdi:train"], ["WKD", "REGIONAL_RAIL", "mdi:train"],
+    ["1", "RAIL", "mdi:train"], ["1", "REGIONAL_FAST_RAIL", "mdi:train"],
+  ]) {
+    const demo = sensor(line, at(5));
+    demo.attributes["Line, Transport Mode"] = mode;
+    const card = await tripCard(t, {realtime:false}, {demo});
+    assert.equal(card.content.all().find(n=>n.className === "ztm-icon").icon, icon);
+    card.setConfig({entity:"demo", tile:true,tile_size:"large",realtime:false});
+    assert.equal(card.content.all().find(n=>n.className === "tile-icon").icon, icon);
   }
 });

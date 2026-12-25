@@ -83,6 +83,7 @@ class Picker:
         self.choices: dict[str, Stop] = {}
         self.stop: Stop | None = None
         self.lines: dict[str, str] = {}
+        self.routes: dict[str, tuple[str, str]] = {}
 
     async def search(self, hass: HomeAssistant, query: str) -> None:
         """Deduplicate equivalent stop results and ignore other networks."""
@@ -104,21 +105,38 @@ class Picker:
         if self.stop is None:
             raise api.TransitousError("No boarding place selected")
         page = await schedule(hass, self.stop, dt_util.utcnow())
-        destinations: dict[str, set[str]] = {}
-        operators: dict[str, set[str]] = {}
+        destinations: dict[tuple[str, str], set[str]] = {}
+        operators: dict[tuple[str, str], str] = {}
         for dep in page.departures:
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,15}", dep.line) and not dep.cancelled:
-                destinations.setdefault(dep.line, set()).add(dep.headsign)
-                if dep.agency_name:
-                    operators.setdefault(dep.line, set()).add(dep.agency_name)
-        self.lines = {
-            line: f"{line} → {', '.join(sorted(names))}" + (
-                f" · {', '.join(sorted(operators[line]))}" if line in operators else ""
-            ) for line, names in destinations.items()
-        }
+                route = (dep.line, dep.operator)
+                destinations.setdefault(route, set()).add(dep.headsign)
+                operators[route] = dep.agency_name or dep.agency_id or ""
+        self._route_choices(destinations, operators)
+
+    def _route_choices(
+        self, destinations: dict[tuple[str, str], set[str]], operators: dict[tuple[str, str], str],
+    ) -> None:
+        """Keep choices separate without changing the configured short line code."""
+        self.lines.clear()
+        self.routes.clear()
+        for route, names in destinations.items():
+            line, operator = route
+            siblings = [other for other in destinations if other[0] == line]
+            # Do not offer an unidentifiable operator as a selectable alternative.
+            if len(siblings) > 1 and not operator:
+                continue
+            key = line
+            if len(siblings) > 1:
+                key = f"{line}:{hashlib.sha256(operator.encode()).hexdigest()[:16]}"
+            label = operators[route]
+            if label and sum(operators[sibling] == label for sibling in siblings) > 1:
+                label = f"{label} ({operator})"
+            self.routes[key] = route
+            self.lines[key] = f"{line} → {', '.join(sorted(names))}" + (f" · {label}" if label else "")
 
 
-def stop_data(stop: Stop, line: str) -> dict[str, Any]:
+def stop_data(stop: Stop, line: str, operator: str = "") -> dict[str, Any]:
     """Namespace new local IDs separately from Warsaw numbers and volatile provider IDs."""
     local_id = hashlib.sha256(stop.name.casefold().encode()).hexdigest()[:16]
     return {
@@ -126,6 +144,7 @@ def stop_data(stop: Stop, line: str) -> dict[str, Any]:
         "transitous": {
             "Stop, Name": stop.name, "Stop, Latitude": stop.lat, "Stop, Longitude": stop.lon,
             "Stop, Number": stop.pole, "Line, Number": line, "station": stop.station,
+            **({"operator": operator} if operator else {}),
             **({"wkd": True} if stop.wkd else {}),
         },
     }

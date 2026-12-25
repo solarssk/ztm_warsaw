@@ -128,7 +128,7 @@
       },
       "route": {
         "data": {
-          "line": "Línea y destino"
+          "line": "Línea, destino y operador"
         }
       }
     },
@@ -424,6 +424,11 @@
         "boarding": {
           "data": {
             "stop": "¿Dónde subes?"
+          }
+        },
+        "route": {
+          "data": {
+            "line": "Línea, destino y operador"
           }
         }
       },

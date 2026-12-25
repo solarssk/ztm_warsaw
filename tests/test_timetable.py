@@ -319,3 +319,51 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     assert [row.line for row in result.departures] == [line]
     assert fetch.await_args.args[2]["stopId"] == ident
     assert ("exactRadius" in fetch.await_args.args[2]) is not station
+
+
+async def test_same_line_from_multiple_operators_is_never_merged(monkeypatch):
+    search = picker.Picker()
+    search.stop = STOP
+    rows = tuple(api.Departure("test", str(i), line, destination, NOW, None, False,
+                               agency_name=name, agency_id=ident)
+                 for i, (line, destination, name, ident) in enumerate([
+                     ("1", "A", "Operator", "a"), ("1", "B", "Operator", "b"),
+                     ("1", "C", None, None), ("1", "D", "Operator", "a"),
+                     ("2", "E", None, "c"), ("3", "F", "Other", None),
+                 ]))
+    page = api.BoardPage(rows, None)
+    fetch = AsyncMock(return_value=page)
+    monkeypatch.setattr(picker, "schedule", fetch)
+    await search.refresh(None)
+    assert len(search.lines) == 4
+    choices = {operator: key for key, (_, operator) in search.routes.items()}
+    assert search.lines[choices["id:a"]] == "1 → A, D · Operator (id:a)"
+    assert search.lines[choices["id:b"]] == "1 → B · Operator (id:b)"
+    assert search.lines["2"] == "2 → E · c"
+    assert search.lines["3"] == "3 → F · Other"
+    assert picker.stop_data(STOP, "1", "id:a")["transitous"]["operator"] == "id:a"
+    assert {d.headsign for d in timetable.line_departures(page, "1", "id:a")} == {"A", "D"}
+    assert not timetable.line_departures(page, "1", "id:missing")
+    with pytest.raises(api.TransitousError, match="Multiple operators"):
+        timetable.readings(page, "1")
+    assert [r.kierunek for r in timetable.readings(page, "1", "id:b")] == ["B"]
+    fetch.return_value = api.BoardPage(tuple(reversed(rows)), None)
+    await search.refresh(None)
+    assert {operator: key for key, (_, operator) in search.routes.items()} == choices
+
+
+@pytest.mark.parametrize(("subentry_id", "location", "expected"), [
+    ("original", STOP, "id:a"), ("original", None, ""), (None, STOP, ""),
+])
+async def test_runtime_keeps_operator_on_reload(monkeypatch, subentry_id, location, expected):
+    import custom_components.ztm_warsaw as integration
+    from custom_components.ztm_warsaw.entries import StopUnit
+
+    monkeypatch.setattr(integration, "async_stop_location", AsyncMock(return_value=location))
+    monkeypatch.setattr(integration, "ZTMStopCoordinator", MagicMock())
+    unit = StopUnit("test", subentry_id, "", "1234", "01", "151")
+    entry = SimpleNamespace(subentries={"original": SimpleNamespace(data={
+        "transitous": {"operator": "id:a"},
+    })})
+    runtime = await integration._build_stops(None, entry, [unit], None)
+    assert runtime[subentry_id]["client"].operator == expected

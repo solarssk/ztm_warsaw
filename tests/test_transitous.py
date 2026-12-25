@@ -38,8 +38,8 @@ def test_wheelchair_access_needs_positive_trip_evidence(flag):
 
 @pytest.mark.parametrize("value", [None, "", " ", 42, {}])
 def test_optional_metadata_does_not_invalidate_timetable(value):
-    (event,) = api.parse_board({"stopTimes": [_row(routeId=value, agencyName=value, mode=value)]}, "pole").departures
-    assert (event.route_id, event.agency_name, event.mode) == (None, None, None)
+    (event,) = api.parse_board({"stopTimes": [_row(routeId=value, agencyName=value, mode=value, agencyId=value)]}, "pole").departures
+    assert (event.route_id, event.agency_name, event.mode, event.agency_id) == (None, None, None, None)
 
 
 def test_only_the_requested_pole_and_no_false_zero_delay():

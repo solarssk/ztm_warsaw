@@ -30,6 +30,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Lines from different operators**: Choose the provider when multiple operators share a line number at the same stop; existing stops keep their entity IDs.
 - **Departure information**: See the operator, transport mode and provider route ID where available, without empty city-only attributes.
 
 - **Departure boards and tiles**: See when departures are loading, a line is unavailable or your filters hide every trip.
