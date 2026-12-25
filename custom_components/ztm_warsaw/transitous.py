@@ -41,6 +41,9 @@ class Departure:
     estimated: datetime | None
     cancelled: bool
     wheelchair_confirmed: bool = False
+    route_id: str | None = None
+    agency_name: str | None = None
+    mode: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +59,11 @@ def _text(value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError
     return value
+
+
+def _optional_text(value: object) -> str | None:
+    """Ignore absent or malformed optional provider metadata."""
+    return value.strip() if isinstance(value, str) and value.strip() else None
 
 
 def _flag(value: object) -> bool:
@@ -104,6 +112,9 @@ def _event(row: dict[str, Any], stop_id: str, station: bool) -> Departure | None
         cancelled,
         # MOTIS has no separate unknown value. Only a positive declaration is useful.
         wheelchair_confirmed=not cancelled and row.get("wheelchairAccessible") == "ACCESSIBLE",
+        route_id=_optional_text(row.get("routeId")),
+        agency_name=_optional_text(row.get("agencyName")),
+        mode=_optional_text(row.get("mode")),
     )
 
 

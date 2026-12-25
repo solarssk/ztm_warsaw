@@ -1356,6 +1356,7 @@ test("wheelchair access belongs to one trip, even without GPS or a prediction", 
     const card = await tripCard(t,{detail_accessibility:enabled,detail_map:false},{demo:stop},
       [{scheduled:at(2),headsign:"Test A",wheelchair,cancelled}]);
     card.content.children[0].dispatchEvent(new Event("click"));
+    assert.equal(card.content.all().some(n=>n.className === "row-access"),show);
     const icon = card.dialog.all().find(n=>n.className === "wheelchair");
     assert.equal(Boolean(icon),show);
     if (show) {
@@ -1378,7 +1379,7 @@ test("native detail controls keep zero, reject invalid counts and hide irrelevan
   change("detail_accessibility",false);
   assert.equal(editor.config.detail_accessibility,false);
   change("realtime",false);
-  assert.equal(access.hidden,true);
+  assert.equal(access.hidden,false);
   change("realtime",true);
   assert.equal(access.hidden,false);
   const filter = editor.forms.get("detail_direction");

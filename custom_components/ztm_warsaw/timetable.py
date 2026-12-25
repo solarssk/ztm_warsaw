@@ -37,6 +37,8 @@ def readings(page: BoardPage, line: str) -> list[ZTMDepartureDataReading]:
         rows.append(ZTMDepartureDataReading(
             kierunek=dep.headsign, czas=dep.scheduled.astimezone(WARSAW).strftime("%H:%M:%S"),
             dt=dep.scheduled, trip_id=dep.trip_id, trasa="Not available", brygada="Not available",
+            route_id=dep.route_id, agency_name=dep.agency_name, mode=dep.mode,
+            wheelchair_confirmed=dep.wheelchair_confirmed,
         ))
     return rows
 

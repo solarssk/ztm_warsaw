@@ -13,12 +13,12 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Back up before upgrading**: Version 2.0 removes saved city credentials from your lines, so restore your backup if you need to return to 1.x.
 - **Check your stops**: If a stop could not be matched, open its settings and look it up again by name.
 - **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
-- **Check timetable attributes**: Brigade and city route numbers are unavailable, and first and last departures refer to the Warsaw calendar day.
+- **Check timetable attributes**: City route, brigade, street ID and WTP timetable link attributes are retired; use the Transitous route ID when provided, and remember that first and last departures use the Warsaw calendar day.
 
 ### Added
 
 - **Marketplace category**: Find Warsaw Public Transport under Public transport.
-- **Wheelchair access**: Look for the wheelchair symbol in trip details when the timetable lists a departure as accessible.
+- **Wheelchair access**: Look for the wheelchair symbol on boards, tiles and trip details even without live predictions when the timetable confirms access.
 - **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
 - **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
 - **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
@@ -29,6 +29,8 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Live departures**: See delays, early departures and cancellations automatically while the card is visible.
 
 ### Changed
+
+- **Departure information**: See the operator, transport mode and provider route ID where available, without empty city-only attributes.
 
 - **Departure boards and tiles**: See when departures are loading, a line is unavailable or your filters hide every trip.
 - **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.

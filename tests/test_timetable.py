@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.ztm_warsaw import board, coordinator, geo_location, picker, sensor, timetable, transitous as api
+from custom_components.ztm_warsaw import board, coordinator, entity as entities, geo_location, picker, sensor, timetable, transitous as api
 from custom_components.ztm_warsaw.client import ZTMApiError, ZTMStopClient
 from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
@@ -27,7 +27,7 @@ def test_two_warsaw_calendar_days(day, hours):
 
 async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(monkeypatch):
     hass = SimpleNamespace(data={})
-    row = _row(PLACE["stopId"])
+    row = _row(PLACE["stopId"], routeId="test_route", agencyName="Test operator", mode="BUS", wheelchairAccessible="ACCESSIBLE")
     wrong = _row("other")
     other_line = _row(PLACE["stopId"], routeShortName="000")
     fetch = AsyncMock(return_value={"place": PLACE, "stopTimes": [row, row, wrong, other_line]})
@@ -43,6 +43,7 @@ async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(m
     assert dep.moment == datetime(2026, 12, 23, 23, 3, tzinfo=UTC)
     assert dep.czas == "00:03:00"
     assert dep.brygada == "Not available"
+    assert (dep.route_id, dep.agency_name, dep.mode, dep.wheelchair_confirmed) == ("test_route", "Test operator", "BUS", True)
     params = fetch.await_args.args[2]
     assert params["window"] == "172800"
     assert params["realtimeMode"] == "OFF"
@@ -80,6 +81,10 @@ async def test_geocoder_must_match_one_actual_pole(monkeypatch):
     await search.select(hass, "Test 01")
     assert search.stop == STOP
     assert search.lines == {"N00": "N00 → Test terminus"}
+    event = api.parse_board({"stopTimes": [_row(PLACE["stopId"], agencyName="Test operator")]}, PLACE["stopId"])
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=event))
+    await search.refresh(hass)
+    assert search.lines == {"N00": "N00 → Test terminus · Test operator"}
     assert fetch.await_args.args[2]["stopId"] == PLACE["stopId"]
     with pytest.raises(api.TransitousError):
         picker._exact(STOP, [PLACE, dict(PLACE, stopId="pl-Warszawa_unknown")])
@@ -203,6 +208,40 @@ def test_repeated_hour_timestamps_survive_the_sensor(scheduled):
     assert entity.native_value == first
     assert entity.extra_state_attributes["Next 1, Departure Time"] == "02:20"
     assert entity.extra_state_attributes["Next 1, Departure Timestamp"] == rows[1].moment.isoformat()
+
+
+def test_transitous_attributes_only_show_confirmed_metadata(scheduled):
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    rows = [
+        timetable.ZTMDepartureDataReading(dt=NOW, route_id="test_route", agency_name="Test operator",
+                                         mode="REGIONAL_RAIL", wheelchair_confirmed=True),
+        timetable.ZTMDepartureDataReading(dt=NOW + timedelta(minutes=5)),
+    ]
+    entity._update_departure_info(rows, NOW)
+    attrs = entity.extra_state_attributes
+    assert attrs["Line, Type"] == "Regional rail"
+    assert attrs["Line, Operator"] == "Test operator"
+    assert attrs["Line, Transport Mode"] == "REGIONAL_RAIL"
+    assert attrs["Upcoming, Transitous Route ID"] == "test_route"
+    assert attrs["Upcoming, Wheelchair Accessible"] is True
+    assert "Next 1, Wheelchair Accessible" not in attrs
+    assert "Upcoming, Brigade" not in attrs
+    assert "Upcoming, Route ID" not in attrs
+    assert "Stop, Street ID" not in attrs
+    assert "Line, Full Timetable" not in attrs
+    assert attrs["Stop, ID"] == "1234"
+    entity._set_no_departures()
+    assert "Upcoming, Transitous Route ID" not in entity.extra_state_attributes
+    assert "Upcoming, Brigade" not in entity.extra_state_attributes
+    assert "Note" not in entity.extra_state_attributes
+    assert entity.extra_state_attributes["Timetable, Provider"] == "Transitous"
+    scheduled.device_per_stop = True
+    scheduled.data.departures = rows
+    info = entities.device_info("151", scheduled)
+    assert info["manufacturer"] == "Test operator"
+    assert info["configuration_url"] is None
+    assert info["model"] == "Regional rail"
+    assert info["identifiers"] == {("ztm_warsaw", "line_151_1234_01")}
 
 
 async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monkeypatch, scheduled):

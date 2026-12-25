@@ -105,10 +105,17 @@ class Picker:
             raise api.TransitousError("No boarding place selected")
         page = await schedule(hass, self.stop, dt_util.utcnow())
         destinations: dict[str, set[str]] = {}
+        operators: dict[str, set[str]] = {}
         for dep in page.departures:
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,15}", dep.line) and not dep.cancelled:
                 destinations.setdefault(dep.line, set()).add(dep.headsign)
-        self.lines = {line: f"{line} → {', '.join(sorted(names))}" for line, names in destinations.items()}
+                if dep.agency_name:
+                    operators.setdefault(dep.line, set()).add(dep.agency_name)
+        self.lines = {
+            line: f"{line} → {', '.join(sorted(names))}" + (
+                f" · {', '.join(sorted(operators[line]))}" if line in operators else ""
+            ) for line, names in destinations.items()
+        }
 
 
 def stop_data(stop: Stop, line: str) -> dict[str, Any]:

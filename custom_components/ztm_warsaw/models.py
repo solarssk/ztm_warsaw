@@ -108,6 +108,10 @@ class ZTMDepartureDataReading:
     dt: Optional[datetime] = field(default=None)  # the moment it departs (UTC); None when the reading has no usable time
 
     trip_id: str | None = None  # Transitous only, kept in memory for GPS matching
+    route_id: str | None = None
+    agency_name: str | None = None
+    mode: str | None = None
+    wheelchair_confirmed: bool = False
 
     @property
     def moment(self) -> datetime:

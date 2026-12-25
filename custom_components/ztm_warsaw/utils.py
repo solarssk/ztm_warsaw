@@ -33,15 +33,25 @@ def is_regional_train(line: str) -> bool:
     return line == "WKD" or bool(re.fullmatch(r"RE?\d{1,3}", line))
 
 
-def get_line_type(line: str) -> str:
+def get_line_type(line: str, mode: str | None = None) -> str:
     """Return human-friendly type of a Warsaw transport line."""
-    if TRAM_LINE.fullmatch(line):
+    if mode in ("REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "LONG_DISTANCE", "HIGHSPEED_RAIL", "RAIL"):
+        return "Regional rail" if mode in ("REGIONAL_RAIL", "REGIONAL_FAST_RAIL") else "Rail"
+    if mode == "SUBURBAN":
+        return "Urban rail"
+    if mode == "TRAM" or TRAM_LINE.fullmatch(line) and mode is None:
         return "Tram line"
+    if mode == "SUBWAY":
+        return "Metro line"
+    if mode == "BUS" and (TRAM_LINE.fullmatch(line) or line[0].upper() in ("S", "M", "T")):
+        return "Normal bus"
     if re.fullmatch(r"M\d", line, re.IGNORECASE):
         return "Metro line"
     if line == "WKD" or re.fullmatch(r"S\d{1,2}", line, re.IGNORECASE):
         return LINE_TYPE_MAP["S"]
-    return LINE_TYPE_MAP.get(line[0].upper(), "unknown")
+    if is_regional_train(line):
+        return "Regional rail"
+    return LINE_TYPE_MAP.get(line[0].upper(), "Normal bus" if mode == "BUS" else "unknown")
 
 def get_line_icon(line: str) -> str:
     """Return appropriate MDI icon name for given line type (a bus unless it is a tram, a train or a metro)."""

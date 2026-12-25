@@ -205,6 +205,7 @@ async function smoke() {
   await waitForDialog(details, ".punctual");
   await settle(host);
   check(visible(details.querySelector(".punctual")) && !rail.querySelector(".origin-code"), "Wrong railway status");
+  check(visible(rail.querySelector(".row-access")), "Missing tile accessibility");
   const access = details.querySelector(".stop .wheelchair");
   check(visible(access) && access.ariaLabel.includes("wheelchair"), "Missing trip accessibility");
   const clock = details.querySelector(".main-clock").getBoundingClientRect();
