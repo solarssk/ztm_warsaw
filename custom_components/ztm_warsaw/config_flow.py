@@ -455,33 +455,43 @@ class TransitousSteps:
             await self._selection.select(flow.hass, user_input[CONF_STOP])
         except TransitousError:
             return self._boarding_form("transitous_unavailable")
-        lines = self._selection.lines
-        if not lines or (self._fixed_line and self._fixed_line not in lines):
+        routes = self._available_routes()
+        if not routes:
             return self._boarding_form("no_match")
-        if self._fixed_line:
-            return self._save_place(self._fixed_line)
+        if self._fixed_line and len(routes) == 1:
+            return self._save_place(next(iter(routes)))
         return await self.async_step_route()
+
+    def _available_routes(self) -> dict[str, str]:
+        """Keep the original line code when adding or remapping a stop."""
+        return {key: label for key, label in self._selection.lines.items()
+                if not self._fixed_line or self._selection.routes[key][0] == self._fixed_line}
 
     async def async_step_route(self, user_input: dict[str, Any] | None = None) -> Any:
         """Show only lines at the chosen pole, with a destination to recognise the direction."""
         flow: Any = self
         if user_input is not None:
+            choice = user_input[CONF_LINE]
+            previous = self._selection.routes.get(choice)
             try:
                 await self._selection.refresh(flow.hass)
             except TransitousError:
                 return self._boarding_form("transitous_unavailable")
-            return self._save_place(user_input[CONF_LINE])
-        lines = self._selection.lines
-        options = [SelectOptionDict(value=k, label=lines[k]) for k in sorted(lines, key=line_order)]
+            if self._selection.routes.get(choice) != previous:
+                return self._boarding_form("no_match")
+            return self._save_place(choice)
+        lines = self._available_routes()
+        options = [SelectOptionDict(value=k, label=lines[k]) for k in sorted(lines, key=lambda k: line_order(self._selection.routes[k][0]))]
         return flow.async_show_form(step_id="route", data_schema=_form({vol.Required(CONF_LINE): _select(options)}))
 
-    def _save_place(self, line: str) -> Any:
+    def _save_place(self, choice: str) -> Any:
         """Attach a stop to the right line in one synchronous operation after validation."""
         flow: Any = self
         stop = self._selection.stop
-        if stop is None or line not in self._selection.lines:
+        if stop is None or choice not in self._available_routes():
             return self._boarding_form("no_match")
-        data = stop_data(stop, line)
+        line, operator = self._selection.routes[choice]
+        data = stop_data(stop, line, operator)
         existing = flow._get_entry() if self._fixed_line else flow._entry_of_line(line)
         if existing and configured(existing, stop, self._repair.subentry_id if self._repair else None):
             return flow.async_abort(reason="already_configured")

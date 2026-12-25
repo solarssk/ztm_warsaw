@@ -427,7 +427,10 @@ async def test_transitous_migration_uses_cached_pole_and_preserves_registry(env)
         assert await env.hass.config_entries.async_reload(old.entry_id)
         await env.settle()
         assert env.state().attributes["Stop, ID"] == "7009"
-        assert env.state().attributes["Upcoming, Brigade"] == "Not available"
+        assert "Upcoming, Brigade" not in env.state().attributes
+        assert "Upcoming, Route ID" not in env.state().attributes
+        assert "Stop, Street ID" not in env.state().attributes
+        assert env.state().attributes["Timetable, Provider"] == "Transitous"
         assert len(env.city.calls) == before
         assert {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)} == old_ids
 

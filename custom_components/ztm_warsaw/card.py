@@ -18,7 +18,7 @@ from .board import Boards, Stop, shared_boards
 from .const import DOMAIN
 from .entries import runtimes
 from .gps import GPSFeed, KEY as GPS_KEY
-from .timetable import TransitousSource
+from .timetable import TransitousSource, line_departures
 from .transitous import Departure, TransitousError
 
 # Core 2026.1 defines this in http. The CI version re-exports it there
@@ -47,15 +47,15 @@ async def async_register_card(hass: HomeAssistant, _component: str) -> None:
     hass.data[f"{DOMAIN}_card_registered"] = True
 
 
-def _boarding_place(hass: HomeAssistant, entry: er.RegistryEntry, attrs: Mapping[str, Any]) -> Stop:
+def _boarding_place(hass: HomeAssistant, entry: er.RegistryEntry, attrs: Mapping[str, Any]) -> tuple[Stop, str]:
     """Use the verified mapping even when a migrated sensor retains its original pole number."""
     config = hass.config_entries.async_get_entry(entry.config_entry_id) if entry.config_entry_id else None
     runtime = runtimes(config).get(entry.config_subentry_id) if config else None
     if runtime and isinstance(source := runtime["client"], TransitousSource):
         if source.stop is None:
             raise TransitousError("Boarding place unavailable")
-        return source.stop
-    return Stop.from_sensor(attrs)
+        return source.stop, source.operator
+    return Stop.from_sensor(attrs), ""
 
 
 def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure) -> dict[str, Any]:
@@ -101,9 +101,10 @@ async def websocket_board(
         return
     attrs = state.attributes
     try:
-        stop = _boarding_place(hass, entry, attrs)
+        stop, operator = _boarding_place(hass, entry, attrs)
         boards: Boards = hass.data[_CACHE]
         page, age = await boards.get(hass, stop)
+        departures = line_departures(page, str(attrs["Line, Number"]), operator)
     except TransitousError:
         connection.send_error(msg["id"], "unavailable", "Board unavailable")
         return
@@ -117,7 +118,6 @@ async def websocket_board(
             **({"wheelchair": True} if d.wheelchair_confirmed else {}),
             **_pin(hass, connection, d),
         }
-        for d in page.departures
-        if d.line == str(attrs["Line, Number"])
+        for d in departures
     ]
     connection.send_result(msg["id"], {"rows": rows, "age": age})

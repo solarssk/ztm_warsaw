@@ -778,9 +778,15 @@ async def test_transitous_golden_public_contract(hass, enable_custom_integration
     assert set(sub.data) == {"busstop_id", "busstop_nr", "transitous"}
     state = hass.states.get(entity_id)
     assert state is not None
-    assert GOLDEN_ENTITY_ATTRS_WITH_SERVICE <= set(state.attributes)
-    assert state.attributes["Upcoming, Route ID"] == "Not available"
-    assert state.attributes["Upcoming, Brigade"] == "Not available"
+    retired = {"Line, Full Timetable", "Stop, Street ID", "Upcoming, Route ID", "Upcoming, Brigade"}
+    added = {"Timetable, Provider", "Line, Operator", "Line, Transport Mode",
+             "Upcoming, Transitous Route ID", "Upcoming, Wheelchair Accessible"}
+    assert ((GOLDEN_ENTITY_ATTRS_WITH_SERVICE - retired) | added) <= set(state.attributes)
+    assert retired.isdisjoint(state.attributes)
+    assert state.attributes["Upcoming, Transitous Route ID"] == "synthetic_route"
+    assert state.attributes["Upcoming, Wheelchair Accessible"] is True
+    assert state.attributes["Line, Operator"] == "Test operator"
+    assert state.attributes["Line, Transport Mode"] == "BUS"
     assert "Transitous" in state.attributes["attribution"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 

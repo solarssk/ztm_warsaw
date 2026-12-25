@@ -87,7 +87,9 @@ async def _build_stops(
         client: TransitousSource | ZTMStopClient
         if const.TRANSITOUS_ONLY:
             location = await async_stop_location(hass, entry, unit)
-            client = TransitousSource(hass, location, unit.line)
+            sub = entry.subentries.get(unit.subentry_id) if unit.subentry_id else None
+            operator = sub.data.get("transitous", {}).get("operator", "") if sub and location else ""
+            client = TransitousSource(hass, location, unit.line, operator)
         else:
             client = ZTMStopClient(
                 session=async_get_clientsession(hass), user_agent=await user_agent(hass), catalogue=catalogue,

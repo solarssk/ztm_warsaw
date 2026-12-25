@@ -128,7 +128,7 @@
       },
       "route": {
         "data": {
-          "line": "Linie und Fahrtziel"
+          "line": "Linie, Fahrtziel und Betreiber"
         }
       }
     },
@@ -424,6 +424,11 @@
         "boarding": {
           "data": {
             "stop": "Wo steigst du ein?"
+          }
+        },
+        "route": {
+          "data": {
+            "line": "Linie, Fahrtziel und Betreiber"
           }
         }
       },

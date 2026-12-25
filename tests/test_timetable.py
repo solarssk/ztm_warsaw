@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.ztm_warsaw import board, coordinator, geo_location, picker, sensor, timetable, transitous as api
+from custom_components.ztm_warsaw import board, coordinator, entity as entities, geo_location, picker, sensor, timetable, transitous as api
 from custom_components.ztm_warsaw.client import ZTMApiError, ZTMStopClient
 from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
@@ -27,7 +27,7 @@ def test_two_warsaw_calendar_days(day, hours):
 
 async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(monkeypatch):
     hass = SimpleNamespace(data={})
-    row = _row(PLACE["stopId"])
+    row = _row(PLACE["stopId"], routeId="test_route", agencyName="Test operator", mode="BUS", wheelchairAccessible="ACCESSIBLE")
     wrong = _row("other")
     other_line = _row(PLACE["stopId"], routeShortName="000")
     fetch = AsyncMock(return_value={"place": PLACE, "stopTimes": [row, row, wrong, other_line]})
@@ -43,6 +43,7 @@ async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(m
     assert dep.moment == datetime(2026, 12, 23, 23, 3, tzinfo=UTC)
     assert dep.czas == "00:03:00"
     assert dep.brygada == "Not available"
+    assert (dep.route_id, dep.agency_name, dep.mode, dep.wheelchair_confirmed) == ("test_route", "Test operator", "BUS", True)
     params = fetch.await_args.args[2]
     assert params["window"] == "172800"
     assert params["realtimeMode"] == "OFF"
@@ -80,6 +81,10 @@ async def test_geocoder_must_match_one_actual_pole(monkeypatch):
     await search.select(hass, "Test 01")
     assert search.stop == STOP
     assert search.lines == {"N00": "N00 → Test terminus"}
+    event = api.parse_board({"stopTimes": [_row(PLACE["stopId"], agencyName="Test operator")]}, PLACE["stopId"])
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=event))
+    await search.refresh(hass)
+    assert search.lines == {"N00": "N00 → Test terminus · Test operator"}
     assert fetch.await_args.args[2]["stopId"] == PLACE["stopId"]
     with pytest.raises(api.TransitousError):
         picker._exact(STOP, [PLACE, dict(PLACE, stopId="pl-Warszawa_unknown")])
@@ -205,6 +210,40 @@ def test_repeated_hour_timestamps_survive_the_sensor(scheduled):
     assert entity.extra_state_attributes["Next 1, Departure Timestamp"] == rows[1].moment.isoformat()
 
 
+def test_transitous_attributes_only_show_confirmed_metadata(scheduled):
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    rows = [
+        timetable.ZTMDepartureDataReading(dt=NOW, route_id="test_route", agency_name="Test operator",
+                                         mode="REGIONAL_RAIL", wheelchair_confirmed=True),
+        timetable.ZTMDepartureDataReading(dt=NOW + timedelta(minutes=5)),
+    ]
+    entity._update_departure_info(rows, NOW)
+    attrs = entity.extra_state_attributes
+    assert attrs["Line, Type"] == "Regional rail"
+    assert attrs["Line, Operator"] == "Test operator"
+    assert attrs["Line, Transport Mode"] == "REGIONAL_RAIL"
+    assert attrs["Upcoming, Transitous Route ID"] == "test_route"
+    assert attrs["Upcoming, Wheelchair Accessible"] is True
+    assert "Next 1, Wheelchair Accessible" not in attrs
+    assert "Upcoming, Brigade" not in attrs
+    assert "Upcoming, Route ID" not in attrs
+    assert "Stop, Street ID" not in attrs
+    assert "Line, Full Timetable" not in attrs
+    assert attrs["Stop, ID"] == "1234"
+    entity._set_no_departures()
+    assert "Upcoming, Transitous Route ID" not in entity.extra_state_attributes
+    assert "Upcoming, Brigade" not in entity.extra_state_attributes
+    assert "Note" not in entity.extra_state_attributes
+    assert entity.extra_state_attributes["Timetable, Provider"] == "Transitous"
+    scheduled.device_per_stop = True
+    scheduled.data.departures = rows
+    info = entities.device_info("151", scheduled)
+    assert info["manufacturer"] == "Test operator"
+    assert info["configuration_url"] is None
+    assert info["model"] == "Regional rail"
+    assert info["identifiers"] == {("ztm_warsaw", "line_151_1234_01")}
+
+
 async def test_upgrade_retires_vehicles_but_keeps_stops_and_customizations(monkeypatch, scheduled):
     hass = MagicMock(data={})
     entry = MagicMock(options={"show_vehicles": True})
@@ -280,3 +319,112 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     assert [row.line for row in result.departures] == [line]
     assert fetch.await_args.args[2]["stopId"] == ident
     assert ("exactRadius" in fetch.await_args.args[2]) is not station
+
+
+async def test_same_line_from_multiple_operators_is_never_merged(monkeypatch):
+    search = picker.Picker()
+    search.stop = STOP
+    rows = tuple(api.Departure("test", str(i), line, destination, NOW, None, False,
+                               agency_name=name, agency_id=ident)
+                 for i, (line, destination, name, ident) in enumerate([
+                     ("1", "A", "Operator", "a"), ("1", "B", "Operator", "b"),
+                     ("1", "C", None, None), ("1", "D", "Operator", "a"),
+                     ("2", "E", None, "c"), ("3", "F", "Other", None),
+                 ]))
+    page = api.BoardPage(rows, None)
+    fetch = AsyncMock(return_value=page)
+    monkeypatch.setattr(picker, "schedule", fetch)
+    await search.refresh(None)
+    assert len(search.lines) == 4
+    choices = {operator: key for key, (_, operator) in search.routes.items()}
+    assert search.lines[choices["id:a"]] == "1 → A, D · Operator (id:a)"
+    assert search.lines[choices["id:b"]] == "1 → B · Operator (id:b)"
+    assert search.lines["2"] == "2 → E · c"
+    assert search.lines["3"] == "3 → F · Other"
+    assert picker.stop_data(STOP, "1", "id:a")["transitous"]["operator"] == "id:a"
+    assert {d.headsign for d in timetable.line_departures(page, "1", "id:a")} == {"A", "D"}
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.line_departures(page, "1", "id:missing")
+    with pytest.raises(api.TransitousError, match="Multiple operators"):
+        timetable.readings(page, "1")
+    assert [r.kierunek for r in timetable.readings(page, "1", "id:b")] == ["B"]
+    fetch.return_value = api.BoardPage(tuple(reversed(rows)), None)
+    await search.refresh(None)
+    assert {operator: key for key, (_, operator) in search.routes.items()} == choices
+
+
+@pytest.mark.parametrize(("subentry_id", "location", "expected"), [
+    ("original", STOP, "id:a"), ("original", None, ""), (None, STOP, ""),
+])
+async def test_runtime_keeps_operator_on_reload(monkeypatch, subentry_id, location, expected):
+    import custom_components.ztm_warsaw as integration
+    from custom_components.ztm_warsaw.entries import StopUnit
+
+    monkeypatch.setattr(integration, "async_stop_location", AsyncMock(return_value=location))
+    monkeypatch.setattr(integration, "ZTMStopCoordinator", MagicMock())
+    unit = StopUnit("test", subentry_id, "", "1234", "01", "151")
+    entry = SimpleNamespace(subentries={"original": SimpleNamespace(data={
+        "transitous": {"operator": "id:a"},
+    })})
+    runtime = await integration._build_stops(None, entry, [unit], None)
+    assert runtime[subentry_id]["client"].operator == expected
+
+
+@pytest.mark.parametrize(("operator", "agency_id", "agency_name", "unresolved"), [
+    ("id:a", None, "A", True),
+    ("id:a", None, None, True),
+    ("id:a", "b", "B", False),
+    ("name:A", "a", "A", True),
+    ("name:A", "b", None, True),
+    ("name:A", "b", "B", False),
+])
+def test_operator_binding_never_confuses_missing_identity_with_no_service(operator, agency_id, agency_name, unresolved):
+    row = api.Departure("test", "trip", "1", "A", NOW, None, False, agency_id=agency_id, agency_name=agency_name)
+    page = api.BoardPage((row,), None)
+    if unresolved:
+        with pytest.raises(api.TransitousError, match="Cannot confirm"):
+            timetable.readings(page, "1", operator)
+    else:
+        assert timetable.readings(page, "1", operator) == []
+    assert timetable.readings(api.BoardPage((), None), "1", operator) == []
+
+
+def test_cancelled_other_operator_does_not_block_legacy_schedule_or_live_board():
+    running = api.Departure("test", "running", "1", "A", NOW, None, False, agency_id="a")
+    cancelled_same = api.Departure("test", "cancelled-a", "1", "A", NOW, None, True, agency_id="a")
+    cancelled_other = api.Departure("test", "cancelled-b", "1", "B", NOW, None, True, agency_id="b")
+    page = api.BoardPage((running, cancelled_same, cancelled_other), None)
+    assert [r.trip_id for r in timetable.readings(page, "1")] == ["running"]
+    assert timetable.line_departures(page, "1") == [running, cancelled_same]
+    assert timetable.line_departures(page, "1", "id:a") == [running, cancelled_same]
+    cancelled = api.BoardPage((cancelled_same, cancelled_other), None)
+    assert timetable.readings(cancelled, "1") == []
+    assert timetable.line_departures(cancelled, "1", "id:a") == [cancelled_same]
+    with pytest.raises(api.TransitousError, match="Multiple operators"):
+        timetable.line_departures(cancelled, "1")
+
+
+def test_saved_name_can_display_a_confirmed_cancellation():
+    cancelled = api.Departure("test", "cancelled", "1", "A", NOW, None, True, agency_name="A")
+    page = api.BoardPage((cancelled,), None)
+    assert timetable.line_departures(page, "1", "name:A") == [cancelled]
+    assert timetable.readings(page, "1", "name:A") == []
+
+
+def test_unconfirmed_active_service_is_not_hidden_by_a_confirmed_cancellation():
+    cancelled = api.Departure("test", "cancelled", "1", "A", NOW, None, True, agency_id="a")
+    unknown = api.Departure("test", "unknown", "1", "A", NOW, None, False, agency_name="A")
+    page = api.BoardPage((cancelled, unknown), None)
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.line_departures(page, "1", "id:a")
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.readings(page, "1", "id:a")
+
+
+async def test_unconfirmed_operator_is_a_diagnostic_refresh_error(scheduled, monkeypatch):
+    scheduled.client = timetable.TransitousSource(None, STOP, "151", "id:a")
+    row = api.Departure("test", "trip", "151", "A", NOW, None, False, agency_name="A")
+    monkeypatch.setattr(timetable, "schedule", AsyncMock(return_value=api.BoardPage((row,), None)))
+    with pytest.raises(coordinator.UpdateFailed, match="Cannot confirm the saved operator"):
+        await scheduled._fetch()
+    assert scheduled.api_error

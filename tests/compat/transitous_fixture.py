@@ -20,6 +20,7 @@ async def respond(_hass, url, params):
         "stopTimes": [{
             "place": {**PLACE, "scheduledDeparture": stamp.isoformat()},
             "routeShortName": "151", "headsign": "Test destination", "tripId": "synthetic",
+            "routeId": "synthetic_route", "agencyName": "Test operator", "agencyId": "synthetic_agency", "mode": "BUS", "wheelchairAccessible": "ACCESSIBLE",
             "pickupDropoffType": "NORMAL", "cancelled": False, "tripCancelled": False, "realTime": False,
         }],
     }
@@ -47,6 +48,7 @@ async def install(hass):
         assert entry.data["api_key"] == ""
         (stop,) = entry.subentries.values()
         assert stop.data["busstop_nr"] == "01"
+        assert stop.data["transitous"]["operator"] == "id:synthetic_agency"
         return entry, f"sensor.line_151_from_{stop.data['busstop_id']}_01"
 
 

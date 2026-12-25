@@ -226,3 +226,20 @@ async def test_board_links_only_a_readable_current_trip(client, case):
         registry.async_get_entity_id.assert_called_once_with("geo_location", "ztm_warsaw", "vehicle_000_TEST")
     else:
         assert "gps" not in rows[0]
+
+
+async def test_ws_respects_operator_binding(client):
+    hass, connection, registry = client
+    entry = registry.async_get.return_value
+    entry.config_entry_id, entry.config_subentry_id = "line", "original"
+    config = hass.config_entries.async_get_entry.return_value
+    unit = {"client": timetable.TransitousSource(hass, POLE, "000", "id:b")}
+    config.runtime_data = {"units": {"original": unit}}
+    rows = tuple(api.Departure("test", name, "000", name, datetime.now(UTC), None, False, agency_id=name)
+                 for name in ("a", "b"))
+    hass.data[card._CACHE].get.return_value = api.BoardPage(rows, None), 0
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    assert [row["trip"] for row in connection.send_result.call_args.args[1]["rows"]] == ["b"]
+    unit["client"] = timetable.TransitousSource(hass, POLE, "000")
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    connection.send_error.assert_called_once()

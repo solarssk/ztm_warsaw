@@ -109,7 +109,7 @@ export function sources(hass) {
     if (platform && platform !== "ztm_warsaw") continue;
     const stop = a["Stop, ID"] + "/" + a["Stop, Number"];
     const name = [a["Stop, Name"] || a["Stop, ID"], poleLabel(a)].filter(Boolean).join(" ");
-    result.push({ id, stop, name, line: a["Line, Number"] });
+    result.push({ id, stop, name, line: a["Line, Number"], operator: a["Line, Operator"] });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name) || String(a.line).localeCompare(String(b.line), undefined, { numeric: true }));
 }
@@ -175,7 +175,6 @@ function chooseDisplay(value, mode) {
 
 function hiddenField(name, data) {
   if (name === "detail_direction") return data.detail_count === 0 || data.direction !== "*";
-  if (name === "detail_accessibility") return !data.realtime;
   if (name === "detail_no_gps") return !data.detail_map;
   if (name === "tile_stop") return data.display !== "large";
   if (name === "icons") return data.display === "small";
@@ -268,7 +267,7 @@ class ZtmEditor extends HTMLElement {
       { name: "navigation_path", selector: { navigation: {} } },
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
-      select("entities", lines.map(s => ({ value: s.id, label: this.stops.length === 1 ? String(s.line) : s.line + " · " + s.name })), true),
+      select("entities", lines.map(s => ({ value: s.id, label: [s.line, this.stops.length === 1 ? "" : s.name, s.operator].filter(Boolean).join(" · ") })), true),
       select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
       { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
       { name:"detail_count", selector:{ number:{ min:0, max:5, step:1, mode:"box" } } },
@@ -388,7 +387,7 @@ function sensorRows(entity, sensor, now) {
     if (!Number.isFinite(at) || at < previous) continue;
     previous = at;
     if (at >= now) {
-      rows.push({ entity, line, at, headsign: attrs[label + ", Headsign"] || "" });
+      rows.push({ entity, line, at, headsign: attrs[label + ", Headsign"] || "", ...(attrs[label + ", Wheelchair Accessible"] === true ? {accessible:true} : {}) });
     }
   }
   return rows;
@@ -413,7 +412,7 @@ function coversToday({state, attributes}, now, tomorrow) {
   const keys = Object.keys(attributes);
   for (const label of ["Next 1", "Next 2", "Next 3"]) {
     if (!keys.some(key => key.startsWith(label + ","))) {
-      return attributes["Upcoming, Departure Day"] === "today" && "Upcoming, Route ID" in attributes;
+      return attributes["Upcoming, Departure Day"] === "today" && ("Upcoming, Route ID" in attributes || attributes["Timetable, Provider"] === "Transitous");
     }
     const at = nextInstant(first, attributes, label, previous);
     if (!Number.isFinite(at) || at < previous) return false;
@@ -483,12 +482,25 @@ function attribution() {
   return credits;
 }
 
-function lineCode(line) {
+const modeCodes = new Map([
+  ["TRAM", "T"], ["SUBWAY", "M"], ["SUBURBAN", "S"],
+  ["REGIONAL_RAIL", "R"], ["REGIONAL_FAST_RAIL", "R"], ["LONG_DISTANCE", "R"],
+  ["HIGHSPEED_RAIL", "R"], ["RAIL", "R"], ["NIGHT_RAIL", "R"],
+]);
+
+function legacyLineCode(line) {
   if (line === "WKD") return line;
   if (/^R/i.test(line) && !/^RE?\d{1,3}$/i.test(line)) return "default";
   if (/^\d{1,2}$/.test(line)) return "T";
   if (/^\d{3}$/.test(line) && !"45789".includes(line[0])) return "default";
   return line[0].toUpperCase();
+}
+
+function lineCode(line, mode) {
+  const code = modeCodes.get(mode);
+  if (code) return line === "WKD" && ["S", "R"].includes(code) ? "WKD" : code;
+  if (mode === "BUS" && (/^\d{1,2}$/.test(line) || /^[MSTR]/i.test(line) || line === "WKD")) return "default";
+  return legacyLineCode(line);
 }
 
 let formatters = {};
@@ -524,7 +536,7 @@ function tomorrowLabel(language) {
   return formatters.tomorrow;
 }
 
-function departureTime(row, now, language, showPlan, t) {
+function departureTime(row, now, language, showPlan, t, config = {}) {
   const { at, planned, live, cancelled } = row;
   const minutes = Math.ceil((at - now) / 60000);
   const tomorrow = localDate(at) !== localDate(now);
@@ -539,7 +551,7 @@ function departureTime(row, now, language, showPlan, t) {
     times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
   }
   if (tomorrow && (!showDay || cancelled)) times.append(element("span", "day", label));
-  times.append(element(cancelled ? "s" : "span", "clock", clock(at)));
+  times.append(element(cancelled ? "s" : "span", "clock", clock(at)), ...accessIcon(row, config, t));
   const heading = cancelled ? element("span", "cancelled", t.cancelled) : element("span", "ztm-time", primary);
   trip.append(heading, times);
   return trip;
@@ -558,6 +570,7 @@ const styles = `
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
     .stop { font-size:18px; font-weight:550; line-height:1.35; }
+    .row-access { flex:none; color:var(--secondary-text-color); --mdc-icon-size:16px; }
     .stop .wheelchair { margin-inline-start:auto; color:var(--primary-color); }
     .stop ha-icon, .no-pin ha-icon { color:var(--secondary-text-color); --mdc-icon-size:22px; flex:none; }
     .detail-timing, .next-times, .vehicle-info { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; }
@@ -992,6 +1005,15 @@ function vehicleDetails(pin, t) {
   return facts;
 }
 
+function accessIcon(row, config, t) {
+  if (!config.detail_accessibility || !row.accessible || row.cancelled) return [];
+  const access = element("ha-icon", "row-access");
+  access.icon = "mdi:wheelchair-accessibility";
+  access.role = "img";
+  access.title = access.ariaLabel = t.accessible;
+  return [access];
+}
+
 function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   const box = element("div", "details");
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
@@ -1116,10 +1138,10 @@ function tileOrigin(attrs) {
   return [origin];
 }
 
-function tileBadge(view, line, config, large) {
+function tileBadge(view, line, config, large, transportMode) {
   const { badge, icon } = view;
-  const code = lineCode(line);
-  const signature = [line, config.colors, config.icons, large].join();
+  const code = lineCode(line, transportMode);
+  const signature = [line, config.colors, config.icons, large, code].join();
   if (signature === view.badgeKey) return;
   view.badgeKey = signature;
   view.gps = undefined;
@@ -1626,7 +1648,7 @@ class ZtmWarsawCard extends HTMLElement {
     const mode = large ? "tile-button large" : "tile-button";
     button.className = row ? mode : mode + " empty";
     button.disabled = !row && !this.config.navigation_path;
-    tileBadge(view, line, this.config, large);
+    tileBadge(view, line, this.config, large, attrs?.["Line, Transport Mode"]);
     if (!row) {
       markVehicle(view, null, t);
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
@@ -1638,7 +1660,13 @@ class ZtmWarsawCard extends HTMLElement {
     const heading = view.heading ??= element("span", "tile-heading");
     const pin = this.config.show_gps && mapPin(this._hass, row, now);
     markVehicle(view, pin, t);
-    reconcile(heading, [direction]);
+    const accessible = Boolean(this.config.detail_accessibility && row.accessible && !row.cancelled);
+    if (accessible !== view.hasAccess || t.accessible !== view.accessLabel) {
+      view.hasAccess = accessible;
+      view.accessLabel = t.accessible;
+      view.access = accessIcon(row, this.config, t);
+    }
+    reconcile(heading, [direction, ...view.access]);
     const origin = large && this.config.tile_stop ? tileOrigin(attrs) : [];
     const timing = tileTiming(row, now, this._hass, this.config, t, large);
     reconcile(button, [badge, ...origin, heading, ...timing]);
@@ -1676,11 +1704,18 @@ class ZtmWarsawCard extends HTMLElement {
     const className = last ? "ztm-entry last" : "ztm-entry";
     if (button.className !== className) button.className = className;
     const { colors, icons, show_plan: plan } = this.config;
+    const code = lineCode(row.line, this._hass.states[row.entity]?.attributes?.["Line, Transport Mode"]);
+    if (view.code !== code) {
+      view.code = code;
+      view.color = codeToColor[code] ?? codeToColor.default;
+      icon.icon = codeToIcon[code] ?? codeToIcon.default;
+      view.colors = undefined;
+    }
     const minutes = Math.ceil((row.at - now) / 60000);
-    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan]);
+    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
     if (signature !== view.signature) {
       view.signature = signature;
-      view.time = departureTime(row, now, this._hass.language, plan, t);
+      view.time = departureTime(row, now, this._hass.language, plan, t, this.config);
     }
     markVehicle(view, pin, t);
     if (view.colors !== colors) {

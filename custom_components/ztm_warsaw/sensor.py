@@ -35,6 +35,8 @@ from .gps import gps_feed
 from .vehicles import feed_for
 from .models import ZTMDepartureDataReading, WARSAW, in_swap_window, next_swap_boundary, next_warsaw_midnight
 
+FULL_TIMETABLE = "Line, Full Timetable"
+
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0  # the entities only read what their coordinator fetched: nothing to limit
@@ -76,13 +78,19 @@ def _stop_attributes(stop_info: dict[str, Any]) -> dict[str, Any]:
     return {name: stop_info.get(key, NOT_AVAILABLE) for name, key in _STOP_ATTRIBUTES.items()}
 
 
-def _departure_attrs(label: str, dep: ZTMDepartureDataReading, day: str, time_str: str | None = None) -> dict[str, Any]:
+def _departure_attrs(label: str, dep: ZTMDepartureDataReading, day: str, time_str: str | None = None, *, transitous: bool = False) -> dict[str, Any]:
     """The attributes of one departure under ``label`` ("Upcoming" or "Next 1" ...)."""
     attrs = {f"{label}, Headsign": getattr(dep, "kierunek", NOT_AVAILABLE), f"{label}, Departure Day": day}
     if time_str is not None:
         attrs[f"{label}, Departure Time"] = time_str
-    attrs[f"{label}, Route ID"] = getattr(dep, "trasa", NOT_AVAILABLE)
-    attrs[f"{label}, Brigade"] = getattr(dep, "brygada", NOT_AVAILABLE)
+    if transitous:
+        if dep.route_id:
+            attrs[f"{label}, Transitous Route ID"] = dep.route_id
+        if dep.wheelchair_confirmed:
+            attrs[f"{label}, Wheelchair Accessible"] = True
+    else:
+        attrs[f"{label}, Route ID"] = getattr(dep, "trasa", NOT_AVAILABLE)
+        attrs[f"{label}, Brigade"] = getattr(dep, "brygada", NOT_AVAILABLE)
     return attrs
 
 
@@ -104,7 +112,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
             "Line, Number": self._line,
             "Line, Type": get_line_type(self._line),
             "Line, Timezone": TIMEZONE,
-            "Line, Full Timetable": f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(self._line))}",
+            FULL_TIMETABLE: f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(self._line))}",
             "Stop, ID": self._stop_id,
             "Stop, Number": self._stop_number,
         }
@@ -124,6 +132,22 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._last_coordinator_update: datetime | None = None
         self._written_available: bool | None = None
         self._written_attributes: dict[str, Any] | None = None
+
+    def _source_attributes(self, current: ZTMDepartureDataReading | None = None) -> None:
+        """Suppress retired city-only fields without changing the legacy stop identity."""
+        if not isinstance(self.coordinator.client, TransitousSource):
+            return
+        for key in ("Stop, Street ID", "Stop, Direction", "Stop, Effective From",
+                    "Upcoming, Route ID", "Upcoming, Brigade", FULL_TIMETABLE, "Note"):
+            self._attributes.pop(key, None)
+        self._attributes["Timetable, Provider"] = "Transitous"
+        if current is None:
+            return
+        if current.agency_name:
+            self._attributes["Line, Operator"] = current.agency_name
+        if current.mode:
+            self._attributes["Line, Transport Mode"] = current.mode
+            self._attributes["Line, Type"] = get_line_type(self._line, current.mode)
 
     def _get_stop_info(self) -> dict[str, Any]:
         """The stop's record from the coordinator (see ``ZtmStopEntity``)."""
@@ -245,7 +269,8 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._attributes["Stop, Timezone"] = TIMEZONE
         self._attributes[ATTR_ATTRIBUTION] = _attribution()
         self._add_walking_time()
-        self._attributes.update(_departure_attrs("Upcoming", current, _friendly_day(current.moment, now)))
+        self._attributes.update(_departure_attrs("Upcoming", current, _friendly_day(current.moment, now), transitous=isinstance(self.coordinator.client, TransitousSource)))
+        self._source_attributes(current)
 
         # Add information about next departures
         for seq, dep in enumerate(future_departures[1:self._max_departures + 1], start=1):
@@ -254,7 +279,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
                     self._attributes[f"Next {seq}, Departure Timestamp"] = dep.moment.isoformat()
                 local_dt = dep.moment.astimezone(WARSAW)
                 self._attributes.update(
-                    _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"))
+                    _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"), transitous=isinstance(self.coordinator.client, TransitousSource))
                 )
             except Exception as e:
                 _LOGGER.warning("Failed to process departure %d for %s: %s", seq, self.entity_id, e)
@@ -270,7 +295,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._cancel_scheduled_update()
 
         self._attributes = dict(self._base_attrs)
-        self._attributes["Line, Full Timetable"] = _timetable_url(self._line)
+        self._attributes[FULL_TIMETABLE] = _timetable_url(self._line)
 
         stop_info = self._get_stop_info()
         self._attributes.update(_stop_attributes(stop_info))
@@ -284,6 +309,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._attributes["Note"] = "No upcoming schedule available. Please verify on wtp.waw.pl or call 19115."
         self._attributes[ATTR_ATTRIBUTION] = _attribution()
         self._add_walking_time()  # also when every departure left is sooner than the walking time
+        self._source_attributes()
         self._next_departure = None
 
     async def async_will_remove_from_hass(self) -> None:
@@ -387,7 +413,7 @@ class ZTMNextDepartureSensor(ZtmStopEntity, SensorEntity):
         """The headsign, the day, the route and the brigade of the departure (nothing without one)."""
         if self._departure is None:
             return {ATTR_ATTRIBUTION: _attribution()}
-        attrs = _departure_attrs("", self._departure, _friendly_day(self._departure.moment, dt_util.utcnow()))
+        attrs = _departure_attrs("", self._departure, _friendly_day(self._departure.moment, dt_util.utcnow()), transitous=isinstance(self.coordinator.client, TransitousSource))
         attrs = {name.removeprefix(", "): value for name, value in attrs.items()}  # "Headsign", "Departure Day" ...
         attrs[ATTR_ATTRIBUTION] = _attribution()
         return attrs

@@ -17,6 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import ZTMStopCoordinator
 from .models import WARSAW
+from .timetable import TransitousSource
 from .utils import get_line_type
 
 
@@ -59,14 +60,22 @@ def device_info(line: str, coordinator: ZTMStopCoordinator | None = None) -> Dev
         # Named like the line's device: the entities' names ("from <stop>") follow the device's name, which gives the same
         # names and entity IDs as before. The devices of the stops are told apart by the subentry they are listed under.
         identifier = f"line_{line}_{coordinator.stop_id}_{coordinator.stop_nr}"
-    return {
-        "identifiers": {(DOMAIN, identifier)},
-        "name": name,
-        "manufacturer": "Zarząd Transportu Miejskiego",
-        "entry_type": DeviceEntryType.SERVICE,
-        "model": get_line_type(line),
-        "configuration_url": timetable_url(line),
-    }
+    manufacturer = "Zarząd Transportu Miejskiego"
+    model = get_line_type(line)
+    url: str | None = timetable_url(line)
+    if coordinator is not None and isinstance(coordinator.client, TransitousSource):
+        departure = next(iter(coordinator.data.departures), None) if coordinator.data else None
+        manufacturer = departure.agency_name if departure and departure.agency_name else "Transitous"
+        model = get_line_type(line, departure.mode if departure else None)
+        url = None
+    return DeviceInfo(
+        identifiers={(DOMAIN, identifier)},
+        name=name,
+        manufacturer=manufacturer,
+        entry_type=DeviceEntryType.SERVICE,
+        model=model,
+        configuration_url=url,
+    )
 
 
 
