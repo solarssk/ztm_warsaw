@@ -51,3 +51,19 @@ def test_add_stop_does_not_repeat_the_initial_line_picker(language):
     add_stop = data["config_subentries"]["stop"]["step"]["search"]["description"]
     assert add_stop
     assert add_stop != data["config"]["step"]["search"]["description"]
+
+
+@pytest.mark.parametrize("language", ["en", *LANGUAGES])
+def test_config_subentries_use_entry_type_instead_of_the_removed_title(language):
+    """Hassfest expects the localized entry type, not a duplicate flow title."""
+    data = json.loads((DIR / f"{language}.json").read_text())
+    assert "title" not in data["config"]
+    for entry in data["config_subentries"].values():
+        assert "title" not in entry
+        assert entry["entry_type"]
+
+
+def test_manifest_has_the_public_transport_marketplace_category():
+    """The Marketplace can show the integration under public transport."""
+    manifest = json.loads((DIR.parent / "manifest.json").read_text())
+    assert manifest["categories"] == ["vehicles_transport.public_transport"]

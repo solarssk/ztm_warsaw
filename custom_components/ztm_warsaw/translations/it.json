@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Fermata",
       "initiate_flow": {
         "user": "Aggiungi fermata",
         "reconfigure": "Riconfigura fermata"

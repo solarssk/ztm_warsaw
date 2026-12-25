@@ -17,6 +17,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Added
 
+- **Marketplace category**: Find Warsaw Public Transport under Public transport.
 - **Wheelchair access**: Look for the wheelchair symbol in trip details when the timetable lists a departure as accessible.
 - **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
 - **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.

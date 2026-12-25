@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Остановка",
       "initiate_flow": {
         "user": "Добавить остановку",
         "reconfigure": "Изменить настройки остановки"
