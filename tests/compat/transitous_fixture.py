@@ -20,6 +20,7 @@ async def respond(_hass, url, params):
         "stopTimes": [{
             "place": {**PLACE, "scheduledDeparture": stamp.isoformat()},
             "routeShortName": "151", "headsign": "Test destination", "tripId": "synthetic",
+            "routeId": "synthetic_route", "agencyName": "Test operator", "mode": "BUS", "wheelchairAccessible": "ACCESSIBLE",
             "pickupDropoffType": "NORMAL", "cancelled": False, "tripCancelled": False, "realTime": False,
         }],
     }
