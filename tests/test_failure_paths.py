@@ -28,6 +28,8 @@ def test_readings_skip_malformed_entries_without_losing_valid_departure(monkeypa
 
 def test_log_context_is_safe_with_invalid_and_extra_parameters():
     assert client._sanitize_params(None) == {}
+    assert client._sanitize_params({"busstopId": "1234"}) == {"busstopId": "1234"}
+    assert client._ctx(stop_id="1234") == "stop_id=1234"
     params = {"busstopId": "1234", "busstopNr": "01", "line": "15\n1", "apikey": "test-key"}
     assert client._ctx(params) == "stop_id=1234, stop_nr=01, line=15*1"
     assert client._ctx(params, line="151") == "stop_id=1234, stop_nr=01, line=151"
@@ -186,3 +188,92 @@ async def test_fleet_failure_and_no_wanted_vehicles_are_safe(city_client):
     assert feed._vehicles == {}
     feed._notify.assert_called_once()
     feed._fetch.assert_not_awaited()
+
+
+async def test_cached_stop_alias_is_not_overwritten(city_client):
+    info = {"nazwa_zespolu": "Test", "stop_name": "Existing"}
+    city_client._catalogue.find = AsyncMock(return_value=(True, info))
+    assert await city_client.get_stop_name() == info
+
+
+def test_removed_entry_is_not_required_for_duplicate_repair_cleanup(monkeypatch):
+    from custom_components import ztm_warsaw as integration
+
+    hass = MagicMock()
+    hass.config_entries.async_entries.return_value = []
+    entry = MagicMock(entry_id="synthetic")
+    monkeypatch.setattr(integration, "stop_key", lambda _: ("1234", "01", "151"))
+    delete = MagicMock()
+    monkeypatch.setattr(integration.ir, "async_delete_issue", delete)
+    integration._update_duplicate_issue(hass, entry)
+    delete.assert_called_once_with(hass, "ztm_warsaw", "duplicate_synthetic")
+
+
+def test_unloading_unattached_marker_leaves_no_task_behind():
+    hass = MagicMock()
+    layers = geo_location.MapLayers(hass)
+    layers._markers[("1234", "01")] = ("test", SimpleNamespace(hass=None))
+    layers.refresh = MagicMock()
+    layers.drop_entry("test")
+    assert layers._markers == {}
+    hass.async_create_task.assert_not_called()
+    layers.refresh.assert_called_once()
+
+
+def test_migration_does_not_transfer_device_preferences_to_itself(monkeypatch):
+    from custom_components.ztm_warsaw import migration
+
+    hass = MagicMock()
+    registry, devices = MagicMock(), MagicMock()
+    devices.async_get_or_create.return_value = SimpleNamespace(id="new")
+    monkeypatch.setattr(migration.er, "async_get", lambda _: registry)
+    monkeypatch.setattr(migration.dr, "async_get", lambda _: devices)
+    monkeypatch.setattr(migration.er, "async_entries_for_config_entry", lambda *_: [
+        SimpleNamespace(entity_id="sensor.test", device_id="new"),
+    ])
+    carry = MagicMock()
+    monkeypatch.setattr(migration, "_carry_over", carry)
+    assert migration._move_entities_and_devices(
+        hass, SimpleNamespace(entry_id="parent"), "151", [SimpleNamespace(entry_id="old")],
+        {"old": "stop"}, {"old": SimpleNamespace(stop_id="1234", stop_nr="01")},
+    ) == set()
+    carry.assert_not_called()
+    registry.async_update_entity.assert_called_once_with(
+        "sensor.test", config_entry_id="parent", config_subentry_id="stop", device_id="new",
+    )
+
+
+def test_diagnostics_and_next_departure_when_no_timetable(monkeypatch):
+    c = MagicMock(data=None, walking_minutes=0)
+    c.upcoming.return_value = []
+    diag = sensor.ZTMLastUpdateSensor(c, "151", "1234", "01")
+    assert diag.extra_state_attributes["Number of fetched departures"] == 0
+    entity = sensor.ZTMNextDepartureSensor(c, "151", "1234", "01", 1)
+    track = MagicMock()
+    monkeypatch.setattr(sensor, "async_track_point_in_time", track)
+    entity._refresh()
+    assert entity.native_value is None
+    track.assert_not_called()
+
+
+def test_retired_distance_sensor_preserves_user_disabled_preference(monkeypatch):
+    registry = MagicMock()
+    disabled = SimpleNamespace(
+        domain="sensor", platform="ztm_warsaw", unique_id="test_vehicle_distance",
+        entity_id="sensor.test_vehicle_distance", name=None, icon=None,
+        disabled_by=sensor.er.RegistryEntryDisabler.USER,
+    )
+    monkeypatch.setattr(sensor.er, "async_get", lambda _: registry)
+    monkeypatch.setattr(sensor.er, "async_entries_for_config_entry", lambda *_: [disabled])
+    sensor._retire_distance_sensors(MagicMock(), MagicMock())
+    registry.async_remove.assert_not_called()
+    registry.async_update_entity.assert_not_called()
+
+
+def test_distinct_legacy_keys_do_not_share_a_feed(city_client):
+    hass = MagicMock(data={})
+    different = client.ZTMStopClient(MagicMock(), "another.test.token", "1234", "01", "151")
+    first = vehicles.feed_for(hass, city_client)
+    second = vehicles.feed_for(hass, different)
+    assert first is not second
+    assert vehicles.feed_for(hass, city_client) is first
