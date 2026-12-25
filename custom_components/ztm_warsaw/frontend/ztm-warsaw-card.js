@@ -482,11 +482,11 @@ function attribution() {
   return credits;
 }
 
-const modeCodes = {
-  TRAM: "T", SUBWAY: "M", SUBURBAN: "S",
-  REGIONAL_RAIL: "R", REGIONAL_FAST_RAIL: "R", LONG_DISTANCE: "R",
-  HIGHSPEED_RAIL: "R", RAIL: "R",
-};
+const modeCodes = new Map([
+  ["TRAM", "T"], ["SUBWAY", "M"], ["SUBURBAN", "S"],
+  ["REGIONAL_RAIL", "R"], ["REGIONAL_FAST_RAIL", "R"], ["LONG_DISTANCE", "R"],
+  ["HIGHSPEED_RAIL", "R"], ["RAIL", "R"],
+]);
 
 function legacyLineCode(line) {
   if (line === "WKD") return line;
@@ -497,7 +497,7 @@ function legacyLineCode(line) {
 }
 
 function lineCode(line, mode) {
-  const code = Object.prototype.hasOwnProperty.call(modeCodes, mode) ? modeCodes[mode] : undefined;
+  const code = modeCodes.get(mode);
   if (code) return line === "WKD" && ["S", "R"].includes(code) ? "WKD" : code;
   if (mode === "BUS" && (/^\d{1,2}$/.test(line) || /^[MSTR]/i.test(line) || line === "WKD")) return "default";
   return legacyLineCode(line);
