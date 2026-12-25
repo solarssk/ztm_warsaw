@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Przystanek",
       "initiate_flow": {
         "user": "Dodaj przystanek",
         "reconfigure": "Zmień ustawienia przystanku"

@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Arrêt",
       "initiate_flow": {
         "user": "Ajouter un arrêt",
         "reconfigure": "Reconfigurer l’arrêt"

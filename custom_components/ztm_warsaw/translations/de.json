@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Haltestelle",
       "initiate_flow": {
         "user": "Haltestelle hinzufügen",
         "reconfigure": "Haltestelle neu konfigurieren"

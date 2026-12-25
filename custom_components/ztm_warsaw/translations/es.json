@@ -370,7 +370,6 @@
   },
   "config_subentries": {
     "stop": {
-      "title": "Parada",
       "initiate_flow": {
         "user": "Añadir parada",
         "reconfigure": "Reconfigurar parada"
