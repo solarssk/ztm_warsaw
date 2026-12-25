@@ -23,6 +23,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
 - **Departure tile**: Choose a small or large tile, highlight the countdown or clock and tap to open a dashboard view.
 - **Trip details**: Tap a departure to compare times and see the vehicle on a map when its GPS position is confirmed.
+- **Vehicle GPS**: Choose map pins and distance to the next scheduled vehicle separately in each line’s settings.
+- **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.
+- **Live departures**: See delays, early departures and cancellations automatically while the card is visible.
 
 ### Changed
 
@@ -44,15 +47,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 - **Later departures**: The card keeps later scheduled departures when predictions cover only the first few trips.
 - **Clock changes**: Each later departure now has a timestamp so you can tell the two autumn hours apart.
 - **Daily status**: The status shows when today’s service ends even if tomorrow’s timetable is already available.
-
 - **Timetables without a key**: Use Transitous for stops, scheduled departures and tomorrow’s calendar without a city API token.
-
-### Added
-
-- **Vehicle GPS**: Choose map pins and distance to the next scheduled vehicle separately in each line’s settings.
-
-- **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.
-- **Live departures**: See delays, early departures and cancellations automatically while the card is visible.
 
 ## [1.2.1] - 2026-11-04
 
