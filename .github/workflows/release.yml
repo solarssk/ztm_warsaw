@@ -1,23 +1,24 @@
 name: Release
 
-# A new version reaches users without a hand-made tag. When CI succeeds on main and the
+# A new version reaches users without a hand-made tag. When CI succeeds on the version's release branch and the
 # version in custom_components/ztm_warsaw/manifest.json has no tag yet, this workflow (called
 # from the last job of ci.yml) tags that commit and creates the GitHub Release:
-#   - a beta (X.Y.ZbN) is published at once as a pre-release;
-#   - a stable version (X.Y.Z) is only a DRAFT: publishing it is a decision the maintainer takes
+#   - a beta (X.Y.ZbN) from release/vX.Y.ZbN is published at once as a pre-release;
+#   - a stable version (X.Y.Z) from main is only a DRAFT: publishing it is a decision the maintainer takes
 #     by hand. HACS offers an update only for a published Release.
 #
 # To release:
 #   1. In one pull request, set "version" in custom_components/ztm_warsaw/manifest.json
 #      and move the notes under a "## [X.Y.Z]" heading in CHANGELOG.md (a beta,
-#      X.Y.ZbN, takes its notes from "## [Unreleased]"). Merge it.
-#   2. CI runs on main; when every job has succeeded, the "Release" job of ci.yml calls this
+#      X.Y.ZbN, takes its notes from "## [Unreleased]"). Merge it into the development branch
+#      and create release/vX.Y.ZbN for a beta, or merge into main for a stable version.
+#   2. CI runs on the version's release branch; when every job has succeeded, the "Release" job of ci.yml calls this
 #      workflow, which checks, and creates the Release only if all pass:
 #        - the tag is "v" + the manifest.json version and CHANGELOG.md has real notes
 #          for it (scripts/release_check.py, which also writes the notes);
-#        - the commit is in the first-parent history of main (the merge commit, not a commit of
-#          the merged branch) and the CI checks listed in scripts/release_preflight.py succeeded
-#          on it in the push run of ci.yml on main (checks of its pull request do not count),
+#        - the commit is in the first-parent history of the required branch (the tested branch commit, not a side commit
+#          of a merged branch) and the CI checks listed in scripts/release_preflight.py succeeded
+#          on it in the push run of ci.yml on that branch (checks of its pull request do not count),
 #          among them HACS validation, which is not required to merge.
 #      The Release carries the integration as ztm_warsaw.zip and its Sigstore signature
 #      bundle ztm_warsaw.zip.sigstore.json (keyless, signed by this workflow), so a
@@ -115,20 +116,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
+          branch="$(python3 -c 'import os; from scripts.release_preflight import release_branch; print(release_branch(os.environ["TAG"]))')"
+          if [[ "$REF_TYPE" != "tag" && "$REF_NAME" != "$branch" ]]; then
+            echo "Release version is not allowed on this branch." >&2
+            exit 1
+          fi
+          git rev-list --first-parent "refs/remotes/origin/$branch" > "${RUNNER_TEMP}/mainline.txt"
           gh api --paginate "repos/${REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
             --jq '.check_runs[] | {id, name, status, conclusion, app: .app.slug, check_suite: .check_suite.id}' \
             > "${RUNNER_TEMP}/check-runs.jsonl"
-          # Which of those check suites were the push run of ci.yml on main for this commit.
-          gh api --paginate "repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=push&branch=main&per_page=100" \
+          # Which of those check suites were the push run of ci.yml on the required branch for this commit.
+          gh api --paginate "repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=push&branch=${branch}&per_page=100" \
             --jq '.workflow_runs[] | {id, check_suite_id, event, head_branch, head_sha}' \
             > "${RUNNER_TEMP}/workflow-runs.jsonl"
 
-      - name: List the first-parent history of main
-        run: git rev-list --first-parent origin/main > "${RUNNER_TEMP}/mainline.txt"
-
-      - name: Require a mainline commit whose CI checks succeeded
-        run: python3 scripts/release_preflight.py "${RUNNER_TEMP}/check-runs.jsonl" "${RUNNER_TEMP}/workflow-runs.jsonl" "${RUNNER_TEMP}/mainline.txt" "$GITHUB_SHA"
+      - name: Require a release branch commit whose CI checks succeeded
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: python3 scripts/release_preflight.py "${RUNNER_TEMP}/check-runs.jsonl" "${RUNNER_TEMP}/workflow-runs.jsonl" "${RUNNER_TEMP}/mainline.txt" "$GITHUB_SHA" "$TAG"
 
       - name: Pack the integration
         run: |
@@ -150,7 +160,7 @@ jobs:
           ZIP: ${{ runner.temp }}/ztm_warsaw.zip
         run: |
           set -euo pipefail
-          # A tag pushed by hand exists already; from main the Release creates it, on the commit that was checked.
+          # A tag pushed by hand exists already; from a release branch the Release creates it, on the commit that was checked.
           if [[ "$REF_TYPE" == "tag" ]]; then
             where=(--verify-tag)
           else
@@ -158,7 +168,7 @@ jobs:
           fi
           # A beta is published at once, as a pre-release; a stable version stays a draft for the maintainer to publish.
           if [[ "$TAG" == *b[0-9]* ]]; then
-            gh release create "$TAG" "${where[@]}" --prerelease --title "$TAG" --notes-file "$NOTES_FILE" "$ZIP" "${ZIP}.sigstore.json"
+            gh release create "$TAG" "${where[@]}" --prerelease --latest=false --title "$TAG" --notes-file "$NOTES_FILE" "$ZIP" "${ZIP}.sigstore.json"
           else
             gh release create "$TAG" "${where[@]}" --draft --title "$TAG" --notes-file "$NOTES_FILE" "$ZIP" "${ZIP}.sigstore.json"
           fi

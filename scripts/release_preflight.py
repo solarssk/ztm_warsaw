@@ -1,41 +1,15 @@
-"""Checks that the commit being released is a mainline commit that passed the CI checks that matter.
+"""Require CI provenance and first-parent history for the version's release branch.
 
-Used by .github/workflows/release.yml after a version tag is pushed. The workflow
-saves the first-parent history of main (``git rev-list --first-parent origin/main``,
-one SHA per line) and the check runs of the tagged commit (``gh api
-.../commits/<sha>/check-runs``, one JSON object per line: id, name, status, conclusion,
-app, check suite), the ci.yml workflow runs for that commit (``gh api
-.../actions/workflows/ci.yml/runs?head_sha=<sha>&event=push&branch=main``, one JSON
-object per line: id, check_suite_id, event, head_branch, head_sha), and passes the
-files and the tagged SHA here.
-
-The tagged commit must be in the first-parent history of main: the merge commit of a
-release pull request, or a fast-forwarded one. A commit of the merged branch is an
-ancestor of main too, but it lacks the merge result and the other mainline changes,
-and its pull-request CI runs would satisfy the name-based check below.
-
-Every check in REQUIRED must have completed with ``success``, as reported by the
-GitHub Actions app, inside a check suite of a ci.yml run that was a push to main for
-this very commit. The checks API lists every check run of a commit, whatever started
-it, and a fast-forwarded release commit already carries successful, same-named runs
-of its pull request, so the suite is what proves that CI ran on main; for a check that ran more than once (a re-run) the newest run
-counts. A check from any other app, with the same name, does not count.
-
-REQUIRED is the set of jobs of ci.yml that run on a push to main. It is the branch
-protection list minus "Documentation impact declaration" (that check only runs on
-pull requests, so a merge commit never has it) plus "HACS validation" (not required
-to merge, because it needs the network) and "Compat smoke (minimum Home Assistant)"
-(not required to merge, because it installs an old Home Assistant), both required to
-release. The names are the
-``name:`` of the jobs in ci.yml; a test keeps the two in step.
-
-Messages are built from constants only: the check names below, never text from the
-API.
+Stable versions release from main; beta vX.Y.ZbN releases only from
+release/vX.Y.ZbN. Only successful GitHub Actions checks from a ci.yml push
+on that exact branch and commit count. PR checks and checks from another
+branch never count. For reruns the newest check is authoritative.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -56,11 +30,18 @@ REQUIRED = (
 )
 APP = "github-actions"
 
-MSG_NOT_MAINLINE = "The tagged commit is not on the first-parent line of main (it is a commit of a merged branch, or not on main at all). Tag the merge commit on main."
-MSG_NO_PUSH_RUN = "CI has not run on main for the tagged commit (checks from its pull request do not count). Wait for the push run of ci.yml on main, or re-run it."
-MSG_MISSING = "The tagged commit has no '{name}' check from GitHub Actions. Wait for CI on main to finish, or push the tag on a commit that went through main."
+MSG_NOT_MAINLINE = "The tagged commit is not on the first-parent line of the required release branch. Tag a commit on that branch."
+MSG_NO_PUSH_RUN = "CI has not run on the required release branch for the tagged commit. Wait for its push run of ci.yml, or re-run it."
+MSG_MISSING = "The tagged commit has no '{name}' check from GitHub Actions. Wait for CI on the required release branch to finish."
 MSG_RUNNING = "The '{name}' check on the tagged commit has not finished. Re-run this workflow when it has."
 MSG_FAILED = "The '{name}' check on the tagged commit did not succeed. Fix it (or re-run it if it was a network error) before releasing."
+
+
+def release_branch(tag: str) -> str:
+    """Map a valid release tag to its only allowed branch."""
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+)?", tag):
+        raise ValueError("Invalid release tag")
+    return f"release/{tag}" if "b" in tag else "main"
 
 
 def on_mainline(commit: str, mainline: Iterable[str]) -> bool:
@@ -71,8 +52,8 @@ def on_mainline(commit: str, mainline: Iterable[str]) -> bool:
     return any(line.strip().lower() == wanted for line in mainline)
 
 
-def push_suites(workflow_runs: Iterable[Mapping[str, Any]], commit: str) -> set[int]:
-    """The check suites of the ci.yml runs that were a push to main for ``commit``."""
+def push_suites(workflow_runs: Iterable[Mapping[str, Any]], commit: str, branch: str = "main") -> set[int]:
+    """The check suites of the ci.yml runs that were a push to the required branch for ``commit``."""
     wanted = commit.strip().lower()
     suites: set[int] = set()
     for run in workflow_runs:
@@ -80,7 +61,7 @@ def push_suites(workflow_runs: Iterable[Mapping[str, Any]], commit: str) -> set[
         head_sha = run.get("head_sha")
         if (
             run.get("event") == "push"
-            and run.get("head_branch") == "main"
+            and run.get("head_branch") == branch
             and isinstance(head_sha, str)
             and head_sha.lower() == wanted
             and isinstance(suite, int)
@@ -136,13 +117,18 @@ def read_runs(path: Path) -> list[dict[str, Any]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Check from the four files the workflow gives (check runs, workflow runs, the mainline commits, the commit being released) that the commit is on main and its required CI checks succeeded; 0 if so, 1 with the problems on stderr, 2 for a wrong usage."""
+    """Check branch history and push CI provenance for the commit and release tag."""
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 4:
+    if len(args) != 5:
         print(
-            "usage: release_preflight.py <check-runs.jsonl> <workflow-runs.jsonl> <mainline.txt> <commit-sha>",
+            "usage: release_preflight.py <check-runs.jsonl> <workflow-runs.jsonl> <mainline.txt> <commit-sha> <release-tag>",
             file=sys.stderr,
         )
+        return 2
+    try:
+        branch = release_branch(args[4])
+    except ValueError:
+        print("release-preflight: invalid release tag.", file=sys.stderr)
         return 2
     try:
         runs = read_runs(Path(args[0]))
@@ -152,14 +138,14 @@ def main(argv: list[str] | None = None) -> int:
         print("release-preflight: an input file is missing or not valid.", file=sys.stderr)
         return 1
     commit = args[3]
-    found = problems(runs, push_suites(workflow_runs, commit))
+    found = problems(runs, push_suites(workflow_runs, commit, branch))
     if not on_mainline(commit, mainline):
         found.insert(0, MSG_NOT_MAINLINE)
     if found:
         for problem in found:
             print(f"release-preflight: {problem}", file=sys.stderr)
         return 1
-    print("release-preflight: the tagged commit is on main and every required CI check on it succeeded.")
+    print(f"release-preflight: the tagged commit is on {branch} and every required CI check on it succeeded.")
     return 0
 
 

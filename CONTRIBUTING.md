@@ -159,7 +159,8 @@ CodeRabbit on request) may comment on your pull request; their findings are inpu
 
 - A release is a version in `manifest.json`, its notes in `CHANGELOG.md`, and a tag; the procedure
   is in the header of [`.github/workflows/release.yml`](.github/workflows/release.yml). The
-  workflow prepares a draft GitHub Release, and publishing it by hand is what makes HACS offer it.
+  workflow publishes betas from `release/vX.Y.ZbN` after green push CI, without merging to `main`.
+  Stable versions are prepared as drafts from `main` and only offered by HACS once published by hand.
 - Once a month, run `gh workflow list --all` and check that no workflow shows as
   `disabled_inactivity`. GitHub disables a workflow that has a `schedule:` trigger after 60 days
   without repository activity, and a disabled workflow stops running on pull requests too; this is
