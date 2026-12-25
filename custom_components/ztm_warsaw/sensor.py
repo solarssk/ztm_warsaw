@@ -550,8 +550,7 @@ class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
             moments.append(next_warsaw_midnight(now))
         else:
             moments.append(next_swap_boundary(now))
-        if moments:
-            self._scheduled_unsub = async_track_point_in_time(self.hass, self._wake_up, min(moments))
+        self._scheduled_unsub = async_track_point_in_time(self.hass, self._wake_up, min(moments))
 
     def _cancel_wakeup(self) -> None:
         """Forget the wake-up that is scheduled, if any."""

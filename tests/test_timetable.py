@@ -428,3 +428,17 @@ async def test_unconfirmed_operator_is_a_diagnostic_refresh_error(scheduled, mon
     with pytest.raises(coordinator.UpdateFailed, match="Cannot confirm the saved operator"):
         await scheduled._fetch()
     assert scheduled.api_error
+
+
+def test_holiday_without_departures_keeps_timestamp_unknown_but_status_explains_it(scheduled, monkeypatch):
+    """An empty two-day calendar is not an API failure, nor a fabricated next departure."""
+    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: NOW)
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    entity._apply_coordinator_data(False)
+    status = sensor.ZTMStatusSensor(scheduled, "151", "1234", "01")
+    assert entity.native_value is None
+    assert entity.extra_state_attributes["Upcoming, Headsign"] == "No service"
+    assert entity.extra_state_attributes["Timetable, Provider"] == "Transitous"
+    assert status._compute(NOW) == "no_service_today"
+    scheduled._api_error = True
+    assert status._compute(NOW) == "city_error"
