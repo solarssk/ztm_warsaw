@@ -233,13 +233,13 @@ class VehiclePin(_Pin):
     @property
     def device_info(self) -> DeviceInfo:
         """The device of the vehicles of the line, so that they are listed under it on the integration's page."""
-        return {
-            "identifiers": {(DOMAIN, f"vehicles_{self._line}")},
-            "name": f"Line {self._line}",
-            "manufacturer": "Zarząd Transportu Miejskiego",
-            "entry_type": DeviceEntryType.SERVICE,
-            "model": f"Vehicles on the map ({get_line_type(self._line)})",
-        }
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"vehicles_{self._line}")},
+            name=f"Line {self._line}",
+            manufacturer="Zarząd Transportu Miejskiego",
+            entry_type=DeviceEntryType.SERVICE,
+            model=f"Vehicles on the map ({get_line_type(self._line)})",
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

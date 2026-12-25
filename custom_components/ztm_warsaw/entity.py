@@ -68,14 +68,14 @@ def device_info(line: str, coordinator: ZTMStopCoordinator | None = None) -> Dev
         manufacturer = departure.agency_name if departure and departure.agency_name else "Transitous"
         model = get_line_type(line, departure.mode if departure else None)
         url = None
-    return {
-        "identifiers": {(DOMAIN, identifier)},
-        "name": name,
-        "manufacturer": manufacturer,
-        "entry_type": DeviceEntryType.SERVICE,
-        "model": model,
-        "configuration_url": url,
-    }
+    return DeviceInfo(
+        identifiers={(DOMAIN, identifier)},
+        name=name,
+        manufacturer=manufacturer,
+        entry_type=DeviceEntryType.SERVICE,
+        model=model,
+        configuration_url=url,
+    )
 
 
 
