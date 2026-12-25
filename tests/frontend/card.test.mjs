@@ -1510,7 +1510,7 @@ test("explicit transport modes govern badges and icons on board and tile", async
     ["WKD", "BUS", "mdi:bus"], ["151", "BUS", "mdi:bus"],
     ["151", "TRAM", "mdi:tram"], ["151", "SUBWAY", "mdi:subway-variant"],
     ["1", "SUBURBAN", "mdi:train"], ["WKD", "REGIONAL_RAIL", "mdi:train"],
-    ["1", "RAIL", "mdi:train"], ["1", "REGIONAL_FAST_RAIL", "mdi:train"],
+    ["1", "RAIL", "mdi:train"], ["1", "REGIONAL_FAST_RAIL", "mdi:train"], ["EN406", "NIGHT_RAIL", "mdi:train"],
   ]) {
     const demo = sensor(line, at(5));
     demo.attributes["Line, Transport Mode"] = mode;

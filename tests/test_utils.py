@@ -30,7 +30,7 @@ def test_line_icons(line, icon):
     ("S4", "SUBURBAN", "Urban rail"), ("S4", None, "Urban rail"),
     ("WKD", None, "Urban rail"), ("R1", None, "Regional rail"),
     ("R1", "REGIONAL_RAIL", "Regional rail"), ("R1", "REGIONAL_FAST_RAIL", "Regional rail"),
-    ("1", "LONG_DISTANCE", "Rail"), ("1", "HIGHSPEED_RAIL", "Rail"), ("1", "RAIL", "Rail"),
+    ("1", "LONG_DISTANCE", "Rail"), ("1", "HIGHSPEED_RAIL", "Rail"), ("1", "RAIL", "Rail"), ("EN406", "NIGHT_RAIL", "Rail"),
     ("5", "BUS", "Normal bus"), ("M1", "BUS", "Normal bus"), ("S4", "BUS", "Normal bus"),
     ("T1", "BUS", "Normal bus"), ("R1", "BUS", "Normal bus"), ("WKD", "BUS", "Normal bus"),
     ("N25", "BUS", "Night bus"), ("Q1", "BUS", "Normal bus"), ("Q1", None, "unknown"),

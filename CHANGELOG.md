@@ -12,6 +12,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 - **Back up before upgrading**: Version 2.0 removes saved city credentials from your lines, so restore your backup if you need to return to 1.x.
 - **Check your stops**: If a stop could not be matched, open its settings and look it up again by name.
+- **Shared line numbers**: If an existing stop becomes unavailable because several operators use its line number, open the stop settings, enable “Find this stop again in Transitous”, search for the stop and select the operator; your existing entity IDs stay the same.
 - **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
 - **Check timetable attributes**: City route, brigade, street ID and WTP timetable link attributes are retired; use the Transitous route ID when provided, and remember that first and last departures use the Warsaw calendar day.
 

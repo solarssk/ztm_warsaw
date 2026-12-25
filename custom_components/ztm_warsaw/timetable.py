@@ -25,13 +25,37 @@ async def schedule(hass: HomeAssistant, stop: Stop, now: datetime) -> BoardPage:
     return await shared_boards(hass).timetable(hass, stop, *window(now))
 
 
-def line_departures(page: BoardPage, line: str, operator: str = "") -> list[Departure]:
-    """Never merge two declared operators into an unscoped legacy line."""
-    rows = [dep for dep in page.departures if dep.line == line]
+def _unresolved_operator(dep: Departure, operator: str) -> bool:
+    """A missing identifier cannot prove that a departure belongs to someone else."""
+    if operator.startswith("id:"):
+        return dep.agency_id is None
+    return dep.agency_name is None or f"name:{dep.agency_name}" == operator
+
+
+def _bound_departures(rows: list[Departure], operator: str) -> list[Departure]:
+    """Distinguish a confirmed empty timetable from an unverified operator binding."""
+    matching = [dep for dep in rows if dep.operator == operator]
+    active = [dep for dep in rows if not dep.cancelled]
+    if not any(not dep.cancelled for dep in matching) and any(
+        dep.operator != operator and _unresolved_operator(dep, operator) for dep in (active or rows)
+    ):
+        raise TransitousError("Cannot confirm the saved operator for this line")
+    return matching
+
+
+def line_departures(
+    page: BoardPage, line: str, operator: str = "", *, include_cancelled: bool = True,
+) -> list[Departure]:
+    """Scope a line without letting another operator's cancellation block running service."""
+    rows = [dep for dep in page.departures if dep.line == line and (include_cancelled or not dep.cancelled)]
     if operator:
-        return [dep for dep in rows if dep.operator == operator]
-    if len({dep.operator for dep in rows if dep.operator}) > 1:
+        return _bound_departures(rows, operator)
+    active = [dep for dep in rows if not dep.cancelled]
+    operators = {dep.operator for dep in (active or rows) if dep.operator}
+    if len(operators) > 1:
         raise TransitousError("Multiple operators for this line; select the boarding place and operator again")
+    if operators:
+        return [dep for dep in rows if not dep.cancelled or dep.operator in operators]
     return rows
 
 
@@ -39,9 +63,9 @@ def readings(page: BoardPage, line: str, operator: str = "") -> list[ZTMDepartur
     """Keep actual instants and avoid inventing city route or brigade numbers."""
     seen = set()
     rows = []
-    for dep in sorted(line_departures(page, line, operator), key=lambda d: d.scheduled):
+    for dep in sorted(line_departures(page, line, operator, include_cancelled=False), key=lambda d: d.scheduled):
         key = (dep.trip_id, dep.scheduled)
-        if dep.cancelled or key in seen:
+        if key in seen:
             continue
         seen.add(key)
         rows.append(ZTMDepartureDataReading(

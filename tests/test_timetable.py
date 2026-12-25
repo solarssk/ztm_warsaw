@@ -343,7 +343,8 @@ async def test_same_line_from_multiple_operators_is_never_merged(monkeypatch):
     assert search.lines["3"] == "3 → F · Other"
     assert picker.stop_data(STOP, "1", "id:a")["transitous"]["operator"] == "id:a"
     assert {d.headsign for d in timetable.line_departures(page, "1", "id:a")} == {"A", "D"}
-    assert not timetable.line_departures(page, "1", "id:missing")
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.line_departures(page, "1", "id:missing")
     with pytest.raises(api.TransitousError, match="Multiple operators"):
         timetable.readings(page, "1")
     assert [r.kierunek for r in timetable.readings(page, "1", "id:b")] == ["B"]
@@ -367,3 +368,63 @@ async def test_runtime_keeps_operator_on_reload(monkeypatch, subentry_id, locati
     })})
     runtime = await integration._build_stops(None, entry, [unit], None)
     assert runtime[subentry_id]["client"].operator == expected
+
+
+@pytest.mark.parametrize(("operator", "agency_id", "agency_name", "unresolved"), [
+    ("id:a", None, "A", True),
+    ("id:a", None, None, True),
+    ("id:a", "b", "B", False),
+    ("name:A", "a", "A", True),
+    ("name:A", "b", None, True),
+    ("name:A", "b", "B", False),
+])
+def test_operator_binding_never_confuses_missing_identity_with_no_service(operator, agency_id, agency_name, unresolved):
+    row = api.Departure("test", "trip", "1", "A", NOW, None, False, agency_id=agency_id, agency_name=agency_name)
+    page = api.BoardPage((row,), None)
+    if unresolved:
+        with pytest.raises(api.TransitousError, match="Cannot confirm"):
+            timetable.readings(page, "1", operator)
+    else:
+        assert timetable.readings(page, "1", operator) == []
+    assert timetable.readings(api.BoardPage((), None), "1", operator) == []
+
+
+def test_cancelled_other_operator_does_not_block_legacy_schedule_or_live_board():
+    running = api.Departure("test", "running", "1", "A", NOW, None, False, agency_id="a")
+    cancelled_same = api.Departure("test", "cancelled-a", "1", "A", NOW, None, True, agency_id="a")
+    cancelled_other = api.Departure("test", "cancelled-b", "1", "B", NOW, None, True, agency_id="b")
+    page = api.BoardPage((running, cancelled_same, cancelled_other), None)
+    assert [r.trip_id for r in timetable.readings(page, "1")] == ["running"]
+    assert timetable.line_departures(page, "1") == [running, cancelled_same]
+    assert timetable.line_departures(page, "1", "id:a") == [running, cancelled_same]
+    cancelled = api.BoardPage((cancelled_same, cancelled_other), None)
+    assert timetable.readings(cancelled, "1") == []
+    assert timetable.line_departures(cancelled, "1", "id:a") == [cancelled_same]
+    with pytest.raises(api.TransitousError, match="Multiple operators"):
+        timetable.line_departures(cancelled, "1")
+
+
+def test_saved_name_can_display_a_confirmed_cancellation():
+    cancelled = api.Departure("test", "cancelled", "1", "A", NOW, None, True, agency_name="A")
+    page = api.BoardPage((cancelled,), None)
+    assert timetable.line_departures(page, "1", "name:A") == [cancelled]
+    assert timetable.readings(page, "1", "name:A") == []
+
+
+def test_unconfirmed_active_service_is_not_hidden_by_a_confirmed_cancellation():
+    cancelled = api.Departure("test", "cancelled", "1", "A", NOW, None, True, agency_id="a")
+    unknown = api.Departure("test", "unknown", "1", "A", NOW, None, False, agency_name="A")
+    page = api.BoardPage((cancelled, unknown), None)
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.line_departures(page, "1", "id:a")
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.readings(page, "1", "id:a")
+
+
+async def test_unconfirmed_operator_is_a_diagnostic_refresh_error(scheduled, monkeypatch):
+    scheduled.client = timetable.TransitousSource(None, STOP, "151", "id:a")
+    row = api.Departure("test", "trip", "151", "A", NOW, None, False, agency_name="A")
+    monkeypatch.setattr(timetable, "schedule", AsyncMock(return_value=api.BoardPage((row,), None)))
+    with pytest.raises(coordinator.UpdateFailed, match="Cannot confirm the saved operator"):
+        await scheduled._fetch()
+    assert scheduled.api_error

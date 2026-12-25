@@ -485,7 +485,7 @@ function attribution() {
 const modeCodes = new Map([
   ["TRAM", "T"], ["SUBWAY", "M"], ["SUBURBAN", "S"],
   ["REGIONAL_RAIL", "R"], ["REGIONAL_FAST_RAIL", "R"], ["LONG_DISTANCE", "R"],
-  ["HIGHSPEED_RAIL", "R"], ["RAIL", "R"],
+  ["HIGHSPEED_RAIL", "R"], ["RAIL", "R"], ["NIGHT_RAIL", "R"],
 ]);
 
 function legacyLineCode(line) {

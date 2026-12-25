@@ -388,7 +388,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             self._api_error = True
             if self._started:
                 self._retry_soon()
-            raise UpdateFailed("Transitous timetable unavailable") from err
+            raise UpdateFailed(f"Transitous timetable unavailable: {err}") from err
         self.last_update_success_time = dt_util.utcnow()
         self._api_error = False
         self._failures = 0
