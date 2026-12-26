@@ -123,6 +123,10 @@ def _lists(text: str) -> tuple[list[str], list[str]]:
     for line in polish + english:
         if not line.startswith("- **") or "**" not in line[4:] or len(line) > 240:
             raise ReleaseCheckError("Use one short bullet with a bold title per change.")
+    if re.search(r"(?i)\b(?:my|nasz|nasze|nasza|\w+śmy)\b", " ".join(polish)) or re.search(
+        r"(?i)\b(?:we|our|ours|ourselves)\b", " ".join(english)
+    ):
+        raise ReleaseCheckError("Use first-person singular or describe the feature directly.")
     return polish, english
 
 

@@ -78,7 +78,8 @@ pytest
   description of your pull request (see below).
 - Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Use `### Polski` first and
   `### English` second. Keep the same order and write one short bullet per change with a bold
-  opening phrase. Keep each list together without blank lines between bullets.
+  opening phrase. Use first-person singular for the author (I, usunąłem) or describe the feature directly.
+  Keep each list together without blank lines between bullets.
 - Give every release, including a beta, an exact version heading such as `## [2.0.0b6]`.
   Summarize just that version in one to five bullets per language, up to 240 characters each.
   Keep shared 2.0 upgrade steps in `docs/releases/upgrade-2.0.md`. The generator adds them once

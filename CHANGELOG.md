@@ -8,11 +8,11 @@
 
 ### Polski
 
-- **Usunęliśmy dwa ostrzeżenia** pojawiające się przy starcie Home Assistanta podczas grupowania pojazdów. Ustawienia linii pozostają bez zmian.
+- **Usunąłem dwa ostrzeżenia** pojawiające się przy starcie Home Assistanta podczas grupowania pojazdów. Ustawienia linii pozostają bez zmian.
 
 ### English
 
-- **We fixed two startup warnings** that Home Assistant logged when grouping vehicles. Your line settings stay the same.
+- **I fixed two startup warnings** that Home Assistant logged when grouping vehicles. Your line settings stay the same.
 
 ## [2.0.0b5] - 2026-12-26
 
@@ -34,11 +34,11 @@
 
 ### Polski
 
-- **Rozszerzyliśmy testy** kart, czujników i obsługi dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
+- **Rozszerzyłem testy** kart, czujników i obsługi dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
 
 ### English
 
-- **We expanded tests** for cards, sensors and days without departures. Card layouts and settings stay the same.
+- **I expanded tests** for cards, sensors and days without departures. Card layouts and settings stay the same.
 
 ## [2.0.0b3] - 2026-12-25
 
@@ -57,13 +57,13 @@
 ### Polski
 
 - **Symbol wózka** pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
-- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Usunęliśmy puste pola po miejskim API.
+- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Usunąłem puste pola po miejskim API.
 - **W Marketplace** znajdziesz integrację w kategorii transportu publicznego.
 
 ### English
 
 - **The wheelchair symbol** appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
-- **Departure attributes** show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
+- **Departure attributes** show the operator, transport mode and route ID when available. I removed empty fields from the former city API.
 - **In Marketplace**, find the integration under Public transport.
 
 ## [2.0.0b1] - 2026-12-25
