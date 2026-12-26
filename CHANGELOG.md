@@ -31,6 +31,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Warsaw rail**: New mainline searches offer SKM Warszawa and Koleje Mazowieckie while saved selections keep their IDs.
+- **Map labels**: Vehicle numbers and directions are easier to distinguish, and matching vehicles can confirm wheelchair access.
+
 - **Lines from different operators**: Choose the provider when multiple operators share a line number at the same stop; existing stops keep their entity IDs.
 - **Departure information**: See the operator, transport mode and provider route ID where available, without empty city-only attributes.
 
@@ -106,6 +109,8 @@ Upgrading from 1.1.4: update through HACS and restart Home Assistant. Nothing ha
 - **Proper credits**: the sensor names the City of Warsaw, ZTM and the licence, and the README says plainly that these are scheduled departures.
 
 ### Fixed
+
+- **Provider responses**: An oversized or malformed Transitous response is rejected without replacing the timetable with an empty board.
 
 - **Night lines and midnight**: times after midnight follow the City's own timetable day, so no more "No service" gaps or yesterday's times.
 - **Errors look like errors**: a rejected key or an unreadable answer shows as `unavailable`, not as a misleading "No service".

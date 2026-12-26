@@ -189,7 +189,7 @@ async function smoke() {
   const dialog = tile.querySelector("ha-dialog");
   check(customElements.get("ha-dialog") && dialog?.open, "HA trip dialog did not open");
   await dialog.updateComplete;
-  check(dialog.headerTitle === "101 · Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
+  check(dialog.headerTitle === "101 → Centrum" && dialog.textContent.includes("23:45"), "Wrong trip");
   await waitForDialog(dialog, ".no-pin ha-icon");
   check(dialog.textContent.includes("No confirmed GPS"), "Missing location notice");
   await closeDialog(dialog);

@@ -42,11 +42,11 @@ def _header(stamp=STAMP, incremental=0):
     return _field(1, _field(1, b"2.0") + _field(2, incremental) + _field(3, stamp))
 
 
-def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"12:45:00"):
+def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"12:45:00", access=0):
     """Build a compact VehiclePosition using public field numbers only."""
     trip = _field(1, b"example") + _field(2, start) + _field(3, b"20261223") + _field(5, line)
     pos = _field(1, lat) + _field(2, 21.01)
-    vehicle = _field(1, trip) + _field(2, pos) + _field(5, stamp) + _field(8, _field(2, number))
+    vehicle = _field(1, trip) + _field(2, pos) + _field(5, stamp) + _field(8, _field(2, number) + _field(4, access))
     return _field(2, _field(1, number) + _field(4, vehicle))
 
 
@@ -323,6 +323,12 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
     monkeypatch.setattr(geo_location.er, "async_entries_for_device", lambda *_: [])
     geo_location._forget_vehicles(hass, entry, set())
     pin.name = None
+    pin.original_name = "Line 151 Brigade 12 → Test"
+    pin.entity_id = "geo_location.line_151_brigade_12_test"
+    assert not geo_location._custom_pin(pin)
+    pin.name = "My bus"
+    assert geo_location._custom_pin(pin)
+    pin.name = None
     pin.aliases = ["Favourite"]
     geo_location._forget_vehicles(hass, entry, set())
     pin.aliases = []
@@ -404,9 +410,14 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     assert pin.extra_state_attributes["Direction"] == "Test A"
     assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
-    assert pin._full_name == "151 · TEST → Test A"
+    assert pin._full_name == "Line 151, vehicle TEST → Test A"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
-    assert pin._full_name == "151 · TEST → Test B"
+    assert pin._full_name == "Line 151, vehicle TEST → Test B"
     pin.move(replace(vehicle, trip_id="unknown"))
-    assert pin._full_name == "151 · TEST"
+    assert pin._full_name == "Line 151, vehicle TEST"
     assert "Direction" not in pin.extra_state_attributes
+
+
+def test_vehicle_accessibility_is_scoped_to_the_matching_descriptor():
+    data = _header() + b"".join(_event(number=str(i).encode(), access=i) for i in range(5))
+    assert [v.wheelchair for v in wire.parse(data, {"151"}, STAMP).positions] == [0, 1, 2, 3]

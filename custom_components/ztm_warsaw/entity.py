@@ -114,7 +114,7 @@ class ZtmStopEntity(CoordinatorEntity[ZTMStopCoordinator]):
         once, so the cached name is dropped when the placeholder changes (only the friendly name changes, the entity ID stays)."""
         stop_name = self._stop_info().get("nazwa_zespolu")
         if stop_name:
-            placeholders = {"stop": f"{stop_name} {self._stop_number}"}
+            placeholders = {"stop": str(stop_name) if self._stop_number == "00" else f"{stop_name} {self._stop_number}"}
         else:
             placeholders = self._numbers_placeholders()
         if placeholders != self._attr_translation_placeholders:

@@ -13,7 +13,7 @@ from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
 
 STOP = board.Stop(PLACE["lat"], PLACE["lon"], "Test", "01", False)
-HINT = {**PLACE, "type": "STOP", "id": "pl-Warszawa_group"}
+HINT = {**PLACE, "areas": [{"name": "Warszawa", "adminLevel": 6}], "type": "STOP", "id": "pl-Warszawa_group"}
 NOW = datetime(2026, 12, 23, 22, 59, tzinfo=UTC)
 
 
@@ -84,7 +84,7 @@ async def test_geocoder_must_match_one_actual_pole(monkeypatch):
     event = api.parse_board({"stopTimes": [_row(PLACE["stopId"], agencyName="Test operator")]}, PLACE["stopId"])
     monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=event))
     await search.refresh(hass)
-    assert search.lines == {"N00": "N00 → Test terminus · Test operator"}
+    assert search.lines == {"N00": "N00 → Test terminus (Test operator)"}
     assert fetch.await_args.args[2]["stopId"] == PLACE["stopId"]
     with pytest.raises(api.TransitousError):
         picker._exact(STOP, [PLACE, dict(PLACE, stopId="pl-Warszawa_unknown")])
@@ -287,7 +287,7 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     if station:
         place["parentId"] = ident
     hint = dict(HINT, id=ident, name=query)
-    dep = _row(place["stopId"], routeShortName=line)
+    dep = _row(place["stopId"], routeShortName=line, agencyId="KM" if station else None)
     dep["place"].update(place)
     page = {"place": {"stopId": ident}, "stopTimes": [dep]}
     fetch = AsyncMock(side_effect=[[hint], [place], [place], page, [place], page])
@@ -297,7 +297,7 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     hass = SimpleNamespace(data={})
     await search.search(hass, query)
     await search.select(hass, query)
-    assert search.lines == {line: f"{line} → Test terminus"}
+    assert search.lines == {line: f"{line} → Test terminus" + (" (KM)" if station else "")}
     assert search.stop.name == sign
     assert utils.get_line_icon(line) == "mdi:train"
     assert utils.get_line_class(line) == "rail"
@@ -337,10 +337,10 @@ async def test_same_line_from_multiple_operators_is_never_merged(monkeypatch):
     await search.refresh(None)
     assert len(search.lines) == 4
     choices = {operator: key for key, (_, operator) in search.routes.items()}
-    assert search.lines[choices["id:a"]] == "1 → A, D · Operator (id:a)"
-    assert search.lines[choices["id:b"]] == "1 → B · Operator (id:b)"
-    assert search.lines["2"] == "2 → E · c"
-    assert search.lines["3"] == "3 → F · Other"
+    assert search.lines[choices["id:a"]] == "1 → A, D (Operator (id:a))"
+    assert search.lines[choices["id:b"]] == "1 → B (Operator (id:b))"
+    assert search.lines["2"] == "2 → E (c)"
+    assert search.lines["3"] == "3 → F (Other)"
     assert picker.stop_data(STOP, "1", "id:a")["transitous"]["operator"] == "id:a"
     assert {d.headsign for d in timetable.line_departures(page, "1", "id:a")} == {"A", "D"}
     with pytest.raises(api.TransitousError, match="Cannot confirm"):
@@ -442,3 +442,68 @@ def test_holiday_without_departures_keeps_timestamp_unknown_but_status_explains_
     assert status._compute(NOW) == "no_service_today"
     scheduled._api_error = True
     assert status._compute(NOW) == "city_error"
+
+
+async def test_same_sign_in_separate_towns(monkeypatch):
+    search = picker.Picker()
+    town = {"adminLevel": 8, "name": "Town"}
+    other = dict(HINT, lat=52.4, areas=[{}, town])
+    monkeypatch.setattr(api, "async_search", AsyncMock(return_value=[HINT, HINT, other]))
+    await search.search(None, "Test")
+    assert len(search.choices) == 2
+    far = search.choices["Test 01 (Town)"]
+    assert picker.stop_data(far, "1")["busstop_id"] != picker.stop_data(STOP, "1")["busstop_id"]
+    assert not picker._same_place(picker.stop_data(far, "1")["transitous"], STOP, "")
+    assert not picker._same_place({}, STOP, "")
+    assert not picker._same_place(picker.stop_data(STOP, "1", "id:A")["transitous"], STOP, "id:B")
+    assert not picker._same_place(picker.stop_data(STOP, "1")["transitous"], board.Stop(52.23, 21.01, "Other", "01", False), "")
+    assert not picker._same_place(picker.stop_data(STOP, "1")["transitous"], board.Stop(52.23, 21.01, "Test", "00", True), "")
+    assert picker._area({"areas": [None]}, 8) == ""
+    assert picker._area({}, 6) == ""
+    rail = dict(HINT, id="pl-Polish-Trains_test", name="Test")
+    for areas in (None, [], [{"adminLevel": 6, "name": "powiat sochaczewski"}]):
+        assert picker._candidate(dict(rail, areas=areas)) is None
+    assert picker._candidate(dict(rail, areas=[{"adminLevel": 6, "name": "powiat pruszkowski"}])).station
+
+
+async def test_mainline_choices_exclude_intercity_and_unidentified_trains(monkeypatch):
+    search = picker.Picker()
+    search.stop = board.Stop(52.23, 21.01, "Test", "00", True)
+    rows = tuple(api.Departure("test", line, line, "A", NOW, None, False, agency_id=ident, agency_name=name)
+                 for line, ident, name in [("S1", "SKM", None), ("R1", None, "Koleje Mazowieckie"),
+                                          ("IC", "IC", "SKM Warszawa"), ("R2", None, None), ("L", "LKA", None)])
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=api.BoardPage(rows, None)))
+    await search.refresh(None)
+    assert set(search.lines) == {"S1", "R1"}
+    rail = picker.stop_data(board.Stop(52.23, 21.01, "Test", "80", True), "S1")
+    assert picker._same_place(rail["transitous"], search.stop, "")
+    with pytest.raises(api.TransitousError):
+        board.Stop.from_sensor({**rail["transitous"], "Stop, Latitude": 49.5})
+
+
+async def test_cached_schedule_without_location_has_no_invented_id(monkeypatch):
+    monkeypatch.setattr(timetable, "schedule", AsyncMock(return_value=api.BoardPage((), None)))
+    source = timetable.TransitousSource(SimpleNamespace(data={}), STOP, "151")
+    assert "boarding_id" not in (await source.get()).stop_info
+
+
+def test_mixed_identities_share_a_station_pin_and_editor_key(scheduled):
+    scheduled.data.stop_info = {**timetable.stop_info(STOP), "boarding_id": "pl-Polish-Trains_test"}
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "80", "151", 3)
+    entity._update_departure_info([timetable.ZTMDepartureDataReading(dt=NOW)], NOW)
+    assert entity.extra_state_attributes["Stop, Transitous ID"] == "pl-Polish-Trains_test"
+    station = sensor.ZTMSensor(scheduled, "new", "t123", "00", "R1", 3)
+    station._renew_name()
+    assert station._attr_translation_placeholders == {"stop": "Test"}
+    entity._renew_name()
+    assert entity._attr_translation_placeholders == {"stop": "Test 80"}
+    layers = geo_location.MapLayers(None)
+    add = MagicMock()
+    for line, ident, pole in [("R1", "t123", "00"), ("S1", "1234", "80")]:
+        coord = MagicMock(data=scheduled.data, stop_id=ident, stop_nr=pole, line=line)
+        layers._entries[line] = SimpleNamespace(runtime_data={"coordinator": coord})
+        layers._adders[line] = add
+    layers.refresh()
+    add.assert_called_once()
+    (pin,) = add.call_args.args[0]
+    assert pin.name == "Test (R1, S1)"

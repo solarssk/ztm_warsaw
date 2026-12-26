@@ -73,7 +73,10 @@ def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure
     state = hass.states.get(pin)
     if not state or state.attributes.get("Trip ID") != departure.trip_id:
         return {}
-    return {"gps": {"entity": pin, "trip": departure.trip_id}}
+    result: dict[str, Any] = {"gps": {"entity": pin, "trip": departure.trip_id}}
+    if vehicle.wheelchair:
+        result["wheelchair"] = vehicle.wheelchair == 2
+    return result
 
 
 @websocket_command({"type": "ztm_warsaw/board", "entity_id": cv.entity_id})

@@ -9,14 +9,14 @@ import pytest
 from custom_components.ztm_warsaw import board, card, timetable, transitous as api
 
 ATTRS = {
-    "Stop, Latitude": "0",
-    "Stop, Longitude": "0",
+    "Stop, Latitude": "52.23",
+    "Stop, Longitude": "21.01",
     "Stop, Name": "Test",
     "Stop, Number": "01",
     "Line, Number": "000",
 }
 POLE = board.Stop.from_sensor(ATTRS)
-MATCH = {"lat": 0.00001, "lon": 0, "name": "Test 01", "stopId": "pl-Warszawa_test"}
+MATCH = {"lat": 52.23001, "lon": 21.01, "name": "Test 01", "stopId": "pl-Warszawa_test"}
 MSG = {"id": 8, "type": "ztm_warsaw/board", "entity_id": "sensor.example"}
 
 
@@ -209,7 +209,7 @@ async def test_board_links_only_a_readable_current_trip(client, case):
     departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled", wheelchair_confirmed=case == "disabled")
     hass.data[card._CACHE].get.return_value = api.BoardPage((departure,), None), 0
     feed = MagicMock()
-    feed.find.return_value = None if case == "ambiguous" else MagicMock(number="TEST")
+    feed.find.return_value = None if case == "ambiguous" else MagicMock(number="TEST", wheelchair=0)
     if case != "disabled":
         hass.data[card.GPS_KEY] = feed
     registry.async_get_entity_id.return_value = None if case == "unregistered" else pin
@@ -243,3 +243,14 @@ async def test_ws_respects_operator_binding(client):
     unit["client"] = timetable.TransitousSource(hass, POLE, "000")
     await card.websocket_board.__wrapped__(hass, connection, MSG)
     connection.send_error.assert_called_once()
+
+
+@pytest.mark.parametrize(("flag", "expected"), [(0, None), (1, False), (2, True), (3, False)])
+def test_access_requires_a_readable_matching_vehicle(client, flag, expected):
+    hass, connection, registry = client
+    trip = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, False)
+    feed = hass.data[card.GPS_KEY] = MagicMock()
+    feed.find.return_value = MagicMock(number="TEST", wheelchair=flag)
+    registry.async_get_entity_id.return_value = "geo_location.test"
+    hass.states.get.return_value = MagicMock(attributes={"Trip ID": "run"})
+    assert card._pin(hass, connection, trip).get("wheelchair") is expected

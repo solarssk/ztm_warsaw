@@ -19,6 +19,11 @@ from .vehicles import distance_m
 WKD_PREFIX = "pl-Warszawska-Kolej-Dojazdowa_"
 
 
+def in_region(lat: float, lon: float) -> bool:
+    """Apply the same Warsaw search window to restored and newly selected places."""
+    return 51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65
+
+
 @dataclass(frozen=True)
 class Stop:
     """Only public stop metadata from a registered departure sensor can drive a lookup."""
@@ -44,7 +49,7 @@ class Stop:
             lat, lon = float(attrs["Stop, Latitude"]), float(attrs["Stop, Longitude"])
             name, pole = str(attrs["Stop, Name"]), str(attrs["Stop, Number"])
             line = str(attrs["Line, Number"])
-            if not (-90 <= lat <= 90 and -180 <= lon <= 180 and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
+            if not (in_region(lat, lon) and name and re.fullmatch(r"[A-Z]?\d{1,2}", pole)):
                 raise ValueError
             if pole == "00" and attrs.get("wkd", line == "WKD") is True:
                 return cls(lat, lon, name, pole, False, wkd=True)
@@ -121,6 +126,11 @@ class Boards:
             if saved and saved[1] == window and (now - saved[0] < 3600 or now < self._live_blocked_until):
                 return saved[2], now - saved[0]
         return None
+
+    def boarding_id(self, stop: Stop) -> str | None:
+        """Expose the current physical grouping key without making it an entity ID."""
+        cached = self._locations.get(stop)
+        return cached[1] if cached else None
 
     async def _resolve(self, hass: HomeAssistant, stop: Stop, now: float) -> str:
         """Provider IDs can change with each timetable build. Revalidate daily."""
