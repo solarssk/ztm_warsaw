@@ -22,8 +22,14 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-SUBENTRY_STOP = "stop"
 LINE_ENTRY_VERSION = 2  # the first version whose stops are subentries
+SUBENTRY_STOP = "stop"
+SUBENTRY_VEHICLES = "vehicles"
+
+
+def vehicles_id(entry: ConfigEntry) -> str | None:
+    """Find the line-wide map group independently of the title chosen by its owner."""
+    return next((sid for sid, sub in entry.subentries.items() if sub.subentry_type == SUBENTRY_VEHICLES), None)
 
 
 def _first_nonempty(merged: Mapping[str, Any], *keys: str) -> str | None:
