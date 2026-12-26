@@ -506,9 +506,11 @@ def _fleet_group(hass: HomeAssistant, entry: ZtmConfigEntry, line: str) -> str:
                 and pin.config_subentry_id != sid):
             registry.async_update_entity(pin.entity_id, config_entry_id=entry.entry_id, config_subentry_id=sid)
     devices = dr.async_get(hass)
-    device = devices.async_get_device(identifiers={(DOMAIN, f"vehicles_{line}")})
-    if device and entry.entry_id in device.config_entries:
-        _move_device(devices, device, entry.entry_id, sid)
+    # Different config entries can share a device identifier.
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if (DOMAIN, f"vehicles_{line}") in device.identifiers:
+            _move_device(devices, device, entry.entry_id, sid)
+            break
     return sid
 
 

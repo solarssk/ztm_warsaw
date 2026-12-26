@@ -33,6 +33,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Vehicle groups**: Home Assistant now finds each line’s map device within its own entry without registry warnings at startup.
 - **Vehicle pins**: Pins show the brigade when confirmed or the fleet number otherwise, with the line on the badge.
 - **Warsaw rail**: New mainline searches offer SKM Warszawa and Koleje Mazowieckie while saved selections keep their IDs.
 - **Map labels**: Vehicle numbers and directions are easier to distinguish, and matching vehicles can confirm wheelchair access.
