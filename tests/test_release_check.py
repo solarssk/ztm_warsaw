@@ -325,5 +325,6 @@ def test_missing_upgrade_instructions_block_release(release_check: ModuleType, t
 def test_release_has_one_author(release_check: ModuleType, tmp_path: Path, pl: str, en: str) -> None:
     """Reject the editorial plural in either language."""
     text = f"## [2.1.0]\n### Polski\n- **{pl}** błąd.\n### English\n- **{en}** a bug."
+    repo = make_repo(tmp_path, "2.1.0", text)
     with pytest.raises(release_check.ReleaseCheckError, match="singular"):
-        release_check.check(make_repo(tmp_path, "2.1.0", text), None)
+        release_check.check(repo, None)
