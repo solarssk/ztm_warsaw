@@ -6,8 +6,8 @@
 | --- | --- |
 | The setup asks for a city key | Check the installed version. [Version 1.x](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md) uses the city API. [Version 2.0](01-Installation.md) requires a restart after updating. |
 | A migrated stop needs attention | Reopen the stop settings and select the original boarding place. Check the number and destination before saving. |
-| No wheelchair symbol | Check **Trip details → Wheelchair access**. The symbol needs positive confirmation for this individual course, not merely a low-floor vehicle type. |
-| A different railway operator appears | The national railway feed includes other operators at local stations. See [coverage](03-Data-Coverage.md). |
+| No wheelchair symbol | Check **Trip details → Wheelchair access**. The symbol needs positive confirmation for this departure, not merely a low-floor vehicle type. |
+| A different railway operator appears | Earlier beta selections keep their saved operator. New mainline searches offer SKM Warszawa and Koleje Mazowieckie. See [coverage](03-Data-Coverage.md). |
 | A train is missing | Select the railway station. Check for a separate WKD entry and service today or tomorrow. |
 | The card is missing, blank or still has the old layout | Restart Home Assistant, remove older standalone copies from dashboard resources and reload the dashboard. Check that the selected sensors are available. |
 | Fewer rows than expected | Check the destination, walking time, day and cancellation filters. The row count is a maximum. |
@@ -50,4 +50,4 @@ Enable vehicle distance in **Configure** on the line. If you previously disabled
 
 Include the integration and Home Assistant versions, the expected result and the exact message. Review diagnostics and screenshots first. Remove credentials, private URLs, home coordinates and any identifying details. Use the [private reporting process](https://github.com/solarssk/ztm_warsaw/blob/main/SECURITY.md) for security issues.
 
-[Back to the guide](Home.md) · [Contributing](08-Contributing.md)
+[Back to the guide](Home.md), [Contributing](08-Contributing.md)

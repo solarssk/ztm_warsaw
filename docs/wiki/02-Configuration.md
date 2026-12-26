@@ -4,11 +4,31 @@
 
 ## Choose a boarding place
 
-1. In Home Assistant, open **Settings → Devices & services → Add integration**. Search for **Warsaw Public Transport** (in Polish: **Warszawski Transport Publiczny**).
-2. In **Find a stop or station**, enter a public name, for example `Dw. Zachodni` or `Warszawa Zachodnia`. No city API key is needed.
-3. In **Where do you board?**, choose the exact street pole or railway station. For example, `Dw. Zachodni 52` is a street boarding place; `Warszawa Zachodnia` is a railway station. Check the number on the sign, not just the name. A station may have several platforms.
-4. In **Line, destination and operator**, check the line number, direction and operator before confirming. The list is based on scheduled service today and tomorrow, not all lines in Poland.
-5. Open **Edit dashboard → Add card → ZTM Warsaw**. Select the stop and line. Use **Destination** for one direction.
+In Home Assistant, open **Settings → Devices & services → Add integration**. Search for **Warsaw Public Transport** (in Polish: **Warszawski Transport Publiczny**).
+
+The following screenshots show Home Assistant Core 2026.11.0 with sample data. The example line and direction illustrate the setup steps. Check your own stop sign and destination.
+
+### Find your stop
+
+Enter a name such as `Centrum` and select **Submit**. No city API key is needed.
+
+![Find a stop or station with Centrum entered](https://raw.githubusercontent.com/solarssk/ztm_warsaw/623fa8f7fe2c9322d3c21a9c8b33ca5a633d00a8/docs/images/onboarding-search.png)
+
+### Check the stop number
+
+Select the pole where you board and press **Submit**. In `Centrum 01`, the number identifies the pole. Railway stations can group several platforms under one name.
+
+![Where do you board with Centrum 01 selected](https://raw.githubusercontent.com/solarssk/ztm_warsaw/623fa8f7fe2c9322d3c21a9c8b33ca5a633d00a8/docs/images/onboarding-boarding.png)
+
+### Choose the direction
+
+Check the line, destination and operator together. Select **Submit** to confirm. The options reflect scheduled service today and tomorrow.
+
+![Line 131 towards Metro Politechnika with WTP as the operator](https://raw.githubusercontent.com/solarssk/ztm_warsaw/623fa8f7fe2c9322d3c21a9c8b33ca5a633d00a8/docs/images/onboarding-route.png)
+
+### Add the dashboard card
+
+Open **Edit dashboard → Add card → ZTM Warsaw**. Select the stop and line. Use **Destination** for one direction.
 
 ![Departure board and both tile sizes with sample data](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
@@ -24,7 +44,7 @@ Use **Add stop** on an existing line to include another boarding place. Open a s
 | Koleje Mazowieckie | A line such as **R1** or **RE31** | A station can serve both directions. |
 | WKD | **WKD** | Look for a separate WKD station entry near the main railway station. |
 
-Search is limited to a rectangular Warsaw-area boundary and three source namespaces; the national railway source can also return other operators at a local station. This is not an official WTP tariff-zone boundary. See [coverage and source restrictions](03-Data-Coverage.md). For some KM and WKD journeys Transitous provides an estimated departure. The Warsaw GPS layer does not track those trains. A green dot describes punctuality. Where supplied, the route picker includes the operator name. The departure sensor exposes the Transitous route ID, operator and transport mode instead of empty city API fields. Existing stop and entity IDs stay unchanged; the provider route ID is diagnostic and may change with timetable updates.
+New setups offer WTP and WKD stops in the Warsaw area. For national rail stations, the integration checks the metropolitan county and offers only SKM Warszawa and Koleje Mazowieckie. The search area does not determine ticket validity. See [coverage and source restrictions](03-Data-Coverage.md). For some KM and WKD journeys Transitous provides an estimated departure. The Warsaw GPS layer does not track those trains. A green dot describes punctuality. Where supplied, the route picker includes the operator name. The departure sensor exposes the Transitous route ID, operator and transport mode instead of empty city API fields. Existing stop and entity IDs stay unchanged; the provider route ID is diagnostic and may change with timetable updates.
 
 ## Vehicle GPS
 
@@ -39,9 +59,11 @@ Both options start off on new lines. A 1.2 vehicle setting carries over to both.
 
 **What the label means.** The line and fleet number identify the vehicle. The destination follows the matched trip when it appears in a configured timetable. The feed does not report brigade assignments.
 
+**Where to find vehicles.** Home Assistant lists the fleet under **Devices that don’t belong to a sub-entry** because a vehicle serves the entire line. Each stop has its own sub-entry for departures and walking time.
+
 **Why a pin can disappear.** A stale position expires after 90 seconds. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
 
-[Show a map](05-Examples.md#stops-on-a-map) · [Check a missing vehicle](06-Troubleshooting.md#vehicle-distance-in-20)
+[Show a map](05-Examples.md#stops-on-a-map), [Check a missing vehicle](06-Troubleshooting.md#vehicle-distance-in-20)
 
 ## Optional entities
 

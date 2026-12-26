@@ -36,7 +36,7 @@ On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles 
 
 ![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 
-*Sample data* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+*Sample data*, © [OpenStreetMap](https://www.openstreetmap.org/copyright), [VersaTiles](https://versatiles.org/)
 
 Tap a departure to see the boarding place and full destination. On the left, **101** is due at **08:26**. The **On time** badge sits beside the clock. The green dots next to **08:56**, **09:26** and **09:56** mean the forecasts also match the timetable for those trips. The map below shows vehicle **4001** at **08:14**.
 
@@ -103,4 +103,4 @@ Enable **Vehicle distance** on the line. If you previously disabled the sensor y
 
 Add a **State** trigger for the stop’s **Status** sensor and choose **No more departures today**. The internal state is `after_last_departure`. Use a separate trigger for `no_service_today` if you also want to cover days without a scheduled trip.
 
-[Check sensor states](04-Concepts.md#the-status-sensor) · [Troubleshooting →](06-Troubleshooting.md)
+[Check sensor states](04-Concepts.md#the-status-sensor), [Troubleshooting →](06-Troubleshooting.md)

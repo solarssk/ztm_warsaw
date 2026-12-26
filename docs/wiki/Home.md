@@ -1,4 +1,4 @@
-# ZTM Warsaw · Home Assistant
+# ZTM Warsaw for Home Assistant
 
 ![Warszawski Transport Publiczny](https://raw.githubusercontent.com/solarssk/ztm_warsaw/89e460e/custom_components/ztm_warsaw/brand/logo.png)
 
@@ -21,9 +21,9 @@ Check the next departure at a glance, compare several lines or get a reminder wh
 | 🚆 Add SKM, KM or WKD | [Rail services](02-Configuration.md#rail-services) |
 | 📱 Fit a departure into a dashboard row | [Board and tile layouts](05-Examples.md#dashboard-cards) |
 | 🌙 See the last bus and the first one tomorrow | [Night departures](05-Examples.md#night-departures) |
-| 📍 Follow a vehicle or check its distance | [GPS settings](02-Configuration.md#vehicle-gps) · [Trip details](05-Examples.md#trip-details) |
+| 📍 Follow a vehicle or check its distance | [GPS settings](02-Configuration.md#vehicle-gps), [Trip details](05-Examples.md#trip-details) |
 | 🔔 Get a reminder before leaving | [Automations](05-Examples.md#automations) |
-| 🔎 Understand a missing time or pin | [Sensor states](04-Concepts.md#the-status-sensor) · [Troubleshooting](06-Troubleshooting.md) |
+| 🔎 Understand a missing time or pin | [Sensor states](04-Concepts.md#the-status-sensor), [Troubleshooting](06-Troubleshooting.md) |
 
 ## What feeds the dashboard?
 
@@ -39,4 +39,4 @@ flowchart LR
 
 A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](04-Concepts.md)
 
-[Release plans](07-Roadmap.md) · [Contributing](08-Contributing.md) · [Source code](https://github.com/solarssk/ztm_warsaw/)
+[Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

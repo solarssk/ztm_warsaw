@@ -10,14 +10,14 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/) · Warsaw feed | When published for the trip | [zbiorkom.live](https://zbiorkom.live/) · supported Warsaw vehicle positions only |
-| Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous · Polish railway feed | When published | No confirmed coverage |
-| Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous · Polish railway feed | When published | No confirmed coverage |
-| Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous · dedicated WKD and Polish railway feeds | When published | No confirmed coverage |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [zbiorkom.live](https://zbiorkom.live/), supported Warsaw vehicle positions only |
+| Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
+| Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
+| Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
 
 The city’s [joint ZTM–KM–WKD ticket information](https://warszawa19115.pl/-/wspolny-bilet-ztm-km-wkd/1000) explains why KM and WKD form part of the metropolitan transport network. Only specific railway sections and ticket types are covered by that fare arrangement. The integration displays departures, not ticket validity.
 
-WTP is the public transport network; individual operating companies are not necessarily reported separately by Transitous. The railway source also includes national and interregional operators at Warsaw-area stations, for example PKP Intercity and ŁKA. In the current beta these can appear in the line selector if a scheduled departure has a valid line code. They are not claimed as supported WTP services.
+Choose the WTP stop for city services or the dedicated WKD station for WKD trains. Individual bus operators may share a WTP label. At mainline railway stations, new setups offer SKM Warszawa and Koleje Mazowieckie. Existing selections from earlier betas retain their saved operator. A train may travel beyond the region.
 
 ## Why a distant search does not appear
 
@@ -27,17 +27,18 @@ flowchart TD
   B --> C["Allowlisted Warsaw, Polish railway and WKD feed IDs"]
   C --> D["Verify coordinates, exact name and boarding pole"]
   D --> E["Require a unique provider stop or station parent"]
-  E --> F["List scheduled lines, destinations and operator"]
+  E --> F["Check county and operator for mainline trains"]
+  F --> G["List lines and destinations"]
 ```
 
-The bounding box is 51.85–52.65° N, 20.35–21.65° E. It is an approximate service area, not the administrative border or tariff zones 1 and 2. Searches outside it do not offer distant stops; nearby independent bus feeds are also excluded. The Polish railway feed is national, so geography alone does not restrict its operators. A station selected in Warsaw may still have destinations outside the metropolitan area.
+The search window spans 51.85–52.65° N and 20.35–21.65° E. Within that window, the national rail feed must identify the station as being in Warsaw or one of the nine counties in the [Warsaw metropolitan mobility plan](https://omw.um.warszawa.pl/wp-content/uploads/2023/06/SUMP-MW-1.pdf#page=9). Missing county data can prevent a station from appearing. The dedicated WTP and WKD feeds use their own network boundaries within the same window.
 
 Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro identifier). A station parent can include its own platforms; the internal `00` placeholder is not a platform number. New entries use local stable IDs; migrated entries keep their old IDs for existing dashboards and automations. If the match is ambiguous, setup fails rather than guessing.
 
 ## Live data, accessibility and vehicle identity
 
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
-- The wheelchair symbol is shown for an individual non-cancelled departure only when Transitous explicitly reports `ACCESSIBLE`. Missing data or `NOT_ACCESSIBLE` in the provider response does not justify a promise about a particular vehicle or stop. Verify access with the operator when it matters.
+- A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
 - GPS uses the Warsaw GTFS-RT **vehicle positions** endpoint only. A map pin can represent a vehicle without a matching departure; the departure card requires the same line and unique trip ID, a fresh position and permission to read the map entity.
 - Confirmed positions expire after 90 seconds. Fleet number is not a brigade number; the latter is not supplied by this connector.
 

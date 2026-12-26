@@ -1,6 +1,6 @@
 # Install and update
 
-**Home Assistant 2026.1 or later** · [Releases](https://github.com/solarssk/ztm_warsaw/releases) · [What changed](https://github.com/solarssk/ztm_warsaw/blob/main/CHANGELOG.md)
+**Home Assistant 2026.1 or later**, [Releases](https://github.com/solarssk/ztm_warsaw/releases), [What changed](https://github.com/solarssk/ztm_warsaw/blob/main/CHANGELOG.md)
 
 ## First installation
 
