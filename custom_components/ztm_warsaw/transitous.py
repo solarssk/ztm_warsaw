@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -14,6 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .client import user_agent
 
 _URL = "https://api.transitous.org/api/v6/stoptimes"
+_MAX_BYTES = 8_000_000  # a two-day timetable at a busy station, not an unrestricted download
 
 
 class TransitousError(Exception):
@@ -182,18 +184,27 @@ async def async_nearby(hass: HomeAssistant, lat: float, lon: float, *, area: boo
 async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> object:
     """Identify this integration on both endpoints and never forward a city key."""
     session = async_get_clientsession(hass)
-    headers = {"User-Agent": await user_agent(hass)}
+    headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity"}
     try:
         async with (
             asyncio.timeout(12),
-            session.get(url, params=params, headers=headers, allow_redirects=False) as response,
+            session.get(url, params=params, headers=headers, allow_redirects=False, auto_decompress=False) as response,
         ):
             if response.status == 429:
                 raise RateLimited(response.headers.get("Retry-After"))
             if response.status != 200:
                 raise TransitousError(f"Transitous HTTP {response.status}")
-            return await response.json()
-    except (aiohttp.ClientError, TimeoutError, ValueError):
+            if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                raise TransitousError("Unexpected Transitous response encoding")
+            if response.content_type != "application/json":
+                raise TransitousError("Invalid Transitous response type")
+            body = bytearray()
+            async for chunk in response.content.iter_chunked(32768):
+                if len(body) + len(chunk) > _MAX_BYTES:
+                    raise TransitousError("Transitous response too large")
+                body.extend(chunk)
+            return await asyncio.to_thread(json.loads, body)
+    except (aiohttp.ClientError, TimeoutError, ValueError, RecursionError):
         raise TransitousError("Transitous request failed") from None
 
 async def async_search(hass: HomeAssistant, query: str) -> list[dict[str, Any]]:
