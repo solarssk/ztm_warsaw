@@ -53,7 +53,7 @@ In the top right, **S1** is expected at **08:26**, with **11 minutes** remaining
 | Missing GPS notice | Choose whether to show a message when there is no confirmed position. |
 | Wheelchair access | Show or hide the symbol for confirmed trips. The switch is on by default. |
 
-To see a vehicle number, GPS time and map, enable [vehicle pins](Configuration.md#vehicle-gps) and live predictions. A trip must appear in the current response and match a fresh position.
+To see a vehicle number, GPS time and map, enable [vehicle pins](02-Configuration.md#vehicle-gps) and live predictions. A trip must appear in the current response and match a fresh position.
 
 ## Night departures
 
@@ -80,7 +80,7 @@ Open **Settings → Devices & services → Warsaw Public Transport** and copy yo
 
 ### Eight minutes before a scheduled departure
 
-Enable the stop’s [calendar](Configuration.md#optional-entities). In the automation editor, choose a calendar trigger at the start of an event and set an offset of eight minutes before it. The equivalent YAML is below.
+Enable the stop’s [calendar](02-Configuration.md#optional-entities). In the automation editor, choose a calendar trigger at the start of an event and set an offset of eight minutes before it. The equivalent YAML is below.
 
 ```yaml
 alias: Departure reminder
@@ -103,4 +103,4 @@ Enable **Vehicle distance** on the line. If you previously disabled the sensor y
 
 Add a **State** trigger for the stop’s **Status** sensor and choose **No more departures today**. The internal state is `after_last_departure`. Use a separate trigger for `no_service_today` if you also want to cover days without a scheduled trip.
 
-[Check sensor states](Concepts.md#the-status-sensor) · [Troubleshooting →](Troubleshooting.md)
+[Check sensor states](04-Concepts.md#the-status-sensor) · [Troubleshooting →](06-Troubleshooting.md)

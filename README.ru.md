@@ -37,7 +37,7 @@
 | 🚶 **Время в пути пешком** | Укажите, сколько минут идти до каждой остановки, чтобы скрыть рейсы, на которые уже не успеете. |
 | 🔔 **Автоматизации** | Настройте в календаре напоминание за восемь минут до отправления по расписанию. |
 
-**Охват:** автобусы, трамваи и метро WTP, а также SKM, Koleje Mazowieckie и WKD. [Transitous](https://transitous.org/) предоставляет расписания и доступные прогнозы, а [zbiorkom.live](https://zbiorkom.live/) — дополнительные GPS-позиции транспорта в Варшаве. [Сети, ограничения поиска и доступность данных](docs/wiki/Data-Coverage.md) (на английском).
+**Охват:** автобусы, трамваи и метро WTP, а также SKM, Koleje Mazowieckie и WKD. [Transitous](https://transitous.org/) предоставляет расписания и доступные прогнозы, а [zbiorkom.live](https://zbiorkom.live/) — дополнительные GPS-позиции транспорта в Варшаве. [Сети, ограничения поиска и доступность данных](docs/wiki/03-Data-Coverage.md) (на английском).
 
 ## 📱 На панели
 
@@ -67,11 +67,11 @@
 
 ## 📚 Инструкции на английском
 
-- [Установка и обновление](docs/wiki/Installation.md)
-- [Добавление остановки или станции](docs/wiki/Configuration.md)
-- [Работа датчиков](docs/wiki/Concepts.md)
-- [Карточки и уведомления](docs/wiki/Examples.md)
-- [Проверка GPS и отсутствующих данных](docs/wiki/Troubleshooting.md)
+- [Установка и обновление](docs/wiki/01-Installation.md)
+- [Добавление остановки или станции](docs/wiki/02-Configuration.md)
+- [Работа датчиков](docs/wiki/04-Concepts.md)
+- [Карточки и уведомления](docs/wiki/05-Examples.md)
+- [Проверка GPS и отсутствующих данных](docs/wiki/06-Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Участие и безопасность

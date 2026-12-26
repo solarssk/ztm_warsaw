@@ -9,7 +9,7 @@
 
 ## Editing this wiki
 
-Edit `docs/wiki/` in a pull request. Link to other pages by filename, for example [Installation](Installation.md). The publishing workflow drops the file extension from local links when the change reaches `main`. Direct edits in the wiki are overwritten.
+Edit `docs/wiki/` in a pull request. Link to other pages by filename, for example [Installation](01-Installation.md). The publishing workflow drops the file extension from local links when the change reaches `main`. Direct edits in the wiki are overwritten.
 
 Keep images in `docs/images/` outside the wiki source. Use sample departures and omit personal dashboard details. Link images from README files with relative paths. For the published wiki, update the raw image URLs to the commit containing the new artwork. Check the images in light and dark themes and run `python3 scripts/check_wiki_docs.py`.
 

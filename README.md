@@ -37,7 +37,7 @@
 | 🚶 **Walking time** | Set the minutes you need to reach each stop to skip departures you cannot catch. |
 | 🔔 **Automations** | Use the timetable calendar for a reminder eight minutes before a scheduled departure. |
 
-**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions; [zbiorkom.live](https://zbiorkom.live/) supplies optional Warsaw vehicle GPS only. [See the supported networks, search restrictions and limitations](docs/wiki/Data-Coverage.md).
+**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions; [zbiorkom.live](https://zbiorkom.live/) supplies optional Warsaw vehicle GPS only. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
 
 ## 📱 On your dashboard
 
@@ -67,11 +67,11 @@ Still seeing an old card? Remove any standalone copy from dashboard resources an
 
 ## 📚 Guides in English
 
-- [Install or update](docs/wiki/Installation.md)
-- [Add a stop or train](docs/wiki/Configuration.md)
-- [Understand sensors](docs/wiki/Concepts.md)
-- [Set up cards and alerts](docs/wiki/Examples.md)
-- [Check GPS and missing data](docs/wiki/Troubleshooting.md)
+- [Install or update](docs/wiki/01-Installation.md)
+- [Add a stop or train](docs/wiki/02-Configuration.md)
+- [Understand sensors](docs/wiki/04-Concepts.md)
+- [Set up cards and alerts](docs/wiki/05-Examples.md)
+- [Check GPS and missing data](docs/wiki/06-Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contributing and security

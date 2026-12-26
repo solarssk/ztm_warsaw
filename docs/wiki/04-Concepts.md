@@ -54,14 +54,14 @@ Lines using GPS share a Warsaw vehicle position request to [zbiorkom.live](https
 
 **Vehicle distance** is the straight-line distance from the vehicle to the boarding place in metres. It requires a unique match to the next scheduled trip. A bus on the same line across the road might be travelling in the opposite direction.
 
-[Configure GPS](Configuration.md#vehicle-gps) · [Check the distance status](Troubleshooting.md#vehicle-distance-in-20)
+[Configure GPS](02-Configuration.md#vehicle-gps) · [Check the distance status](06-Troubleshooting.md#vehicle-distance-in-20)
 
 ## Data and privacy
 
-[See supported networks, connectors and search restrictions](Data-Coverage.md).
+[See supported networks, connectors and search restrictions](03-Data-Coverage.md).
 
 Search uses the stop or station text you enter. Home Assistant sends public stop coordinates as a search area and stop or station IDs to [Transitous and its providers](https://transitous.org/sources/). Geographic data includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 The shared position request contains no home location, selected stops or lines. The snapshot stays in memory. Home Assistant can retain entity history according to your Recorder settings.
 
-[Build your dashboard →](Examples.md)
+[Build your dashboard →](05-Examples.md)

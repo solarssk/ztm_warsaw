@@ -23,14 +23,14 @@ DEFAULT_DIR = ROOT / "docs" / "wiki"
 # The pages the wiki must have (names as the wiki shows them, without .md).
 EXPECTED = (
     "Home",
-    "Installation",
-    "Configuration",
-    "Concepts",
-    "Examples",
-    "Troubleshooting",
-    "Roadmap",
-    "Contributing",
-    "Data-Coverage",
+    "01-Installation",
+    "02-Configuration",
+    "04-Concepts",
+    "05-Examples",
+    "06-Troubleshooting",
+    "07-Roadmap",
+    "08-Contributing",
+    "03-Data-Coverage",
 )
 
 # Reference-style links: the target is on a definition line, "[name]: target" (also "[name]: <target> "title"").
