@@ -493,7 +493,7 @@ class TransitousSteps:
         line, operator = self._selection.routes[choice]
         data = stop_data(stop, line, operator)
         existing = flow._get_entry() if self._fixed_line else flow._entry_of_line(line)
-        if existing and configured(existing, stop, self._repair.subentry_id if self._repair else None):
+        if existing and configured(existing, stop, self._repair.subentry_id if self._repair else None, operator):
             return flow.async_abort(reason="already_configured")
         if self._repair:
             if self._repair.data.get(CONF_BUSSTOP_NR) != stop.pole and stop.pole != "00":

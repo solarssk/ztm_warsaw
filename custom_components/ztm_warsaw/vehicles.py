@@ -73,6 +73,8 @@ class Vehicle:
     moment: datetime  # UTC
     trip_id: str | None = None  # exact service instance for GTFS-RT
 
+    wheelchair: int = 0  # GTFS-RT VehicleDescriptor, 0 retains the timetable declaration
+
     def age(self, now: datetime) -> timedelta:
         """How long ago the City saw it."""
         return now - self.moment

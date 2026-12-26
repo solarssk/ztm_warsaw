@@ -31,6 +31,9 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Warsaw rail**: New mainline searches offer SKM Warszawa and Koleje Mazowieckie while saved selections keep their IDs.
+- **Map labels**: Vehicle numbers and directions are easier to distinguish, and matching vehicles can confirm wheelchair access.
+
 - **Lines from different operators**: Choose the provider when multiple operators share a line number at the same stop; existing stops keep their entity IDs.
 - **Departure information**: See the operator, transport mode and provider route ID where available, without empty city-only attributes.
 

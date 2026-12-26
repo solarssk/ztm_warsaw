@@ -42,7 +42,7 @@ globalThis.document = Object.assign(new EventTarget(), {
     return element;
   },
 });
-const { board } = await import("../../custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js");
+const { board, sources } = await import("../../custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js");
 
 function sensor(line, state, time, day = "today") {
   return { state, attributes: {
@@ -51,6 +51,13 @@ function sensor(line, state, time, day = "today") {
     "Next 1, Departure Time": time, "Next 1, Headsign": "Test B",
   }};
 }
+
+test("element queries skip text nodes between departure controls", () => {
+  const parent = document.createElement("div");
+  const button = document.createElement("button");
+  parent.append("Next departures", button);
+  assert.deepEqual(parent.querySelectorAll("button"), [button]);
+});
 
 test("single and multiple entity configs work without mutating Lovelace", () => {
   const Card = tags.get("ztm-warsaw-card");
@@ -193,7 +200,7 @@ test("the same line at two poles stays distinguishable without repeating single-
     detail:{value:{stops:["TEST/01","TEST/02"]}},
   }));
   assert.deepEqual(options(), [
-    {label:"000 · Test 01",value:"sensor.a"}, {label:"000 · Test 02",value:"sensor.b"},
+    {label:"000, Test 01",value:"sensor.a"}, {label:"000, Test 02",value:"sensor.b"},
   ]);
   assert.deepEqual(lines.data.entities, ["sensor.a","sensor.b"]);
   lines.dispatchEvent(new CustomEvent("value-changed", {detail:{value:{entities:["sensor.b"]}}}));
@@ -252,10 +259,10 @@ test("visible card automatically shows distinct statuses, opens trip details and
   }
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "button").length, 5);
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 0);
-  let opened;
-  card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
+  const opened = t.mock.fn();
+  card.addEventListener("hass-more-info", opened);
   rows()[2].dispatchEvent(new Event("click"));
-  assert.equal(opened, undefined);
+  assert.equal(opened.mock.callCount(), 0);
   assert.equal(card.dialog.open, true);
   assert.match(card.dialog.text(), /Prognoza 08:23 Plan 08:12 \+11 min 8 min Brak potwierdzonej pozycji GPS/);
   card.dialog.dispatchEvent(new Event("closed"));
@@ -370,7 +377,7 @@ test("open HA form updates stops and destinations without resetting other fields
   assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000");
   updated.attributes["Line, Operator"] = "Test operator";
   editor.hass = {language:"pl", states:{"sensor.a":updated, "sensor.b":b}};
-  assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000 · Test operator");
+  assert.equal(editor.forms.get("entities").schema[0].selector.select.options[0].label, "000, Test operator");
 });
 
 test("native editor changes one field at a time without closing groups or dropping options", () => {
@@ -1012,7 +1019,7 @@ test("tile follows predictions, skips cancellations and opens only a local view"
   card.setConfig({entity:"demo", tile:true, navigation_path:"//example.invalid"});
   card.content.children[0].dispatchEvent(new Event("click"));
   assert.equal(routes.length, 2);
-  assert.equal(card.dialog.headerTitle, "000 · B");
+  assert.equal(card.dialog.headerTitle, "000 → B");
   card.setConfig({entity:"demo", tile:false, limit:3});
   assert.equal(card.dialog.open, false);
   assert.equal(card.content.children.length, 3);
@@ -1659,7 +1666,7 @@ test("render and refresh remain safe across incomplete setup and disabled pollin
 
 test("a navigation tile and a disabled detail map do not preload map helpers", async t => {
   t.mock.method(Date,"now",()=>now);
-  const helpers = t.mock.fn(async()=>({createCardElement:()=>document.createElement("hui-map-card")}));
+  const helpers = t.mock.fn();
   window.loadCardHelpers = helpers;
   t.after(()=>{delete window.loadCardHelpers;});
   const card = await tripCard(t,{tile:true,navigation_path:"/dashboard-test/board"},withPosition(at(0)),[gpsRow]);
@@ -1695,4 +1702,11 @@ test("even an already dispatched stale map timeout cannot remove a newer dialog 
   pending.resolve({createCardElement:()=>document.createElement("hui-map-card")});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(card.map,current);
+});
+
+test("the editor groups a migrated stop and a new line by resolved boarding ID", () => {
+  const item = (id, place) => ({attributes:{"Stop, ID":id, "Stop, Name":"Test", "Stop, Number":"01",
+    "Line, Number":"151", "Upcoming, Departure Day":"today", "Stop, Transitous ID":place}});
+  const grouped = sources({states:{"sensor.a":item("1234","place"),"sensor.b":item("t000","place"),"sensor.c":item("t001","other")}});
+  assert.deepEqual(grouped.map(row=>row.stop),["place","place","other"]);
 });

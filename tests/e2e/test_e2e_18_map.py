@@ -49,7 +49,7 @@ async def test_e2e_48_a_pole_served_by_two_lines_is_one_pin_with_both_lines(env)
     await env.add_entry(line="151", api_key=DEFAULT_TOKEN)
     (pole,) = _poles(env)
     assert pole.attributes["Lines"] == "151, 523", "the lines are in order, numbers first"
-    assert pole.attributes["friendly_name"] == f"{stop_name_for('7009')} 01 · 151, 523", "the map card writes the name under the pin"
+    assert pole.attributes["friendly_name"] == f"{stop_name_for('7009')} 01 (151, 523)", "the map card writes the name under the pin"
     assert (pole.attributes["Stop, ID"], pole.attributes["Stop, Number"]) == ("7009", "01")
     assert pole.attributes["entity_picture"] == get_stop_badge("01")
 
