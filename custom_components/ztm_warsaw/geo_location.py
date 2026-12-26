@@ -13,9 +13,7 @@ The pins of the poles are ``geo_location`` entities without a registry entry (th
 one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
 entities that come and go. A missing GPS position removes only the live state. Two successive GPS snapshots retire missing default registrations,
 preserving customizations on pins and their shared device independently. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
-a vehicle is made from the name it has when it is first added ("Line 126 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
-into the name only, because the timetable changes while an ID must not. The device is named like the line, so Home Assistant does not
-put another name in front of the pin's.
+a vehicle is based on its line and fleet number. The line appears on the badge and device. Only the display name changes with the duty and destination.
 """
 
 from __future__ import annotations
@@ -189,7 +187,9 @@ class PoleMarker(_Pin):
 
 
 class VehiclePin(_Pin):
-    """The pin of one vehicle: the badge of its line, named after where it goes (or the line and its number while that is not known)."""
+    """Let HA supply the line from the device and show just the duty or fleet number within it."""
+
+    _attr_has_entity_name = True
 
     def __init__(self, hass: HomeAssistant, line: str, vehicle: Vehicle, planned: Planned | None = None, details: dict[str, Any] | None = None) -> None:
         """A pin for a vehicle of ``line`` at the place the City last reported it, with what the timetable and the City's fleet say about it."""
@@ -201,24 +201,16 @@ class VehiclePin(_Pin):
             self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"vehicle_{line}_{vehicle.number}"
         self._attr_entity_picture = get_line_badge(line)
-        self._attr_name = f"Line {line} {vehicle.number}"  # what its entity ID is made from
+        self._attr_name = vehicle.number  # HA prefixes the device name when generating the entity ID
         self._vehicle: Vehicle | None = None
         self.move(vehicle, planned, details)
 
     def move(self, vehicle: Vehicle, planned: Planned | None = None, details: dict[str, Any] | None = None) -> None:
-        """Put the pin where the vehicle is now, with the name that tells where it goes: "Line 126 brigade 3 → Rechniewskiego", or the
-        vehicle's number while the timetable does not say. The timetable can change, so this is the name, not the ID. The speed and the
-        course come from the last two positions, when the vehicle has moved between them."""
+        """Refresh the label from this observation without changing the registered vehicle ID."""
         before, self._vehicle = self._vehicle, vehicle
         self._planned, self._details = planned, details or {}
-        if vehicle.trip_id:
-            duty = f"/{vehicle.brigade}" if vehicle.brigade else ""
-            direction = f" → {planned.direction}" if planned else ""
-            self._full_name = f"Line {self._line}{duty}, vehicle {vehicle.number}{direction}"
-        else:
-            brigade = f" Brigade {vehicle.brigade}" if vehicle.brigade else ""
-            where = planned.direction if planned else f"no direction ({vehicle.number})"
-            self._full_name = f"Line {self._line}{brigade} → {where}"
+        label = f"Brigade {vehicle.brigade}" if vehicle.brigade else f"Vehicle {vehicle.number}"
+        self._full_name = f"{label} → {planned.direction}" if planned else label
         if before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:

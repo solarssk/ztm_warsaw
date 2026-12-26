@@ -59,7 +59,7 @@ Both options start off on new lines. A 1.2 vehicle setting carries over to both.
 
 **Where to find vehicles.** Open a line and expand **Vehicles**. All its map pins share this group, even when the line serves several configured stops. Earlier betas listed vehicles outside the stop sub-entries. The group appears automatically when vehicle pins are enabled. Removing it turns off pins and keeps the stops and vehicle distance setting. To restore it, enable **Vehicle pins** in the line settings.
 
-**How to read a pin.** In `Line 151, vehicle 1234 → Centre`, `1234` is the fleet number painted on the vehicle. The destination follows the matched trip. A brigade identifies a scheduled duty and may stay the same as the vehicle changes direction. The Warsaw GPS feed currently supplies no explicit brigade assignment. The integration never uses a fleet number or a trip ID as a substitute.
+**How to read a pin.** The badge and device show the line. A pin reads `Brigade 04 → Centre` when the assignment is confirmed or `Vehicle 1234 → Centre` otherwise. The fleet number is always available in the pin’s attributes. The destination follows the matched trip. A brigade identifies a scheduled duty and may stay the same as the vehicle changes direction. The Warsaw GPS feed currently supplies no explicit brigade assignment. The integration never uses a fleet number or a trip ID as a substitute.
 
 **Why a pin can disappear.** A stale position expires after 90 seconds. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
 
