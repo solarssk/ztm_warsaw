@@ -17,10 +17,10 @@ if(await confirm.isVisible())await confirm.click({timeout:1500}).catch(()=>{});
 const input=page.getByRole("textbox").last();
 await page.getByText('Find a stop or station',{exact:true}).first().waitFor();await input.fill('Centrum');
 await capture('search');
-await dialog.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
+await page.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
 await page.getByText('Centrum 01',{exact:true}).first().click();
 await capture('boarding');
-await dialog.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
+await page.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
 await page.getByText(/131.*Politechnika/).first().click();
 await capture('route');
 } catch(e){console.log((await page.locator('body').ariaSnapshot()).slice(-1600));throw e}
