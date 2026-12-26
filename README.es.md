@@ -37,6 +37,8 @@
 | 🚶 **Tiempo a pie** | Indica cuánto tardas en llegar a cada parada para ocultar las salidas a las que ya no llegas. |
 | 🔔 **Automatizaciones** | Usa el calendario para recibir un aviso ocho minutos antes de la salida programada. |
 
+**Cobertura:** autobuses, tranvías y metro de WTP, además de SKM, Koleje Mazowieckie y WKD. [Transitous](https://transitous.org/) proporciona horarios y previsiones disponibles; [zbiorkom.live](https://zbiorkom.live/) ofrece posiciones GPS opcionales de vehículos en Varsovia. [Redes, restricciones de búsqueda y disponibilidad de datos](docs/wiki/7.-Data-coverage.md) (en inglés).
+
 ## 📱 En tu panel
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.

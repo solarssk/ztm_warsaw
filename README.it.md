@@ -37,6 +37,8 @@
 | 🚶 **Tempo a piedi** | Indica quanto impieghi a raggiungere ogni fermata per nascondere le corse che non fai più in tempo a prendere. |
 | 🔔 **Automazioni** | Usa il calendario per ricevere un promemoria otto minuti prima della partenza programmata. |
 
+**Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili; [zbiorkom.live](https://zbiorkom.live/) fornisce le posizioni GPS opzionali dei veicoli a Varsavia. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/7.-Data-coverage.md) (in inglese).
+
 ## 📱 Sulla plancia
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.

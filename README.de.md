@@ -37,6 +37,8 @@
 | 🚶 **Fußweg** | Gib für jede Haltestelle die Gehzeit an, um Abfahrten auszublenden, die du nicht mehr erreichst. |
 | 🔔 **Automatisierungen** | Lass dich über den Fahrplankalender acht Minuten vor der planmäßigen Abfahrt erinnern. |
 
+**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen; [zbiorkom.live](https://zbiorkom.live/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/7.-Data-coverage.md) (auf Englisch).
+
 ## 📱 Auf dem Dashboard
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.

@@ -6,6 +6,7 @@
 
 - [Install and update](0.-Installation.md)
 - [Choose a line](1.-Configuration.md)
+- [Coverage and connectors](7.-Data-coverage.md)
 - [Set up GPS](1.-Configuration.md#vehicle-gps)
 
 **Use it**

@@ -37,6 +37,8 @@
 | 🚶 **Czas dojścia** | Ustaw czas dojścia osobno dla każdego przystanku, żeby pominąć kursy, na które już nie zdążysz. |
 | 🔔 **Automatyzacje** | Użyj kalendarza odjazdów, żeby dostać przypomnienie osiem minut przed planowanym odjazdem. |
 
+**Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [zbiorkom.live](https://zbiorkom.live/) opcjonalne pozycje GPS pojazdów w Warszawie. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/7.-Data-coverage.md) (po angielsku).
+
 ## 📱 Widok na pulpicie
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.

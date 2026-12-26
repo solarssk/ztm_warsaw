@@ -37,6 +37,8 @@
 | 🚶 **Temps de marche** | Indiquez le temps de marche pour chaque arrêt afin de masquer les départs que vous ne pouvez plus prendre. |
 | 🔔 **Automatisations** | Utilisez le calendrier pour recevoir un rappel huit minutes avant le départ prévu. |
 
+**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles ; [zbiorkom.live](https://zbiorkom.live/) fournit les positions GPS facultatives des véhicules à Varsovie. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/7.-Data-coverage.md) (en anglais).
+
 ## 📱 Tableau de bord
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.

@@ -37,6 +37,8 @@
 | 🚶 **Walking time** | Set the minutes you need to reach each stop to skip departures you cannot catch. |
 | 🔔 **Automations** | Use the timetable calendar for a reminder eight minutes before a scheduled departure. |
 
+**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions; [zbiorkom.live](https://zbiorkom.live/) supplies optional Warsaw vehicle GPS only. [See the supported networks, search restrictions and limitations](docs/wiki/7.-Data-coverage.md).
+
 ## 📱 On your dashboard
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.

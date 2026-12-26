@@ -1,5 +1,9 @@
 # ZTM Warsaw · Home Assistant
 
+![Warszawski Transport Publiczny](https://raw.githubusercontent.com/solarssk/ztm_warsaw/89e460e/custom_components/ztm_warsaw/brand/logo.png)
+
+*Independent Home Assistant integration for Warsaw public transport.*
+
 Check the next departure at a glance, compare several lines or get a reminder when it’s time to leave.
 
 ![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
@@ -13,6 +17,7 @@ Check the next departure at a glance, compare several lines or get a reminder wh
 | I want to… | Start here |
 | --- | --- |
 | 🚏 Find the right platform or direction | [Stops, stations and lines](1.-Configuration.md#choose-a-boarding-place) |
+| 🗺️ See supported networks and data sources | [Coverage and connectors](7.-Data-coverage.md) |
 | 🚆 Add SKM, KM or WKD | [Rail services](1.-Configuration.md#rail-services) |
 | 📱 Fit a departure into a dashboard row | [Board and tile layouts](3.-Examples.md#dashboard-cards) |
 | 🌙 See the last bus and the first one tomorrow | [Night departures](3.-Examples.md#night-departures) |
