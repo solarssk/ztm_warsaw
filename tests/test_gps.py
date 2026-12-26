@@ -451,3 +451,24 @@ def test_move_fleet_device_without_detaching_the_last_owner():
     current.config_subentry_id = "fleet"
     geo_location._move_device(devices, current, "line", "fleet")
     devices.async_update_device.assert_called_once_with("bus", new_config_subentry_id="fleet")
+
+
+def test_fleet_group_scopes_device_lookup_to_the_line_entry(monkeypatch):
+    """Only move the matching fleet device within this entry, leaving stop devices alone."""
+    devices = MagicMock(spec=["async_update_device"])
+    stop = SimpleNamespace(identifiers={("ztm_warsaw", "stop_151")})
+    fleet = SimpleNamespace(id="fleet-device", identifiers={("ztm_warsaw", "vehicles_151")}, config_subentry_id=None)
+    lookup = MagicMock(return_value=[stop, fleet])
+    monkeypatch.setattr(geo_location.dr, "async_get", lambda _: devices)
+    monkeypatch.setattr(geo_location.dr, "async_entries_for_config_entry", lookup)
+    monkeypatch.setattr(geo_location.er, "async_get", lambda _: None)
+    monkeypatch.setattr(geo_location.er, "async_entries_for_config_entry", lambda *_: [])
+    monkeypatch.setattr(geo_location, "vehicles_id", lambda _: "fleet")
+    entry = SimpleNamespace(entry_id="line-entry")
+    assert geo_location._fleet_group(None, entry, "151") == "fleet"
+    lookup.assert_called_once_with(devices, "line-entry")
+    devices.async_update_device.assert_called_once_with("fleet-device", new_config_subentry_id="fleet")
+    devices.reset_mock()
+    lookup.return_value = [stop]
+    assert geo_location._fleet_group(None, entry, "151") == "fleet"
+    devices.async_update_device.assert_not_called()
