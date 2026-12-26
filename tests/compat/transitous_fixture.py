@@ -54,7 +54,7 @@ async def install(hass):
 
 async def exercise_gps(hass, entry, entity_id):
     """Enable both native selectors, verify a trip and map pin, then unload via options."""
-    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     from custom_components.ztm_warsaw import gps
     from custom_components.ztm_warsaw.vehicles import Vehicle
@@ -75,6 +75,22 @@ async def exercise_gps(hass, entry, entity_id):
         assert result["type"] == "create_entry", result
         await hass.async_block_till_done()
 
+    # Simulate an existing 1.2 fleet with a returning bus and a retired brigade pin.
+    devices = dr.async_get(hass)
+    registry = er.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("ztm_warsaw", "vehicles_151")}, name="Line 151",
+    )
+    def register(number, name):
+        """Seed a real HA registry entry with the pre-grouping identifiers."""
+        return registry.async_get_or_create(
+            "geo_location", "ztm_warsaw", f"vehicle_151_{number}", config_entry=entry,
+            device_id=device.id, suggested_object_id=name, original_name=name,
+        ).entity_id
+
+    retired = register("9999", "Line 151 Brigade 12 → Test")
+    returning = register("TEST01", "Line 151 TEST01")
+    stop_ids = set(entry.subentries)
     feed = gps.gps_feed(hass)
     with patch.object(gps, "fetch", side_effect=positions) as fetch, patch(
         "custom_components.ztm_warsaw.transitous._request", side_effect=respond
@@ -92,8 +108,22 @@ async def exercise_gps(hass, entry, entity_id):
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
         assert pins[0].attributes['Trip ID'] == 'synthetic'
-        registry = er.async_get(hass)
         pin_id = pins[0].entity_id
+        assert pin_id == returning
+        (sid,) = set(entry.subentries) - stop_ids
+        assert entry.subentries[sid].subentry_type == "vehicles"
+        assert registry.async_get(entity_id).config_subentry_id in stop_ids
+        for ident in (retired, returning):
+            pin = registry.async_get(ident)
+            assert pin.device_id == device.id and pin.config_subentry_id == sid
+        moved = devices.async_get(device.id)
+        if hasattr(moved, "config_subentry_id"):
+            assert moved.config_subentry_id == sid
+        else:
+            assert moved.config_entries_subentries[entry.entry_id] == {sid}
+        feed._publish()
+        await hass.async_block_till_done()
+        assert registry.async_get(retired) is not None
         registry.async_update_entity(pin_id, name="Test pin")
         await hass.async_block_till_done()
         saved = feed._positions
@@ -120,6 +150,8 @@ async def exercise_gps(hass, entry, entity_id):
         feed._publish()
         await hass.async_block_till_done()
         assert registry.async_get(pin_id) is not None
+        assert registry.async_get(retired) is None
+        assert hass.states.get(retired) is None
         feed._accept(gps.Snapshot(stamp + 2, 0, 0, ()), {"151"})
         feed._publish()
         await hass.async_block_till_done()
@@ -128,7 +160,17 @@ async def exercise_gps(hass, entry, entity_id):
         feed._publish()
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Trip ID"] == "synthetic"
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert set(entry.subentries) == stop_ids | {sid}
+        assert registry.async_get(pin_id).config_subentry_id == sid
+        hass.config_entries.async_remove_subentry(entry, sid)
+        await hass.async_block_till_done()
+        assert not entry.options["gps_map"] and entry.options["gps_distance"]
+        assert set(entry.subentries) == stop_ids
+        await select(True)
         await select(False)
+        assert set(entry.subentries) == stop_ids
         assert hass.states.get(entity_id + "_vehicle_distance") is None
         assert hass.states.get(pins[0].entity_id) is None
         assert not feed._wants and feed._unsub is None and feed._expiry is None

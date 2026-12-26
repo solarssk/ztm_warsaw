@@ -18,6 +18,8 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Added
 
+- **Vehicles**: Each line with map pins enabled groups its vehicles separately from stops. Removing the group turns off pins and keeps distance settings.
+
 - **Marketplace category**: Find Warsaw Public Transport under Public transport.
 - **Wheelchair access**: Look for the wheelchair symbol on boards, tiles and trip details even without live predictions when the timetable confirms access.
 - **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.

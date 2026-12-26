@@ -369,6 +369,13 @@
     }
   },
   "config_subentries": {
+    "vehicles": {
+      "initiate_flow": {
+        "user": "Veicoli"
+      },
+      "step": {},
+      "entry_type": "Mappa dei veicoli"
+    },
     "stop": {
       "initiate_flow": {
         "user": "Aggiungi fermata",

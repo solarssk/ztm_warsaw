@@ -369,6 +369,13 @@
     }
   },
   "config_subentries": {
+    "vehicles": {
+      "initiate_flow": {
+        "user": "Vehicles"
+      },
+      "step": {},
+      "entry_type": "Vehicle map"
+    },
     "stop": {
       "initiate_flow": {
         "user": "Add stop",

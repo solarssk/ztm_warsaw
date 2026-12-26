@@ -24,9 +24,12 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
+from types import MappingProxyType
 from typing import Any
 
 from homeassistant.components.geo_location import GeolocationEvent
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
@@ -38,7 +41,7 @@ from .const import CONF_SHOW_VEHICLES, CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
 from .gps import GPSFeed, gps_feed
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
-from .entries import runtimes
+from .entries import SUBENTRY_VEHICLES, runtimes, vehicles_id
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
 from .vehicles import FLEET_RETRY, Vehicle, VehicleFeed, bearing_deg, brigade_key, distance_m, feed_for
@@ -212,7 +215,7 @@ class VehiclePin(_Pin):
         where = planned.direction if planned else f"no direction ({vehicle.number})"  # not known: say so, with the number to find it by
         self._full_name = f"Line {self._line}{brigade} → {where}"
         if vehicle.trip_id:
-            self._full_name = f"Line {self._line}, vehicle {vehicle.number}" + (f" → {planned.direction}" if planned else "")
+            self._full_name = f"Line {self._line}{brigade}, vehicle {vehicle.number}" + (f" → {planned.direction}" if planned else "")
         if before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:
@@ -478,6 +481,37 @@ def _forget_vehicles(hass: HomeAssistant, config_entry: ZtmConfigEntry, keep: se
             devices.async_remove_device(device_id)
 
 
+def _move_device(devices: dr.DeviceRegistry, device: dr.DeviceEntry, entry_id: str, sid: str) -> None:
+    """Move in place. Older Core stores multiple memberships and needs two operations."""
+    if hasattr(device, "config_subentry_id"):
+        if device.config_subentry_id != sid:
+            devices.async_update_device(device.id, new_config_subentry_id=sid)
+        return
+    # Attach first: removing the only membership would delete the device.
+    devices.async_update_device(device.id, add_config_entry_id=entry_id, add_config_subentry_id=sid)
+    devices.async_update_device(device.id, remove_config_entry_id=entry_id, remove_config_subentry_id=None)
+
+
+def _fleet_group(hass: HomeAssistant, entry: ZtmConfigEntry, line: str) -> str:
+    """Reparent existing vehicle registrations before the first new GPS fix."""
+    sid = vehicles_id(entry)
+    if sid is None:
+        group = ConfigSubentry(subentry_type=SUBENTRY_VEHICLES, title="Vehicles", unique_id=SUBENTRY_VEHICLES, data=MappingProxyType({}))
+        hass.config_entries.async_add_subentry(entry, group)
+        sid = group.subentry_id
+    # Core immediately removes pins whose subentry differs when the device moves.
+    registry = er.async_get(hass)
+    for pin in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if (pin.platform == DOMAIN and pin.domain == "geo_location" and pin.unique_id.startswith(f"vehicle_{line}_")
+                and pin.config_subentry_id != sid):
+            registry.async_update_entity(pin.entity_id, config_entry_id=entry.entry_id, config_subentry_id=sid)
+    devices = dr.async_get(hass)
+    device = devices.async_get_device(identifiers={(DOMAIN, f"vehicles_{line}")})
+    if device and entry.entry_id in device.config_entries:
+        _move_device(devices, device, entry.entry_id, sid)
+    return sid
+
+
 def shows_vehicles(entry: ZtmConfigEntry) -> bool:
     """Whether the line shows its vehicles on the map (its option; off by default)."""
     return bool(entry.options.get(CONF_SHOW_VEHICLES, False))
@@ -502,9 +536,15 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
             feed = feed_for(hass, stops[0])
     if feed is None:
         _forget_vehicles(hass, config_entry, set())  # the vehicles are off, or need a token: nothing of them stays in the registry
+        if (sid := vehicles_id(config_entry)) and not config_entry.options.get(CONF_GPS_MAP):
+            hass.config_entries.async_remove_subentry(config_entry, sid)
         return
+    line = next(iter(runtimes(config_entry).values()))["coordinator"].line
+    add_pins = async_add_entities
+    if isinstance(feed, GPSFeed):
+        add_pins = partial(async_add_entities, config_subentry_id=_fleet_group(hass, config_entry, line))
     pins = LineVehicles(
-        hass, next(iter(runtimes(config_entry).values()))["coordinator"].line, feed, async_add_entities, lambda brigade: planned_of(config_entry, brigade),
+        hass, line, feed, add_pins, lambda brigade: planned_of(config_entry, brigade),
         lambda keep: _forget_vehicles(hass, config_entry, keep),
     )
     pins.start()

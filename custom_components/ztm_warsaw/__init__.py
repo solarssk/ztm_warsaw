@@ -36,6 +36,7 @@ from .entries import (  # noqa: F401 - _entry_values and stop_key are used by th
     runtimes,
     stop_keys,
     stop_units,
+    vehicles_id,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -158,11 +159,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         entry.async_on_unload(built[sid]["coordinator"].async_add_listener(_on_update))
     _forget_the_trackers_of_b6(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    fleet_id = vehicles_id(entry)
     seen = _snapshot(entry)
     seen_refs = {unit.ref for unit in units}
 
     async def _reload_if_changed(hass: HomeAssistant, changed: ConfigEntry) -> None:
         """Reload when the data, the options or the stops differ from the ones this setup used (a rename or such does not)."""
+        if fleet_id and fleet_id not in changed.subentries and changed.options.get(const.CONF_GPS_MAP):
+            # The options change triggers this listener again and performs one reload.
+            hass.config_entries.async_update_entry(changed, options={**changed.options, const.CONF_GPS_MAP: False})
+            return
         if _snapshot(changed) != seen:
             await hass.config_entries.async_reload(changed.entry_id)
             # After the reload: the unload of the old coordinators saves their answers once more.
