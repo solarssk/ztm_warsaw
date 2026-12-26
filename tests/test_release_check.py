@@ -273,3 +273,58 @@ def test_an_empty_message_or_none_leaves_the_changelog_notes_alone(release_check
     (repo / "docs" / "releases" / "1.2.0.md").write_text("\n", encoding="utf-8")
     assert release_check.check(repo, "v1.2.0") == plain
     assert "Full list of changes" not in plain
+
+
+def test_bilingual_notes_for_each_published_beta(release_check: ModuleType, tmp_path: Path) -> None:
+    """Each beta gets its own compact list and one migration reminder per language."""
+    root = SCRIPT.parents[1]
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    bodies = set()
+    for number in range(1, 7):
+        version = f"2.0.0b{number}"
+        repo = make_repo(tmp_path / version, version, changelog)
+        guide = Path("docs/releases/upgrade-2.0.md")
+        (repo / guide).parent.mkdir(parents=True)
+        (repo / guide).write_bytes((root / guide).read_bytes())
+        body = release_check.check(repo, f"v{version}")
+        assert body.startswith("### Polski\n\n- **")
+        assert body.count("\n\n### English\n\n- **") == 1
+        assert body.count("Przed aktualizacją z 1.x") == body.count("Before upgrading from 1.x") == 1
+        assert body.count("\n\n") == 3
+        bodies.add(body)
+    assert len(bodies) == 6
+
+
+def test_new_releases_compact_lists_and_skip_unreleased(release_check: ModuleType, tmp_path: Path) -> None:
+    """Stable releases also normalize Markdown spacing without leaking draft changes."""
+    pl = "- **Mapa** Nowa opcja."
+    en = "- **Map** New option."
+    section = f"### Polski\n{pl}\n\n{pl}\n### English\n{en}\n  \n{en}"
+    repo = make_repo(tmp_path, "2.1.0", f"{CHANGELOG}\n## [2.1.0]\n{section}")
+    assert release_check.check(repo, None) == f"### Polski\n\n{pl}\n{pl}\n\n### English\n\n{en}\n{en}"
+
+
+@pytest.mark.parametrize("changes", ["", "### Polski\n- **Test** PL", "### Polski\n### English",
+                                     "### Polski\n- **Test** PL\n### English\n- EN",
+                                     "### Polski\n- **Test** PL\n### English\n- **Test** EN\n- **Extra** EN"])
+def test_new_betas_require_a_matching_translation(release_check: ModuleType, tmp_path: Path, changes: str) -> None:
+    """Missing tag notes, unpaired languages and malformed entries block publishing."""
+    repo = make_repo(tmp_path, "2.1.0b1", f"{CHANGELOG}\n## [2.1.0b1]\n{changes}")
+    with pytest.raises(release_check.ReleaseCheckError):
+        release_check.check(repo, None)
+
+
+def test_missing_upgrade_instructions_block_release(release_check: ModuleType, tmp_path: Path) -> None:
+    """The first stable 2.0 release also needs rollback instructions."""
+    repo = make_repo(tmp_path, "2.0.0", "## [2.0.0]\n### Polski\n- **Test** PL\n### English\n- **Test** EN")
+    with pytest.raises(release_check.ReleaseCheckError, match="upgrade instructions"):
+        release_check.check(repo, None)
+
+
+@pytest.mark.parametrize(("pl", "en"), [("Usunęliśmy", "I removed"), ("Usunąłem", "We removed")])
+def test_release_has_one_author(release_check: ModuleType, tmp_path: Path, pl: str, en: str) -> None:
+    """Reject the editorial plural in either language."""
+    text = f"## [2.1.0]\n### Polski\n- **{pl}** błąd.\n### English\n- **{en}** a bug."
+    repo = make_repo(tmp_path, "2.1.0", text)
+    with pytest.raises(release_check.ReleaseCheckError, match="singular"):
+        release_check.check(repo, None)
