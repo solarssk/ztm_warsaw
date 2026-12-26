@@ -9,15 +9,18 @@ page.on("response",r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()
 await page.goto(url+'config/integrations/dashboard/add?domain=ztm_warsaw');
 page.setDefaultTimeout(25000);
 try {
-const dialog=page.locator("ha-dialog:visible,ha-wa-dialog:visible").last();
+const dialog=page.getByRole("dialog").last();
 const capture=async name=>{await page.waitForTimeout(700);await dialog.screenshot({path:'screens/'+name+'.png'})};
-const input=page.locator('ha-form input,ha-form ha-textfield input').first();
-await input.fill('Centrum');
+await page.getByRole("button",{name:"OK",exact:true}).click();
+const confirm=page.getByRole("button",{name:"Confirm",exact:true});
+if(await confirm.isVisible())await confirm.click({timeout:1500}).catch(()=>{});
+const input=page.getByRole("textbox").last();
+await page.getByText('Find a stop or station',{exact:true}).first().waitFor();await input.fill('Centrum');
 await capture('search');
-await page.getByText("Submit",{exact:true}).last().click();
+await dialog.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
 await page.getByText('Centrum 01',{exact:true}).first().click();
 await capture('boarding');
-await page.getByText('Submit',{exact:true}).last().click();
+await dialog.getByRole("button",{name:/Submit|Next|Continue/}).last().click();
 await page.getByText(/131.*Politechnika/).first().click();
 await capture('route');
 } catch(e){console.log((await page.locator('body').ariaSnapshot()).slice(-1600));throw e}
