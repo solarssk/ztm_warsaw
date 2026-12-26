@@ -37,6 +37,8 @@
 | 🚶 **Fußweg** | Gib für jede Haltestelle die Gehzeit an, um Abfahrten auszublenden, die du nicht mehr erreichst. |
 | 🔔 **Automatisierungen** | Lass dich über den Fahrplankalender acht Minuten vor der planmäßigen Abfahrt erinnern. |
 
+**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen; [zbiorkom.live](https://zbiorkom.live/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
+
 ## 📱 Auf dem Dashboard
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
@@ -65,11 +67,11 @@ Du siehst noch die alte Karte? Entferne die separat installierte Version aus den
 
 ## 📚 Anleitungen auf Englisch
 
-- [Installation und Updates](docs/wiki/0.-Installation.md)
-- [Haltestelle oder Bahnhof hinzufügen](docs/wiki/1.-Configuration.md)
-- [Sensoren verstehen](docs/wiki/2.-Concepts.md)
-- [Karten und Benachrichtigungen](docs/wiki/3.-Examples.md)
-- [GPS und fehlende Daten prüfen](docs/wiki/4.-Troubleshooting.md)
+- [Installation und Updates](docs/wiki/01-Installation.md)
+- [Haltestelle oder Bahnhof hinzufügen](docs/wiki/02-Configuration.md)
+- [Sensoren verstehen](docs/wiki/04-Concepts.md)
+- [Karten und Benachrichtigungen](docs/wiki/05-Examples.md)
+- [GPS und fehlende Daten prüfen](docs/wiki/06-Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Mitwirken und Sicherheit

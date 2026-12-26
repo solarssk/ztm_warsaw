@@ -4,19 +4,20 @@
 
 **Get started**
 
-- [Install and update](0.-Installation.md)
-- [Choose a line](1.-Configuration.md)
-- [Set up GPS](1.-Configuration.md#vehicle-gps)
+- [Install and update](01-Installation.md)
+- [Choose a line](02-Configuration.md)
+- [Coverage and connectors](03-Data-Coverage.md)
+- [Set up GPS](02-Configuration.md#vehicle-gps)
 
 **Use it**
 
-- [Board and tiles](3.-Examples.md#dashboard-cards)
-- [Trip details](3.-Examples.md#trip-details)
-- [Automations](3.-Examples.md#automations)
+- [Board and tiles](05-Examples.md#dashboard-cards)
+- [Trip details](05-Examples.md#trip-details)
+- [Automations](05-Examples.md#automations)
 
 **Get help**
 
-- [Sensor states](2.-Concepts.md)
-- [Troubleshooting](4.-Troubleshooting.md)
-- [Roadmap](5.-Roadmap.md)
-- [Contributing](6.-Contributing.md)
+- [Sensor states](04-Concepts.md)
+- [Troubleshooting](06-Troubleshooting.md)
+- [Roadmap](07-Roadmap.md)
+- [Contributing](08-Contributing.md)

@@ -1,24 +1,29 @@
-# ZTM Warsaw · Home Assistant
+# ZTM Warsaw for Home Assistant
+
+![Warszawski Transport Publiczny](https://raw.githubusercontent.com/solarssk/ztm_warsaw/89e460e/custom_components/ztm_warsaw/brand/logo.png)
+
+*Independent Home Assistant integration for Warsaw public transport.*
 
 Check the next departure at a glance, compare several lines or get a reminder when it’s time to leave.
 
 ![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
-**New to 2.0?** [Install](0.-Installation.md) → [Choose a stop and line](1.-Configuration.md) → [Build a board](3.-Examples.md#dashboard-cards)
+**New to 2.0?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
 
-**Already using 1.2?** [Back up and upgrade](0.-Installation.md#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
+**Already using 1.2?** [Back up and upgrade](01-Installation.md#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
 
 ## Find your way
 
 | I want to… | Start here |
 | --- | --- |
-| 🚏 Find the right platform or direction | [Stops, stations and lines](1.-Configuration.md#choose-a-boarding-place) |
-| 🚆 Add SKM, KM or WKD | [Rail services](1.-Configuration.md#rail-services) |
-| 📱 Fit a departure into a dashboard row | [Board and tile layouts](3.-Examples.md#dashboard-cards) |
-| 🌙 See the last bus and the first one tomorrow | [Night departures](3.-Examples.md#night-departures) |
-| 📍 Follow a vehicle or check its distance | [GPS settings](1.-Configuration.md#vehicle-gps) · [Trip details](3.-Examples.md#trip-details) |
-| 🔔 Get a reminder before leaving | [Automations](3.-Examples.md#automations) |
-| 🔎 Understand a missing time or pin | [Sensor states](2.-Concepts.md#the-status-sensor) · [Troubleshooting](4.-Troubleshooting.md) |
+| 🚏 Find the right platform or direction | [Stops, stations and lines](02-Configuration.md#choose-a-boarding-place) |
+| 🗺️ See supported networks and data sources | [Coverage and connectors](03-Data-Coverage.md) |
+| 🚆 Add SKM, KM or WKD | [Rail services](02-Configuration.md#rail-services) |
+| 📱 Fit a departure into a dashboard row | [Board and tile layouts](05-Examples.md#dashboard-cards) |
+| 🌙 See the last bus and the first one tomorrow | [Night departures](05-Examples.md#night-departures) |
+| 📍 Follow a vehicle or check its distance | [GPS settings](02-Configuration.md#vehicle-gps), [Trip details](05-Examples.md#trip-details) |
+| 🔔 Get a reminder before leaving | [Automations](05-Examples.md#automations) |
+| 🔎 Understand a missing time or pin | [Sensor states](04-Concepts.md#the-status-sensor), [Troubleshooting](06-Troubleshooting.md) |
 
 ## What feeds the dashboard?
 
@@ -32,6 +37,6 @@ flowchart LR
   G --> D["Map and distance"]
 ```
 
-A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](2.-Concepts.md)
+A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](04-Concepts.md)
 
-[Release plans](5.-Roadmap.md) · [Contributing](6.-Contributing.md) · [Source code](https://github.com/solarssk/ztm_warsaw/)
+[Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

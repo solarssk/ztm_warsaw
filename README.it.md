@@ -37,6 +37,8 @@
 | 🚶 **Tempo a piedi** | Indica quanto impieghi a raggiungere ogni fermata per nascondere le corse che non fai più in tempo a prendere. |
 | 🔔 **Automazioni** | Usa il calendario per ricevere un promemoria otto minuti prima della partenza programmata. |
 
+**Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili; [zbiorkom.live](https://zbiorkom.live/) fornisce le posizioni GPS opzionali dei veicoli a Varsavia. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/03-Data-Coverage.md) (in inglese).
+
 ## 📱 Sulla plancia
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
@@ -65,11 +67,11 @@ Vedi ancora la vecchia scheda? Rimuovi la copia installata separatamente dalle r
 
 ## 📚 Guide in inglese
 
-- [Installazione e aggiornamento](docs/wiki/0.-Installation.md)
-- [Aggiungere una fermata o stazione](docs/wiki/1.-Configuration.md)
-- [Capire i sensori](docs/wiki/2.-Concepts.md)
-- [Configurare schede e avvisi](docs/wiki/3.-Examples.md)
-- [Verificare il GPS e i dati mancanti](docs/wiki/4.-Troubleshooting.md)
+- [Installazione e aggiornamento](docs/wiki/01-Installation.md)
+- [Aggiungere una fermata o stazione](docs/wiki/02-Configuration.md)
+- [Capire i sensori](docs/wiki/04-Concepts.md)
+- [Configurare schede e avvisi](docs/wiki/05-Examples.md)
+- [Verificare il GPS e i dati mancanti](docs/wiki/06-Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuire e sicurezza
