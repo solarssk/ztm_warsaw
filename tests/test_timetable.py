@@ -13,7 +13,7 @@ from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
 
 STOP = board.Stop(PLACE["lat"], PLACE["lon"], "Test", "01", False)
-HINT = {**PLACE, "type": "STOP", "id": "pl-Warszawa_group"}
+HINT = {**PLACE, "areas": [{"name": "Warszawa", "adminLevel": 6}], "type": "STOP", "id": "pl-Warszawa_group"}
 NOW = datetime(2026, 12, 23, 22, 59, tzinfo=UTC)
 
 
@@ -458,7 +458,12 @@ async def test_same_sign_in_separate_towns(monkeypatch):
     assert not picker._same_place(picker.stop_data(STOP, "1", "id:A")["transitous"], STOP, "id:B")
     assert not picker._same_place(picker.stop_data(STOP, "1")["transitous"], board.Stop(52.23, 21.01, "Other", "01", False), "")
     assert not picker._same_place(picker.stop_data(STOP, "1")["transitous"], board.Stop(52.23, 21.01, "Test", "00", True), "")
-    assert picker._locality({"areas": [None]}) == ""
+    assert picker._area({"areas": [None]}, 8) == ""
+    assert picker._area({}, 6) == ""
+    rail = dict(HINT, id="pl-Polish-Trains_test", name="Test")
+    for areas in (None, [], [{"adminLevel": 6, "name": "powiat sochaczewski"}]):
+        assert picker._candidate(dict(rail, areas=areas)) is None
+    assert picker._candidate(dict(rail, areas=[{"adminLevel": 6, "name": "powiat pruszkowski"}])).station
 
 
 async def test_mainline_choices_exclude_intercity_and_unidentified_trains(monkeypatch):
@@ -487,6 +492,11 @@ def test_mixed_identities_share_a_station_pin_and_editor_key(scheduled):
     entity = sensor.ZTMSensor(scheduled, "original", "1234", "80", "151", 3)
     entity._update_departure_info([timetable.ZTMDepartureDataReading(dt=NOW)], NOW)
     assert entity.extra_state_attributes["Stop, Transitous ID"] == "pl-Polish-Trains_test"
+    station = sensor.ZTMSensor(scheduled, "new", "t123", "00", "R1", 3)
+    station._renew_name()
+    assert station._attr_translation_placeholders == {"stop": "Test"}
+    entity._renew_name()
+    assert entity._attr_translation_placeholders == {"stop": "Test 80"}
     layers = geo_location.MapLayers(None)
     add = MagicMock()
     for line, ident, pole in [("R1", "t123", "00"), ("S1", "1234", "80")]:

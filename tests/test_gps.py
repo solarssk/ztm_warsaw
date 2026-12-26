@@ -323,6 +323,12 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
     monkeypatch.setattr(geo_location.er, "async_entries_for_device", lambda *_: [])
     geo_location._forget_vehicles(hass, entry, set())
     pin.name = None
+    pin.original_name = "Line 151 Brigade 12 → Test"
+    pin.entity_id = "geo_location.line_151_brigade_12_test"
+    assert not geo_location._custom_pin(pin)
+    pin.name = "My bus"
+    assert geo_location._custom_pin(pin)
+    pin.name = None
     pin.aliases = ["Favourite"]
     geo_location._forget_vehicles(hass, entry, set())
     pin.aliases = []
@@ -404,11 +410,11 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     assert pin.extra_state_attributes["Direction"] == "Test A"
     assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
-    assert pin._full_name == "Line 151 (#TEST) → Test A"
+    assert pin._full_name == "Line 151, vehicle TEST → Test A"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
-    assert pin._full_name == "Line 151 (#TEST) → Test B"
+    assert pin._full_name == "Line 151, vehicle TEST → Test B"
     pin.move(replace(vehicle, trip_id="unknown"))
-    assert pin._full_name == "Line 151 (#TEST)"
+    assert pin._full_name == "Line 151, vehicle TEST"
     assert "Direction" not in pin.extra_state_attributes
 
 

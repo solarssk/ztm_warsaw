@@ -32,7 +32,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import CONF_SHOW_VEHICLES, CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
 from .gps import GPSFeed, gps_feed
@@ -212,7 +212,7 @@ class VehiclePin(_Pin):
         where = planned.direction if planned else f"no direction ({vehicle.number})"  # not known: say so, with the number to find it by
         self._full_name = f"Line {self._line}{brigade} → {where}"
         if vehicle.trip_id:
-            self._full_name = f"Line {self._line} (#{vehicle.number})" + (f" → {planned.direction}" if planned else "")
+            self._full_name = f"Line {self._line}, vehicle {vehicle.number}" + (f" → {planned.direction}" if planned else "")
         if before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:
@@ -441,6 +441,11 @@ def _custom_pin(entity: er.RegistryEntry) -> bool:
     original = entity.unique_id.replace("vehicle_", "line_", 1).lower()
     line = original.split("_", 2)[1]
     generated = {f"geo_location.{original}", f"geo_location.line_{line}_vehicles_map_{original}"}
+    # Older releases sometimes generated the object ID from a brigade and
+    # destination. Only recognise a matching automatic name, never a user alias.
+    legacy = getattr(entity, "original_name", None)
+    if isinstance(legacy, str) and legacy.startswith(f"Line {line.upper()} Brigade "):
+        generated.add(f"geo_location.{slugify(legacy)}")
     return any((
         entity.entity_id not in generated, entity.name, entity.icon, entity.area_id,
         entity.labels, any(isinstance(alias, str) for alias in entity.aliases), entity.disabled_by, entity.hidden_by,

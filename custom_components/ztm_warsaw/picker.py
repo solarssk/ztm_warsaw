@@ -17,6 +17,15 @@ from .timetable import schedule
 from .vehicles import distance_m
 
 
+# Warsaw metropolitan mobility plan (SUMP MW). Only the nationwide feed needs
+# county verification. Dedicated WTP and WKD networks already define their service.
+_METROPOLIS = {
+    "Warszawa", "powiat grodziski", "powiat legionowski", "powiat miński",
+    "powiat nowodworski", "powiat otwocki", "powiat piaseczyński",
+    "powiat pruszkowski", "powiat warszawski zachodni", "powiat wołomiński",
+}
+
+
 def _candidate(row: dict[str, Any]) -> Stop | None:
     """Geocoding IDs and coordinates can represent a group. Use them only to locate the area."""
     ident = str(row.get("id", ""))
@@ -32,7 +41,7 @@ def _candidate(row: dict[str, Any]) -> Stop | None:
     if name and ident.startswith(WKD_PREFIX):
         return Stop(lat, lon, name, "00", False, wkd=True)
     if name and ident.startswith("pl-Polish-Trains_"):
-        return Stop(lat, lon, name, "00", True)
+        return Stop(lat, lon, name, "00", True) if _area(row, 6) in _METROPOLIS else None
     match = re.fullmatch(r"(.+) ([A-Z]?\d{1,2})", name)
     if not match or not ident.startswith("pl-Warszawa_"):
         return None
@@ -82,12 +91,12 @@ def _regional(dep: api.Departure) -> bool:
     return dep.agency_name in {"SKM Warszawa", "Koleje Mazowieckie"}
 
 
-def _locality(row: dict[str, Any]) -> str:
-    """Prefer a municipal name when equally named poles belong to separate towns."""
+def _area(row: dict[str, Any], level: int) -> str:
+    """Read a county or municipality from a Transitous geocoding result."""
     areas = row.get("areas")
     if isinstance(areas, list):
         for area in areas:
-            if isinstance(area, dict) and area.get("adminLevel") == 8 and isinstance(area.get("name"), str):
+            if isinstance(area, dict) and area.get("adminLevel") == level and isinstance(area.get("name"), str):
                 return str(area["name"])
     return ""
 
@@ -113,7 +122,7 @@ class Picker:
         groups: dict[str, dict[Stop, str]] = {}
         for row in rows:
             if stop := _candidate(row):
-                groups.setdefault(_label(stop), {})[stop] = _locality(row)
+                groups.setdefault(_label(stop), {})[stop] = _area(row, 8)
         for label, places in groups.items():
             for stop, town in places.items():
                 key = label
