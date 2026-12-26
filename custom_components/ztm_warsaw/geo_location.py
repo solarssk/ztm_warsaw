@@ -265,6 +265,10 @@ class VehiclePin(_Pin):
         }
 
 
+_Pole = tuple[str, str]
+_Places = dict[_Pole, tuple[str | None, float, float, set[str]]]
+
+
 class MapLayers:
     """The poles on the map of one Home Assistant instance: one pin for each, hosted by one of the loaded lines (see the module)."""
 
@@ -298,9 +302,26 @@ class MapLayers:
     @callback
     def refresh(self) -> None:
         """Make the pins what the loaded lines say: one for each pole with a place, named for the lines that stop there."""
-        wanted: dict[tuple[str, str], tuple[str | None, float, float, set[str]]] = {}
-        places: dict[str, tuple[str, str]] = {}
-        order: dict[tuple[str, str], str] = {}  # the first loaded line that serves a pole hosts it
+        wanted, order = self._boarding_places()
+        for pole in [p for p in self._markers if p not in wanted]:
+            _host, pin = self._markers.pop(pole)
+            self._hass.async_create_task(pin.async_remove())
+        for pole, (name, latitude, longitude, lines) in wanted.items():
+            ordered = sorted(lines, key=_line_order)
+            if pole in self._markers:
+                self._markers[pole][1].update(name, latitude, longitude, ordered)
+                continue
+            host = order[pole]
+            pin = PoleMarker(self._hass, *pole)
+            pin.update(name, latitude, longitude, ordered)
+            self._markers[pole] = (host, pin)
+            self._adders[host]([pin])
+
+    def _boarding_places(self) -> tuple[_Places, dict[_Pole, str]]:
+        """Group loaded lines by resolved place while preserving the first host's public IDs."""
+        wanted: _Places = {}
+        places: dict[str, _Pole] = {}
+        order: dict[_Pole, str] = {}  # the first loaded line that serves a pole hosts it
         for entry_id, entry in self._entries.items():
             for runtime in runtimes(entry).values():
                 coordinator: ZTMStopCoordinator = runtime["coordinator"]
@@ -315,19 +336,7 @@ class MapLayers:
                 lines = wanted.setdefault(pole, (name if isinstance(name, str) else None, place[0], place[1], set()))[3]
                 lines.add(str(coordinator.line))
                 order.setdefault(pole, entry_id)
-        for pole in [p for p in self._markers if p not in wanted]:
-            _host, pin = self._markers.pop(pole)
-            self._hass.async_create_task(pin.async_remove())
-        for pole, (name, latitude, longitude, lines) in wanted.items():
-            ordered = sorted(lines, key=_line_order)
-            if pole in self._markers:
-                self._markers[pole][1].update(name, latitude, longitude, ordered)
-                continue
-            host = order[pole]
-            pin = PoleMarker(self._hass, *pole)
-            pin.update(name, latitude, longitude, ordered)
-            self._markers[pole] = (host, pin)
-            self._adders[host]([pin])
+        return wanted, order
 
 
 class LineVehicles:
