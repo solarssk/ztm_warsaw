@@ -57,9 +57,9 @@ Open **Settings → Devices & services → Warsaw Public Transport → Configure
 
 Both options start off on new lines. A 1.2 vehicle setting carries over to both. You can enable either or both. For live pins on the board, also enable predictions and the GPS indicator in the card editor. The dashboard user needs permission to read the pin.
 
-**What the label means.** The line and fleet number identify the vehicle. The destination follows the matched trip when it appears in a configured timetable. The feed does not report brigade assignments.
+**Where to find vehicles.** Open a line and expand **Vehicles**. All its map pins share this group, even when the line serves several configured stops. Earlier betas listed vehicles outside the stop sub-entries. The group appears automatically when vehicle pins are enabled. Removing it turns off pins and keeps the stops and vehicle distance setting. To restore it, enable **Vehicle pins** in the line settings.
 
-**Where to find vehicles.** Home Assistant lists the fleet under **Devices that don’t belong to a sub-entry** because a vehicle serves the entire line. Each stop has its own sub-entry for departures and walking time.
+**How to read a pin.** In `Line 151, vehicle 1234 → Centre`, `1234` is the fleet number painted on the vehicle. The destination follows the matched trip. A brigade identifies a scheduled duty and may stay the same as the vehicle changes direction. The Warsaw GPS feed currently supplies no explicit brigade assignment. The integration never uses a fleet number or a trip ID as a substitute.
 
 **Why a pin can disappear.** A stale position expires after 90 seconds. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
 
