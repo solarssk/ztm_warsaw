@@ -159,9 +159,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         entry.async_on_unload(built[sid]["coordinator"].async_add_listener(_on_update))
     _forget_the_trackers_of_b6(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _watch_entry(entry, {unit.ref for unit in units})
+    return True
+
+
+def _watch_entry(entry: ZtmConfigEntry, seen_refs: set[str]) -> None:
+    """Respond to stop and vehicle changes after all platforms finish setup."""
     fleet_id = vehicles_id(entry)
     seen = _snapshot(entry)
-    seen_refs = {unit.ref for unit in units}
 
     async def _reload_if_changed(hass: HomeAssistant, changed: ConfigEntry) -> None:
         """Reload when the data, the options or the stops differ from the ones this setup used (a rename or such does not)."""
@@ -177,7 +182,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
                 ir.async_delete_issue(hass, DOMAIN, silent_issue_id(gone))
 
     entry.async_on_unload(entry.add_update_listener(_reload_if_changed))
-    return True
 
 
 def _snapshot(entry: ConfigEntry) -> tuple[dict[str, Any], dict[str, Any], dict[str, dict[str, Any]]]:
