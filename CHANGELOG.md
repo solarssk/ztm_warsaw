@@ -1,65 +1,84 @@
 # Changelog
 
-What changed, written for the people who use the integration. Entries are grouped under `### Added`, `### Changed`, `### Fixed` and `### Removed` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)), and each is a bold title with one short, friendly sentence: what you can do now, not how it was built. The details are in the pull requests.
-
-This file is the source of the GitHub Release notes, and a published Release is what makes Marketplace and HACS offer an update. A beta (`X.Y.ZbN`) takes its notes from `[Unreleased]`. A version that needs something from you starts with an `### Adopter action` list.
-
-Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/solarssk/ztm_warsaw/releases) page.
+[Przejście z 1.x na 2.0](docs/releases/upgrade-2.0.md#polski) | [Upgrading from 1.x](docs/releases/upgrade-2.0.md#english)
 
 ## [Unreleased]
 
-### Adopter action
+## [2.0.0b6] - 2026-12-26
 
-- **Back up before upgrading**: Version 2.0 removes saved city credentials from your lines, so restore your backup if you need to return to 1.x.
-- **Check your stops**: If a stop could not be matched, open its settings and look it up again by name.
-- **Shared line numbers**: If an existing stop becomes unavailable because several operators use its line number, open the stop settings, enable “Find this stop again in Transitous”, search for the stop and select the operator; your existing entity IDs stay the same.
-- **Check vehicle automations**: Lines that showed vehicles keep their map and distance settings using GPS from zbiorkom.live.
-- **Check timetable attributes**: City route, brigade, street ID and WTP timetable link attributes are retired; use the Transitous route ID when provided, and remember that first and last departures use the Warsaw calendar day.
+### Polski
 
-### Added
+- **Usunęliśmy dwa ostrzeżenia** pojawiające się przy starcie Home Assistanta podczas grupowania pojazdów. Ustawienia linii pozostają bez zmian.
 
-- **Vehicles**: Each line with map pins enabled groups its vehicles separately from stops. Removing the group turns off pins and keeps distance settings.
+### English
 
-- **Marketplace category**: Find Warsaw Public Transport under Public transport.
-- **Wheelchair access**: Look for the wheelchair symbol on boards, tiles and trip details even without live predictions when the timetable confirms access.
-- **Departure details**: Choose whether to show other destinations and keep the selected trip in view when times change.
-- **Suburban trains**: Search for a WKD station or pick a Koleje Mazowieckie line at a railway station without an API key.
-- **Next departures**: Choose how many later trips to see when you tap a departure and whether to include other destinations.
-- **Departure tile**: Choose a small or large tile, highlight the countdown or clock and tap to open a dashboard view.
-- **Trip details**: Tap a departure to compare times and see the vehicle on a map when its GPS position is confirmed.
-- **Vehicle GPS**: Choose map pins and distance to the next scheduled vehicle separately in each line’s settings.
-- **Departure board**: Add ZTM Warsaw from the dashboard card picker and choose stops, lines and a direction in the visual editor.
-- **Live departures**: See delays, early departures and cancellations automatically while the card is visible.
+- **We fixed two startup warnings** that Home Assistant logged when grouping vehicles. Your line settings stay the same.
 
-### Changed
+## [2.0.0b5] - 2026-12-26
 
-- **Vehicle groups**: Home Assistant now finds each line’s map device within its own entry without registry warnings at startup.
-- **Vehicle pins**: Pins show the brigade when confirmed or the fleet number otherwise, with the line on the badge.
-- **Warsaw rail**: New mainline searches offer SKM Warszawa and Koleje Mazowieckie while saved selections keep their IDs.
-- **Map labels**: Vehicle numbers and directions are easier to distinguish, and matching vehicles can confirm wheelchair access.
+### Polski
 
-- **Lines from different operators**: Choose the provider when multiple operators share a line number at the same stop; existing stops keep their entity IDs.
-- **Departure information**: See the operator, transport mode and provider route ID where available, without empty city-only attributes.
+- **Każda linia z włączoną mapą** ma osobną grupę pojazdów. Możesz wyłączyć pinezki i nadal mierzyć odległość.
+- **Pinezka pojazdu** pokazuje numer taborowy i znany kierunek. Jeśli dostawca potwierdzi przydział brygady, jej numer zastąpi numer taborowy.
+- **Wyszukiwanie przystanków** obejmuje aglomerację warszawską, a na wspólnych stacjach kolejowych znajdziesz SKM i KM. Zapisane przystanki zachowują identyfikatory.
+- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
 
-- **Departure boards and tiles**: See when departures are loading, a line is unavailable or your filters hide every trip.
-- **Large departure tile**: Read longer destinations on two lines and choose whether to show the boarding stop above them.
-- **Vehicle map**: A loading indicator keeps the map controls out of the way while the map opens.
-- **Vehicle list**: Pins disappear when GPS expires, and two consecutive updates must confirm an absence before unused entries are removed.
-- **Trip map**: A small pin on the line badge opens into a map that follows the vehicle as its position changes.
-- **Card updates**: Reload the dashboard after an update to see the latest tile layout.
-- **Vehicle distance**: Ambiguous GPS matches leave the distance unknown.
-- **Departure updates**: Changing stops clears old predictions, and the last departure accounts for cancellations and delays past midnight.
-- **Destinations**: Moving the pointer over a departure no longer underlines its destination.
-- **Last departure today**: Spot the last trip before it leaves and see tomorrow’s first line, destination and time when available.
-- **Fixed card height**: Cards below the board stay in place as departures disappear, unless you turn off Fixed height in Appearance.
-- **Card settings**: Each switch explains what it does and the preview keeps fresh predictions as you edit.
-- **Departure times**: See the countdown and clock together, with tomorrow clearly marked and later days hidden.
-- **Data sources**: Open the source links in the card editor without adding a footer to each departure board.
-- **Departure board**: Spot changes beside each departure time and adjust the layout and predictions in two collapsible sections.
-- **Later departures**: The card keeps later scheduled departures when predictions cover only the first few trips.
-- **Clock changes**: Each later departure now has a timestamp so you can tell the two autumn hours apart.
-- **Daily status**: The status shows when today’s service ends even if tomorrow’s timetable is already available.
-- **Timetables without a key**: Use Transitous for stops, scheduled departures and tomorrow’s calendar without a city API token.
+### English
+
+- **Each line with map pins** has its own vehicle group. You can turn off pins and keep distance tracking on.
+- **Vehicle pins** show the fleet number and the destination when known. A confirmed brigade number replaces the fleet number.
+- **Stop search** covers the Warsaw metropolitan area and offers SKM and KM at shared mainline stations. Saved stops keep their IDs.
+- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
+
+## [2.0.0b4] - 2026-12-25
+
+### Polski
+
+- **Rozszerzyliśmy testy** kart, czujników i obsługi dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
+
+### English
+
+- **We expanded tests** for cards, sensors and days without departures. Card layouts and settings stay the same.
+
+## [2.0.0b3] - 2026-12-25
+
+### Polski
+
+- **Wybierz przewoźnika**, gdy kilku operatorów używa tego samego numeru linii na przystanku. Jeśli po aktualizacji przystanek jest niedostępny, wyszukaj go ponownie w ustawieniach.
+- **Status linii** pozostaje widoczny, nawet gdy brakuje części danych przewoźnika.
+
+### English
+
+- **Choose the operator** when several operators use the same line number at a stop. If a stop becomes unavailable after upgrading, search for it again in its settings.
+- **Service status** stays visible when some operator details are missing.
+
+## [2.0.0b2] - 2026-12-25
+
+### Polski
+
+- **Symbol wózka** pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
+- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Usunęliśmy puste pola po miejskim API.
+- **W Marketplace** znajdziesz integrację w kategorii transportu publicznego.
+
+### English
+
+- **The wheelchair symbol** appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
+- **Departure attributes** show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
+- **In Marketplace**, find the integration under Public transport.
+
+## [2.0.0b1] - 2026-12-25
+
+### Polski
+
+- **Transitous** dostarcza rozkłady i prognozy bez klucza miejskiego API. Możesz wyszukać również połączenia SKM, KM i WKD.
+- **W edytorze pulpitu** wybierz tablicę odjazdów lub kafelek. Dotknij odjazdu, żeby zobaczyć kolejne kursy i mapę, jeśli pojazd ma potwierdzoną pozycję.
+- **Mapa i odległość do pojazdu** działają niezależnie dla każdej linii. Pozycje pochodzą ze zbiorkom.live, bez pobierania pełnego rozkładu GTFS.
+
+### English
+
+- **Transitous** provides timetables and predictions without a city API key. You can also search for SKM, KM and WKD services.
+- **In the dashboard editor**, choose a departure board or tile. Tap a departure to see later trips and a map when the vehicle position is confirmed.
+- **Map pins and vehicle distance** can be enabled separately for each line. Positions come from zbiorkom.live without downloading the full GTFS timetable.
 
 ## [1.2.1] - 2026-11-04
 

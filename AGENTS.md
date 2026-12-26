@@ -58,7 +58,7 @@ Automations and dashboards depend on these, and the tests
 `test_e2e_02_golden_public_contract` and `test_e2e_02_golden_attributes_when_there_is_no_service`
 (in `tests/e2e/test_e2e_01_install.py`) pin them:
 
-- `migration.py` converts the entries of 1.1.x into lines at startup (before any entry is set up); every change of the contract below needs a step there, a test in `tests/e2e/test_e2e_08_migration.py` and an `### Adopter action`;
+- `migration.py` converts the entries of 1.1.x into lines at startup (before any entry is set up); every change of the contract below needs a step there, a test in `tests/e2e/test_e2e_08_migration.py` and bilingual upgrade instructions;
 - the domain `ztm_warsaw`, the config entry version, and the config entry data keys: a version 1 entry (1.1.x, one stop)
   has `api_key`, `busstop_id`, `busstop_nr`, `line` and `departures`; a version 2 entry is a line with `api_key`, `line` and
   `departures` (no longer asked: a new entry stores 3, an old value is ignored, the key stays so that the shape does not
@@ -70,7 +70,7 @@ Automations and dashboards depend on these, and the tests
 - the names of the state attributes (for example `Line, Number`, `Stop, ID`,
   `Next 1, Departure Time`) and the shape of the "no service" state.
 
-Changing any of them (a rename, a removal, a new meaning) needs a migration, an `### Adopter action` entry in
+Changing any of them (a rename, a removal, a new meaning) needs a migration, a bilingual upgrade note in
 `CHANGELOG.md`, and a deliberate edit of the golden tests in the same pull request. Adding to them does not: a new
 attribute that only a configured stop has, or an optional key with a default in a stop's subentry (`walking_time`, absent
 meaning none), changes nothing an existing installation has, so it needs a test and a `CHANGELOG.md` line, not a migration. The `unique_id` format has already
@@ -83,8 +83,8 @@ changed once without a migration; do not repeat that.
   `pytest-homeassistant-custom-component` in `requirements_test.txt` pins. Do not use an API that
   Home Assistant 2026.1 lacks without checking.
   The minimum moves once a year: it is the first release of the current year (2026.1 now), raised in
-  January's first minor release together with `hacs.json`, `.github/compat/`, the docs and an
-  `### Adopter action` entry. Home Assistant itself calls a Core older than 24 months unsupported, so the
+  January's first minor release together with `hacs.json`, `.github/compat/`, the docs and a
+  bilingual upgrade note. Home Assistant itself calls a Core older than 24 months unsupported, so the
   minimum is never older than that.
   The job `Compat smoke (minimum Home Assistant)` runs the whole suite on 2026.1 and Python 3.13 (pin in
   `.github/compat/`); it is not required to merge, but a release needs it.
@@ -172,8 +172,7 @@ finds, or style changes that ruff does not enforce.
 The header of `.github/workflows/release.yml` is the procedure: set the version in
 `manifest.json`, move the notes under their heading in `CHANGELOG.md`, merge. For a beta, create `release/vX.Y.ZbN` from the development branch (not `main`). When push CI is green on that
 release branch, the workflow tags its tested commit and publishes a pre-release. Stable releases still use green CI on
-`main` and remain drafts for the maintainer to publish. A version that needs something from
-users has an `### Adopter action` list at the top of its `CHANGELOG.md` section.
+`main` and remain drafts for the maintainer to publish. Each 2.x version, including betas, needs its own bilingual section in `CHANGELOG.md`. Follow the Polish and English format in `CONTRIBUTING.md`. Shared 2.0 migration steps live in `docs/releases/upgrade-2.0.md`.
 
 ## Map of this repository
 
