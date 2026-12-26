@@ -52,6 +52,13 @@ function sensor(line, state, time, day = "today") {
   }};
 }
 
+test("element queries skip text nodes between departure controls", () => {
+  const parent = document.createElement("div");
+  const button = document.createElement("button");
+  parent.append("Next departures", button);
+  assert.deepEqual(parent.querySelectorAll("button"), [button]);
+});
+
 test("single and multiple entity configs work without mutating Lovelace", () => {
   const Card = tags.get("ztm-warsaw-card");
   const card = new Card();
@@ -252,10 +259,10 @@ test("visible card automatically shows distinct statuses, opens trip details and
   }
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "button").length, 5);
   assert.equal(card.shadowRoot.all().filter(n => n.tag === "a").length, 0);
-  let opened;
-  card.addEventListener("hass-more-info", event => { opened = event.detail.entityId; });
+  const opened = t.mock.fn();
+  card.addEventListener("hass-more-info", opened);
   rows()[2].dispatchEvent(new Event("click"));
-  assert.equal(opened, undefined);
+  assert.equal(opened.mock.callCount(), 0);
   assert.equal(card.dialog.open, true);
   assert.match(card.dialog.text(), /Prognoza 08:23 Plan 08:12 \+11 min 8 min Brak potwierdzonej pozycji GPS/);
   card.dialog.dispatchEvent(new Event("closed"));
@@ -1659,7 +1666,7 @@ test("render and refresh remain safe across incomplete setup and disabled pollin
 
 test("a navigation tile and a disabled detail map do not preload map helpers", async t => {
   t.mock.method(Date,"now",()=>now);
-  const helpers = t.mock.fn(async()=>({createCardElement:()=>document.createElement("hui-map-card")}));
+  const helpers = t.mock.fn();
   window.loadCardHelpers = helpers;
   t.after(()=>{delete window.loadCardHelpers;});
   const card = await tripCard(t,{tile:true,navigation_path:"/dashboard-test/board"},withPosition(at(0)),[gpsRow]);
