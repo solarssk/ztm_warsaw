@@ -110,7 +110,10 @@ def _position(raw: bytes, now: float) -> Vehicle | None:
         return None
     descriptor = dict(_fields(_bytes(vehicle, 8)))
     number = _text(descriptor, 2)
-    return Vehicle(number, _text(trip, 5).upper(), "", lat, lon, datetime.fromtimestamp(stamp, UTC), _trip(trip))
+    access = descriptor.get(4, 0)
+    if access not in (0, 1, 2, 3):
+        raise InvalidFeed
+    return Vehicle(number, _text(trip, 5).upper(), "", lat, lon, datetime.fromtimestamp(stamp, UTC), _trip(trip), int(access))
 
 
 @dataclass(frozen=True)

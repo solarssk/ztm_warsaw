@@ -107,7 +107,7 @@ export function sources(hass) {
         !a["Stop, Number"] || !("Upcoming, Departure Day" in a)) continue;
     const platform = hass.entities?.[id]?.platform;
     if (platform && platform !== "ztm_warsaw") continue;
-    const stop = a["Stop, ID"] + "/" + a["Stop, Number"];
+    const stop = a["Stop, Transitous ID"] || a["Stop, ID"] + "/" + a["Stop, Number"];
     const name = [a["Stop, Name"] || a["Stop, ID"], poleLabel(a)].filter(Boolean).join(" ");
     result.push({ id, stop, name, line: a["Line, Number"], operator: a["Line, Operator"] });
   }
@@ -267,7 +267,7 @@ class ZtmEditor extends HTMLElement {
       { name: "navigation_path", selector: { navigation: {} } },
       { name: "title", selector: { text: {} } },
       select("stops", [...stops].map(([value, label]) => ({ value, label })), true),
-      select("entities", lines.map(s => ({ value: s.id, label: [s.line, this.stops.length === 1 ? "" : s.name, s.operator].filter(Boolean).join(" · ") })), true),
+      select("entities", lines.map(s => ({ value: s.id, label: [s.line, this.stops.length === 1 ? "" : s.name, s.operator].filter(Boolean).join(", ") })), true),
       select("direction", [{value: "*", label: t.all}, ...directions.map(value => ({ value, label: value }))], false),
       { name: "limit", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
       { name:"detail_count", selector:{ number:{ min:0, max:5, step:1, mode:"box" } } },
@@ -1588,7 +1588,7 @@ class ZtmWarsawCard extends HTMLElement {
     }
     const pin = this.config.detail_map ? mapPin(this._hass, row, now) : null;
     const attrs = this._hass.states[row.entity].attributes;
-    this.dialog.headerTitle = row.line + " · " + row.headsign;
+    this.dialog.headerTitle = row.line + " → " + row.headsign;
     const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this);
     if (this.map?.id !== pin?.id) {
       this.map?.stopWatching?.();

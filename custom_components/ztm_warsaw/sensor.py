@@ -141,6 +141,8 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
                     "Upcoming, Route ID", "Upcoming, Brigade", FULL_TIMETABLE, "Note"):
             self._attributes.pop(key, None)
         self._attributes["Timetable, Provider"] = "Transitous"
+        if ident := self._get_stop_info().get("boarding_id"):
+            self._attributes["Stop, Transitous ID"] = ident
         if current is None:
             return
         if current.agency_name:

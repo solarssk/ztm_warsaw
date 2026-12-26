@@ -94,7 +94,11 @@ class TransitousSource:
             raise TransitousError("Select the boarding place again")
         now = dt_util.utcnow()
         page = await schedule(self.hass, self.stop, now)
-        return ZTMDepartureData(readings(page, self.line, self.operator), stop_info(self.stop), now.astimezone(WARSAW).date())
+        trips = readings(page, self.line, self.operator)
+        info = stop_info(self.stop)
+        if ident := shared_boards(self.hass).boarding_id(self.stop):
+            info["boarding_id"] = ident
+        return ZTMDepartureData(trips, info, now.astimezone(WARSAW).date())
 
 
 def stop_info(stop: Stop) -> dict[str, Any]:

@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import transitous as api
-from .board import WKD_PREFIX, Stop
+from .board import WKD_PREFIX, Stop, in_region
 from .entries import line_of
 from .timetable import schedule
 from .vehicles import distance_m
@@ -26,7 +26,7 @@ def _candidate(row: dict[str, Any]) -> Stop | None:
         lat, lon = float(row["lat"]), float(row["lon"])
     except (ValueError, KeyError, TypeError):
         return None
-    if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):
+    if not in_region(lat, lon):
         return None
     name = row["name"].strip()
     if name and ident.startswith(WKD_PREFIX):
@@ -68,11 +68,28 @@ def _exact(hint: Stop, candidates: list[dict[str, Any]]) -> Stop:
             lat, lon = float(row["lat"]), float(row["lon"])
         except (ValueError, KeyError, TypeError):
             continue
-        if 51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65 and distance_m(lat, lon, hint.lat, hint.lon) <= 700:
+        if in_region(lat, lon) and distance_m(lat, lon, hint.lat, hint.lon) <= 700:
             matches.setdefault(ident, Stop(lat, lon, name if hint.wkd else hint.name, hint.pole, hint.station, hint.wkd))
     if len(matches) != 1:
         raise api.TransitousError("No unique boarding place")
     return next(iter(matches.values()))
+
+
+def _regional(dep: api.Departure) -> bool:
+    """The national feed also serves intercity trains. Only offer local rail operators."""
+    if dep.agency_id:
+        return dep.agency_id in {"SKM", "KM"}
+    return dep.agency_name in {"SKM Warszawa", "Koleje Mazowieckie"}
+
+
+def _locality(row: dict[str, Any]) -> str:
+    """Prefer a municipal name when equally named poles belong to separate towns."""
+    areas = row.get("areas")
+    if isinstance(areas, list):
+        for area in areas:
+            if isinstance(area, dict) and area.get("adminLevel") == 8 and isinstance(area.get("name"), str):
+                return str(area["name"])
+    return ""
 
 
 class Picker:
@@ -89,9 +106,21 @@ class Picker:
         """Deduplicate equivalent stop results and ignore other networks."""
         self.choices.clear()
         if query.strip():
-            for row in await api.async_search(hass, query.strip()):
-                if stop := _candidate(row):
-                    self.choices.setdefault(_label(stop), stop)
+            self._group(await api.async_search(hass, query.strip()))
+
+    def _group(self, rows: list[dict[str, Any]]) -> None:
+        """Collapse duplicate geocodes but retain distinct places with the same sign."""
+        groups: dict[str, dict[Stop, str]] = {}
+        for row in rows:
+            if stop := _candidate(row):
+                groups.setdefault(_label(stop), {})[stop] = _locality(row)
+        for label, places in groups.items():
+            for stop, town in places.items():
+                key = label
+                if len(places) > 1:
+                    suffix = town if town and list(places.values()).count(town) == 1 else f"{stop.lat:.6f}, {stop.lon:.6f}"
+                    key = f"{label} ({suffix})"
+                self.choices[key] = stop
 
     async def select(self, hass: HomeAssistant, label: str) -> None:
         """Resolve the selected sign and show the actual destinations of its lines."""
@@ -108,6 +137,8 @@ class Picker:
         destinations: dict[tuple[str, str], set[str]] = {}
         operators: dict[tuple[str, str], str] = {}
         for dep in page.departures:
+            if self.stop.prefix == "pl-Polish-Trains_" and not _regional(dep):
+                continue
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,15}", dep.line) and not dep.cancelled:
                 route = (dep.line, dep.operator)
                 destinations.setdefault(route, set()).add(dep.headsign)
@@ -133,12 +164,12 @@ class Picker:
             if label and sum(operators[sibling] == label for sibling in siblings) > 1:
                 label = f"{label} ({operator})"
             self.routes[key] = route
-            self.lines[key] = f"{line} → {', '.join(sorted(names))}" + (f" · {label}" if label else "")
+            self.lines[key] = f"{line} → {', '.join(sorted(names))}" + (f" ({label})" if label else "")
 
 
 def stop_data(stop: Stop, line: str, operator: str = "") -> dict[str, Any]:
     """Namespace new local IDs separately from Warsaw numbers and volatile provider IDs."""
-    local_id = hashlib.sha256(stop.name.casefold().encode()).hexdigest()[:16]
+    local_id = hashlib.sha256(f"{stop.prefix}/{stop.name.casefold()}/{stop.lat:.5f}/{stop.lon:.5f}/{operator}".encode()).hexdigest()[:16]
     return {
         "busstop_id": f"t{local_id}", "busstop_nr": stop.pole,
         "transitous": {
@@ -150,15 +181,29 @@ def stop_data(stop: Stop, line: str, operator: str = "") -> dict[str, Any]:
     }
 
 
-def configured(entry: ConfigEntry, stop: Stop, exclude: str | None = None) -> bool:
+def configured(entry: ConfigEntry, stop: Stop, exclude: str | None = None, operator: str = "") -> bool:
     """Recognise an upgraded numeric stop even though a new setup would have a local ID."""
-    data = stop_data(stop, line_of(entry) or "")
+    data = stop_data(stop, line_of(entry) or "", operator)
     for sid, sub in entry.subentries.items():
         if sid == exclude:
             continue
         old = sub.data.get("transitous", {})
-        if old.get("Stop, Number") == stop.pole and str(old.get("Stop, Name")).casefold() == stop.name.casefold():
+        if old and _same_place(old, stop, operator):
             return True
         if sub.data.get("busstop_id") == data["busstop_id"] and sub.data.get("busstop_nr") == stop.pole:
             return True
     return False
+
+
+def _same_place(old: dict[str, Any], stop: Stop, operator: str) -> bool:
+    """Compare physical boarding places independently of legacy and generated IDs."""
+    if operator and old.get("operator") and old["operator"] != operator:
+        return False
+    try:
+        saved = Stop.from_sensor(old)
+    except api.TransitousError:
+        return False
+    if saved.prefix != stop.prefix or saved.name.casefold() != stop.name.casefold():
+        return False
+    rail = stop.prefix == "pl-Polish-Trains_"
+    return (rail or saved.pole == stop.pole) and distance_m(saved.lat, saved.lon, stop.lat, stop.lon) <= (150 if rail else 35)

@@ -13,7 +13,7 @@ The pins of the poles are ``geo_location`` entities without a registry entry (th
 one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
 entities that come and go. A missing GPS position removes only the live state. Two successive GPS snapshots retire missing default registrations,
 preserving customizations on pins and their shared device independently. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
-a vehicle is made from the name it has when it is first added ("Line 126 · 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
+a vehicle is made from the name it has when it is first added ("Line 126 1722"); where it heads ("Line 126 brigade 3 → Rechniewskiego") goes
 into the name only, because the timetable changes while an ID must not. The device is named like the line, so Home Assistant does not
 put another name in front of the pin's.
 """
@@ -173,7 +173,9 @@ class PoleMarker(_Pin):
         """Take the stop's name, its place and the lines that stop at it (in order), and show them."""
         self._lines = lines
         label = f"{name} {self._stop_nr}" if name else f"{self._stop_id}/{self._stop_nr}"
-        self._attr_name = f"{label} · {', '.join(lines)}"
+        if name and self._stop_nr == "00":
+            label = name
+        self._attr_name = f"{label} ({', '.join(lines)})"
         self._set_place(latitude, longitude)
         self._publish()
 
@@ -196,7 +198,7 @@ class VehiclePin(_Pin):
             self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"vehicle_{line}_{vehicle.number}"
         self._attr_entity_picture = get_line_badge(line)
-        self._attr_name = f"Line {line} · {vehicle.number}"  # what its entity ID is made from
+        self._attr_name = f"Line {line} {vehicle.number}"  # what its entity ID is made from
         self._vehicle: Vehicle | None = None
         self.move(vehicle, planned, details)
 
@@ -210,7 +212,7 @@ class VehiclePin(_Pin):
         where = planned.direction if planned else f"no direction ({vehicle.number})"  # not known: say so, with the number to find it by
         self._full_name = f"Line {self._line}{brigade} → {where}"
         if vehicle.trip_id:
-            self._full_name = f"{self._line} · {vehicle.number}" + (f" → {planned.direction}" if planned else "")
+            self._full_name = f"Line {self._line} (#{vehicle.number})" + (f" → {planned.direction}" if planned else "")
         if before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:
@@ -297,6 +299,7 @@ class MapLayers:
     def refresh(self) -> None:
         """Make the pins what the loaded lines say: one for each pole with a place, named for the lines that stop there."""
         wanted: dict[tuple[str, str], tuple[str | None, float, float, set[str]]] = {}
+        places: dict[str, tuple[str, str]] = {}
         order: dict[tuple[str, str], str] = {}  # the first loaded line that serves a pole hosts it
         for entry_id, entry in self._entries.items():
             for runtime in runtimes(entry).values():
@@ -306,6 +309,8 @@ class MapLayers:
                 if place is None:
                     continue
                 pole = (str(coordinator.stop_id), str(coordinator.stop_nr))
+                if ident := info.get("boarding_id"):
+                    pole = places.setdefault(ident, pole)
                 name = info.get("nazwa_zespolu")
                 lines = wanted.setdefault(pole, (name if isinstance(name, str) else None, place[0], place[1], set()))[3]
                 lines.add(str(coordinator.line))
