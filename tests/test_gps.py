@@ -411,6 +411,9 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
     assert pin._full_name == "Line 151, vehicle TEST → Test A"
+    pin.move(replace(vehicle, brigade="012"), plan)
+    assert pin._full_name == "Line 151 Brigade 012, vehicle TEST → Test A"
+    assert pin.extra_state_attributes["Brigade"] == "012"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
     assert pin._full_name == "Line 151, vehicle TEST → Test B"
     pin.move(replace(vehicle, trip_id="unknown"))
@@ -421,3 +424,20 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
 def test_vehicle_accessibility_is_scoped_to_the_matching_descriptor():
     data = _header() + b"".join(_event(number=str(i).encode(), access=i) for i in range(5))
     assert [v.wheelchair for v in wire.parse(data, {"151"}, STAMP).positions] == [0, 1, 2, 3]
+
+
+def test_move_fleet_device_without_detaching_the_last_owner():
+    """Both registry generations retain the device and repeated setup stays safe."""
+    devices = MagicMock()
+    legacy = SimpleNamespace(id="bus")
+    geo_location._move_device(devices, legacy, "line", "fleet")
+    assert [call.kwargs for call in devices.async_update_device.call_args_list] == [
+        {"add_config_entry_id": "line", "add_config_subentry_id": "fleet"},
+        {"remove_config_entry_id": "line", "remove_config_subentry_id": None},
+    ]
+    devices.reset_mock()
+    current = SimpleNamespace(id="bus", config_subentry_id=None)
+    geo_location._move_device(devices, current, "line", "fleet")
+    current.config_subentry_id = "fleet"
+    geo_location._move_device(devices, current, "line", "fleet")
+    devices.async_update_device.assert_called_once_with("bus", new_config_subentry_id="fleet")

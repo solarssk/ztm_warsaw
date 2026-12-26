@@ -369,6 +369,13 @@
     }
   },
   "config_subentries": {
+    "vehicles": {
+      "initiate_flow": {
+        "user": "Транспорт"
+      },
+      "step": {},
+      "entry_type": "Мапа транспорту"
+    },
     "stop": {
       "initiate_flow": {
         "user": "Додати зупинку",

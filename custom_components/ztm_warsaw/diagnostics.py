@@ -12,7 +12,7 @@ from .client import key_kind
 from .coordinator import ZTMStopCoordinator
 from .const import CONF_GPS_MAP, CONF_GPS_DISTANCE
 from .gps import KEY
-from .entries import line_of, entry_api_key, is_line_entry, runtimes
+from .entries import SUBENTRY_STOP, line_of, entry_api_key, is_line_entry, runtimes
 from .models import ZTMDepartureData
 from .runtime import ZtmConfigEntry
 
@@ -110,7 +110,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZtmConf
                     _coordinator_state(running[sid]["coordinator"]) if sid in running else None
                 ),
             }
-            for sid, subentry in entry.subentries.items()
+            for sid, subentry in entry.subentries.items() if subentry.subentry_type == SUBENTRY_STOP
         ]
     else:
         stop = running.get(None)
