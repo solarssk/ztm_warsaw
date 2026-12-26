@@ -1,0 +1,39 @@
+name: Isolated onboarding screenshots
+on:
+  push:
+    branches: [docs/isolated-ha-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - name: Start a disposable Core and capture only its setup dialogs
+        run: |
+          python -m venv /tmp/demoenv
+          source /tmp/demoenv/bin/activate
+          pip install -q --require-hashes -r .github/locks/ha-current.txt -r tests/frontend/requirements.txt
+          npm install --no-save --ignore-scripts playwright-core@1.56.1
+          mkdir /tmp/wtpha screens
+          cp -R custom_components /tmp/wtpha/
+          cp tests/compat/transitous_fixture.py /tmp/wtpha/custom_components/ztm_warsaw/demo.py
+          sed -i 's/Test 01/Centrum 01/g;s/Test destination/Metro Politechnika/g;s/Test operator/WTP/g;s/"151"/"131"/g' /tmp/wtpha/custom_components/ztm_warsaw/demo.py
+          printf '\nfrom .demo import respond as _request\n' >> /tmp/wtpha/custom_components/ztm_warsaw/transitous.py
+          cp demo.yaml /tmp/wtpha/configuration.yaml
+          hass -c /tmp/wtpha --skip-pip >/tmp/demo.log 2>&1 &
+          for i in {1..60}; do curl -sf http://127.0.0.1:18127/api/onboarding >/dev/null && break; sleep 1; done
+          python demo.py
+          node demo.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: onboarding
+          path: screens/*.png
+          retention-days: 1

@@ -1,0 +1,12 @@
+homeassistant:
+  name: Demo
+  time_zone: Europe/Warsaw
+  latitude: 52.23
+  longitude: 21.01
+  country: PL
+http:
+  server_host: 127.0.0.1
+  server_port: 18127
+frontend:
+config:
+lovelace:
