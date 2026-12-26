@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
 from types import MappingProxyType
@@ -211,11 +211,14 @@ class VehiclePin(_Pin):
         course come from the last two positions, when the vehicle has moved between them."""
         before, self._vehicle = self._vehicle, vehicle
         self._planned, self._details = planned, details or {}
-        brigade = f" Brigade {vehicle.brigade}" if vehicle.brigade else ""  # a list of the line's vehicles tells them apart
-        where = planned.direction if planned else f"no direction ({vehicle.number})"  # not known: say so, with the number to find it by
-        self._full_name = f"Line {self._line}{brigade} → {where}"
         if vehicle.trip_id:
-            self._full_name = f"Line {self._line}{brigade}, vehicle {vehicle.number}" + (f" → {planned.direction}" if planned else "")
+            duty = f"/{vehicle.brigade}" if vehicle.brigade else ""
+            direction = f" → {planned.direction}" if planned else ""
+            self._full_name = f"Line {self._line}{duty}, vehicle {vehicle.number}{direction}"
+        else:
+            brigade = f" Brigade {vehicle.brigade}" if vehicle.brigade else ""
+            where = planned.direction if planned else f"no direction ({vehicle.number})"
+            self._full_name = f"Line {self._line}{brigade} → {where}"
         if before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:
@@ -260,7 +263,7 @@ class VehiclePin(_Pin):
             **({"Route": planned.route} if planned and planned.route else {}),
             **({"Notes": planned.notes} if planned and planned.notes else {}),
             **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned and planned.stop else {}),
-            "Brigade": vehicle.brigade or "Not available",
+            **({"Brigade": vehicle.brigade} if vehicle.brigade else {}),
             "Vehicle number": vehicle.number,
             **self._details,
             **({"Speed, km/h": self._speed, "Course, degrees": self._course} if self._speed is not None and self._course is not None else {}),
@@ -410,8 +413,13 @@ class LineVehicles:
             self._hass.async_create_task(task)
         fresh = []
         for number, vehicle in now.items():
-            planned = self._planned(vehicle.trip_id or vehicle.brigade)
             details = self._details_for(vehicle)
+            if vehicle.trip_id and "Trip ID" not in details:
+                # A disputed trip cannot reliably identify either the duty or the direction.
+                vehicle = replace(vehicle, brigade="")
+                planned = None
+            else:
+                planned = self._planned(vehicle.trip_id or vehicle.brigade)
             if number in self._pins:
                 self._pins[number].move(vehicle, planned, details)
             else:

@@ -351,11 +351,20 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
 def test_map_must_drop_the_trip_link_when_a_second_vehicle_claims_it(runtime):
     hass, feed, _ = runtime
     vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
-    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    vehicle = replace(vehicle, brigade="01A")
+    plan = geo_location.Planned("Test", None, None, None, None)
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock(), lambda _: plan)
     feed._positions = (vehicle,)
-    assert pins._details_for(vehicle) == {"Trip ID": TRIP}
+    pins._update()
+    pin = pins._pins["TEST"]
+    assert pin.extra_state_attributes["Trip ID"] == TRIP
+    assert pin._full_name == "Line 151/01A, vehicle TEST → Test"
     feed._positions = (vehicle, replace(vehicle, number="OTHER"))
-    assert pins._details_for(vehicle) == {}
+    pins._update()
+    assert pins._pins["TEST"] is pin
+    for number, current in pins._pins.items():
+        assert current._full_name == f"Line 151, vehicle {number}"
+        assert {"Trip ID", "Brigade", "Direction"}.isdisjoint(current.extra_state_attributes)
 
 
 async def test_clean_changed_fleet_only_after_success(runtime):
@@ -412,9 +421,10 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
     assert pin._full_name == "Line 151, vehicle TEST → Test A"
     pin.move(replace(vehicle, brigade="012"), plan)
-    assert pin._full_name == "Line 151 Brigade 012, vehicle TEST → Test A"
+    assert pin._full_name == "Line 151/012, vehicle TEST → Test A"
     assert pin.extra_state_attributes["Brigade"] == "012"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
+    assert "Brigade" not in pin.extra_state_attributes
     assert pin._full_name == "Line 151, vehicle TEST → Test B"
     pin.move(replace(vehicle, trip_id="unknown"))
     assert pin._full_name == "Line 151, vehicle TEST"

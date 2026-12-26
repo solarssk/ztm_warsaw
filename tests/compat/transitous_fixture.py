@@ -1,5 +1,6 @@
 """An offline public stop for the production provider on both supported HA versions."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -124,6 +125,18 @@ async def exercise_gps(hass, entry, entity_id):
         feed._publish()
         await hass.async_block_till_done()
         assert registry.async_get(retired) is not None
+        assert "Brigade" not in pins[0].attributes
+        original = feed._positions
+        feed._positions = (replace(original[0], brigade="04"),)
+        feed._publish()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Brigade"] == "04"
+        assert "151/04, vehicle TEST01" in hass.states.get(pin_id).name
+        feed._positions = original
+        feed._publish()
+        await hass.async_block_till_done()
+        assert "Brigade" not in hass.states.get(pin_id).attributes
+        assert "151, vehicle TEST01" in hass.states.get(pin_id).name
         registry.async_update_entity(pin_id, name="Test pin")
         await hass.async_block_till_done()
         saved = feed._positions

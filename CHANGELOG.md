@@ -33,6 +33,7 @@ Releases before 1.1.4 are described on the [GitHub Releases](https://github.com/
 
 ### Changed
 
+- **Vehicle pins**: The fleet number stays visible when a trip is disputed, and missing brigade numbers no longer appear as empty attributes.
 - **Warsaw rail**: New mainline searches offer SKM Warszawa and Koleje Mazowieckie while saved selections keep their IDs.
 - **Map labels**: Vehicle numbers and directions are easier to distinguish, and matching vehicles can confirm wheelchair access.
 
