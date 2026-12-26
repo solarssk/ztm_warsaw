@@ -36,7 +36,7 @@ On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles 
 
 ![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 
-*Sample data* · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [VersaTiles](https://versatiles.org/)
+*Sample data*, © [OpenStreetMap](https://www.openstreetmap.org/copyright), [VersaTiles](https://versatiles.org/)
 
 Tap a departure to see the boarding place and full destination. On the left, **101** is due at **08:26**. The **On time** badge sits beside the clock. The green dots next to **08:56**, **09:26** and **09:56** mean the forecasts also match the timetable for those trips. The map below shows vehicle **4001** at **08:14**.
 
@@ -51,9 +51,9 @@ In the top right, **S1** is expected at **08:26**, with **11 minutes** remaining
 | Scheduled time | Keep the timetable alongside a changed estimate. |
 | Vehicle map | Follow the matched vehicle in the built-in map. After moving the map manually, tap the focus button to resume tracking. |
 | Missing GPS notice | Choose whether to show a message when there is no confirmed position. |
-| Wheelchair access | With live predictions enabled, show or hide the symbol for confirmed trips. The switch is on by default. |
+| Wheelchair access | Show or hide the symbol for confirmed trips. The switch is on by default. |
 
-To see a vehicle number, GPS time and map, enable [vehicle pins](1.-Configuration.md#vehicle-gps) and live predictions. A trip must appear in the current response and match a fresh position.
+To see a vehicle number, GPS time and map, enable [vehicle pins](02-Configuration.md#vehicle-gps) and live predictions. A trip must appear in the current response and match a fresh position.
 
 ## Night departures
 
@@ -80,7 +80,7 @@ Open **Settings → Devices & services → Warsaw Public Transport** and copy yo
 
 ### Eight minutes before a scheduled departure
 
-Enable the stop’s [calendar](1.-Configuration.md#optional-entities). In the automation editor, choose a calendar trigger at the start of an event and set an offset of eight minutes before it. The equivalent YAML is below.
+Enable the stop’s [calendar](02-Configuration.md#optional-entities). In the automation editor, choose a calendar trigger at the start of an event and set an offset of eight minutes before it. The equivalent YAML is below.
 
 ```yaml
 alias: Departure reminder
@@ -103,4 +103,4 @@ Enable **Vehicle distance** on the line. If you previously disabled the sensor y
 
 Add a **State** trigger for the stop’s **Status** sensor and choose **No more departures today**. The internal state is `after_last_departure`. Use a separate trigger for `no_service_today` if you also want to cover days without a scheduled trip.
 
-[Check sensor states](2.-Concepts.md#the-status-sensor) · [Troubleshooting →](4.-Troubleshooting.md)
+[Check sensor states](04-Concepts.md#the-status-sensor), [Troubleshooting →](06-Troubleshooting.md)

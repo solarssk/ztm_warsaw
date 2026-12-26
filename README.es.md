@@ -37,6 +37,8 @@
 | 🚶 **Tiempo a pie** | Indica cuánto tardas en llegar a cada parada para ocultar las salidas a las que ya no llegas. |
 | 🔔 **Automatizaciones** | Usa el calendario para recibir un aviso ocho minutos antes de la salida programada. |
 
+**Cobertura:** autobuses, tranvías y metro de WTP, además de SKM, Koleje Mazowieckie y WKD. [Transitous](https://transitous.org/) proporciona horarios y previsiones disponibles; [zbiorkom.live](https://zbiorkom.live/) ofrece posiciones GPS opcionales de vehículos en Varsovia. [Redes, restricciones de búsqueda y disponibilidad de datos](docs/wiki/03-Data-Coverage.md) (en inglés).
+
 ## 📱 En tu panel
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
@@ -65,11 +67,11 @@ Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan l
 
 ## 📚 Guías en inglés
 
-- [Instalación y actualización](docs/wiki/0.-Installation.md)
-- [Añadir una parada o estación](docs/wiki/1.-Configuration.md)
-- [Entender los sensores](docs/wiki/2.-Concepts.md)
-- [Configurar tarjetas y avisos](docs/wiki/3.-Examples.md)
-- [Revisar el GPS y los datos que faltan](docs/wiki/4.-Troubleshooting.md)
+- [Instalación y actualización](docs/wiki/01-Installation.md)
+- [Añadir una parada o estación](docs/wiki/02-Configuration.md)
+- [Entender los sensores](docs/wiki/04-Concepts.md)
+- [Configurar tarjetas y avisos](docs/wiki/05-Examples.md)
+- [Revisar el GPS y los datos que faltan](docs/wiki/06-Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Colaboración y seguridad
