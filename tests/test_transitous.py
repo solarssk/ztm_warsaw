@@ -1,5 +1,6 @@
 """Exercise Transitous boarding rules offline using synthetic MOTIS responses."""
 
+import json
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -103,6 +104,15 @@ def session(monkeypatch):
     response = client.get.return_value.__aenter__.return_value
     response.status = 200
     response.json = AsyncMock(return_value={"stopTimes": []})
+    response.headers = {}
+    response.content_type = "application/json"
+    response.content = MagicMock()
+
+    async def chunks(_size):
+        """Simulate a streaming HTTP body without opening a socket."""
+        yield json.dumps(await response.json()).encode()
+
+    response.content.iter_chunked.side_effect = chunks
     return client, response
 
 
@@ -119,8 +129,9 @@ async def test_exact_pole_on_christmas_eve(session):
             "exactRadius": "true",
             "time": "2026-12-24T05:00:00+00:00",
         },
-        headers={"User-Agent": "ztm_warsaw/test"},
+        headers={"User-Agent": "ztm_warsaw/test", "Accept-Encoding": "identity"},
         allow_redirects=False,
+        auto_decompress=False,
     )
 
 
@@ -171,3 +182,44 @@ async def test_nearby_requests_ungrouped_stops_and_rejects_bad_lists(session):
     response.json.return_value = [None]
     with pytest.raises(api.TransitousError):
         await api.async_nearby(None, 0, 0)
+
+
+@pytest.mark.parametrize(("encoding", "content_type", "reason"), [
+    ("gzip", "application/json", "encoding"),
+    ("identity", "text/html", "type"),
+])
+async def test_reject_unexpected_representation(session, encoding, content_type, reason):
+    _, response = session
+    response.headers = {"Content-Encoding": encoding}
+    response.content_type = content_type
+    with pytest.raises(api.TransitousError, match=reason):
+        await api.async_board(None, "pole")
+    response.content.iter_chunked.assert_not_called()
+
+
+async def test_streaming_limit_rejects_large_chunked_json(session, monkeypatch):
+    _, response = session
+    monkeypatch.setattr(api, "_MAX_BYTES", 16)
+
+    async def chunks(_size):
+        """A response without Content-Length can still exceed the byte limit."""
+        yield b" " * 12
+        yield b" " * 12
+        pytest.fail("Read beyond the body limit")
+
+    response.content.iter_chunked.side_effect = chunks
+    with pytest.raises(api.TransitousError, match="too large"):
+        await api.async_board(None, "pole")
+
+
+@pytest.mark.parametrize("payload", [b"not json", b"[" * 5000 + b"]" * 5000], ids=["invalid-json", "nested-json"])
+async def test_invalid_json_and_deeply_nested_json_are_request_errors(session, payload):
+    _, response = session
+
+    async def chunks(_size):
+        """Yield the malformed or deeply nested payload."""
+        yield payload
+
+    response.content.iter_chunked.side_effect = chunks
+    with pytest.raises(api.TransitousError):
+        await api.async_board(None, "pole")
