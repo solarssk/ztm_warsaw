@@ -358,12 +358,12 @@ def test_map_must_drop_the_trip_link_when_a_second_vehicle_claims_it(runtime):
     pins._update()
     pin = pins._pins["TEST"]
     assert pin.extra_state_attributes["Trip ID"] == TRIP
-    assert pin._full_name == "Line 151/01A, vehicle TEST → Test"
+    assert pin._full_name == "Brigade 01A → Test"
     feed._positions = (vehicle, replace(vehicle, number="OTHER"))
     pins._update()
     assert pins._pins["TEST"] is pin
     for number, current in pins._pins.items():
-        assert current._full_name == f"Line 151, vehicle {number}"
+        assert current._full_name == f"Vehicle {number}"
         assert {"Trip ID", "Brigade", "Direction"}.isdisjoint(current.extra_state_attributes)
 
 
@@ -419,15 +419,15 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     assert pin.extra_state_attributes["Direction"] == "Test A"
     assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
     plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
-    assert pin._full_name == "Line 151, vehicle TEST → Test A"
+    assert pin._full_name == "Vehicle TEST → Test A"
     pin.move(replace(vehicle, brigade="012"), plan)
-    assert pin._full_name == "Line 151/012, vehicle TEST → Test A"
+    assert pin._full_name == "Brigade 012 → Test A"
     assert pin.extra_state_attributes["Brigade"] == "012"
     pin.move(replace(vehicle, trip_id="other"), replace(plan, direction="Test B"))
     assert "Brigade" not in pin.extra_state_attributes
-    assert pin._full_name == "Line 151, vehicle TEST → Test B"
+    assert pin._full_name == "Vehicle TEST → Test B"
     pin.move(replace(vehicle, trip_id="unknown"))
-    assert pin._full_name == "Line 151, vehicle TEST"
+    assert pin._full_name == "Vehicle TEST"
     assert "Direction" not in pin.extra_state_attributes
 
 

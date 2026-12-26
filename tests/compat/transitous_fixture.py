@@ -131,12 +131,14 @@ async def exercise_gps(hass, entry, entity_id):
         feed._publish()
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Brigade"] == "04"
-        assert "151/04, vehicle TEST01" in hass.states.get(pin_id).name
+        assert registry.async_get(pin_id).has_entity_name
+        assert hass.states.get(pin_id).name == "Line 151 Brigade 04 → Test destination"
+        assert hass.states.get(pin_id).attributes["Vehicle number"] == "TEST01"
         feed._positions = original
         feed._publish()
         await hass.async_block_till_done()
         assert "Brigade" not in hass.states.get(pin_id).attributes
-        assert "151, vehicle TEST01" in hass.states.get(pin_id).name
+        assert hass.states.get(pin_id).name == "Line 151 Vehicle TEST01 → Test destination"
         registry.async_update_entity(pin_id, name="Test pin")
         await hass.async_block_till_done()
         saved = feed._positions
