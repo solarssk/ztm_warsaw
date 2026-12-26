@@ -37,7 +37,7 @@
 | 🚶 **Temps de marche** | Indiquez le temps de marche pour chaque arrêt afin de masquer les départs que vous ne pouvez plus prendre. |
 | 🔔 **Automatisations** | Utilisez le calendrier pour recevoir un rappel huit minutes avant le départ prévu. |
 
-**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles ; [zbiorkom.live](https://zbiorkom.live/) fournit les positions GPS facultatives des véhicules à Varsovie. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/7.-Data-coverage.md) (en anglais).
+**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles ; [zbiorkom.live](https://zbiorkom.live/) fournit les positions GPS facultatives des véhicules à Varsovie. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/Data-Coverage.md) (en anglais).
 
 ## 📱 Tableau de bord
 
@@ -67,11 +67,11 @@ L’ancienne carte s’affiche toujours ? Retirez la version installée séparé
 
 ## 📚 Guides en anglais
 
-- [Installation et mise à jour](docs/wiki/0.-Installation.md)
-- [Ajouter un arrêt ou une gare](docs/wiki/1.-Configuration.md)
-- [Comprendre les capteurs](docs/wiki/2.-Concepts.md)
-- [Configurer les cartes et les alertes](docs/wiki/3.-Examples.md)
-- [Vérifier le GPS et les données manquantes](docs/wiki/4.-Troubleshooting.md)
+- [Installation et mise à jour](docs/wiki/Installation.md)
+- [Ajouter un arrêt ou une gare](docs/wiki/Configuration.md)
+- [Comprendre les capteurs](docs/wiki/Concepts.md)
+- [Configurer les cartes et les alertes](docs/wiki/Examples.md)
+- [Vérifier le GPS et les données manquantes](docs/wiki/Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuer et sécurité

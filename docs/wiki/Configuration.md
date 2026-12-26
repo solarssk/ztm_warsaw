@@ -24,7 +24,7 @@ Use **Add stop** on an existing line to include another boarding place. Open a s
 | Koleje Mazowieckie | A line such as **R1** or **RE31** | A station can serve both directions. |
 | WKD | **WKD** | Look for a separate WKD station entry near the main railway station. |
 
-Search is limited to a rectangular Warsaw-area boundary and three source namespaces; the national railway source can also return other operators at a local station. This is not an official WTP tariff-zone boundary. See [coverage and source restrictions](7.-Data-coverage.md). For some KM and WKD journeys Transitous provides an estimated departure. The Warsaw GPS layer does not track those trains. A green dot describes punctuality. Where supplied, the route picker includes the operator name. The departure sensor exposes the Transitous route ID, operator and transport mode instead of empty city API fields. Existing stop and entity IDs stay unchanged; the provider route ID is diagnostic and may change with timetable updates.
+Search is limited to a rectangular Warsaw-area boundary and three source namespaces; the national railway source can also return other operators at a local station. This is not an official WTP tariff-zone boundary. See [coverage and source restrictions](Data-Coverage.md). For some KM and WKD journeys Transitous provides an estimated departure. The Warsaw GPS layer does not track those trains. A green dot describes punctuality. Where supplied, the route picker includes the operator name. The departure sensor exposes the Transitous route ID, operator and transport mode instead of empty city API fields. Existing stop and entity IDs stay unchanged; the provider route ID is diagnostic and may change with timetable updates.
 
 ## Vehicle GPS
 
@@ -41,7 +41,7 @@ Both options start off on new lines. A 1.2 vehicle setting carries over to both.
 
 **Why a pin can disappear.** A stale position expires after 90 seconds. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
 
-[Show a map](3.-Examples.md#stops-on-a-map) · [Check a missing vehicle](4.-Troubleshooting.md#vehicle-distance-in-20)
+[Show a map](Examples.md#stops-on-a-map) · [Check a missing vehicle](Troubleshooting.md#vehicle-distance-in-20)
 
 ## Optional entities
 
@@ -55,6 +55,6 @@ In the stop’s entity settings, enable any of these if needed.
 
 ## Matching existing stops
 
-During an [upgrade](0.-Installation.md#upgrading-from-12), the integration uses the saved public stop name and location to match your boarding place. If that information is missing or ambiguous, choose the same stop again in its settings. New stops use local IDs. Copy entity IDs from Home Assistant when building automations.
+During an [upgrade](Installation.md#upgrading-from-12), the integration uses the saved public stop name and location to match your boarding place. If that information is missing or ambiguous, choose the same stop again in its settings. New stops use local IDs. Copy entity IDs from Home Assistant when building automations.
 
-[How times and positions work →](2.-Concepts.md)
+[How times and positions work →](Concepts.md)

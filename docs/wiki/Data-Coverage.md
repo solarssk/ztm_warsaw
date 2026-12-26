@@ -47,4 +47,4 @@ Requests go to fixed HTTPS endpoints through Home Assistant. The integration doe
 
 Transitous receives your search text and public stop-area coordinates or identifiers. The GPS request is shared for the Warsaw network and does not include your chosen stops or lines. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
 
-See [troubleshooting](4.-Troubleshooting.md) for missing data and [security reporting](https://github.com/solarssk/ztm_warsaw/blob/main/SECURITY.md) for vulnerabilities.
+See [troubleshooting](Troubleshooting.md) for missing data and [security reporting](https://github.com/solarssk/ztm_warsaw/blob/main/SECURITY.md) for vulnerabilities.

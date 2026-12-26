@@ -37,7 +37,7 @@
 | 🚶 **Czas dojścia** | Ustaw czas dojścia osobno dla każdego przystanku, żeby pominąć kursy, na które już nie zdążysz. |
 | 🔔 **Automatyzacje** | Użyj kalendarza odjazdów, żeby dostać przypomnienie osiem minut przed planowanym odjazdem. |
 
-**Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [zbiorkom.live](https://zbiorkom.live/) opcjonalne pozycje GPS pojazdów w Warszawie. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/7.-Data-coverage.md) (po angielsku).
+**Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [zbiorkom.live](https://zbiorkom.live/) opcjonalne pozycje GPS pojazdów w Warszawie. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/Data-Coverage.md) (po angielsku).
 
 ## 📱 Widok na pulpicie
 
@@ -67,11 +67,11 @@ Wciąż widzisz starą kartę? Usuń jej osobno zainstalowaną wersję z zasobó
 
 ## 📚 Poradniki po angielsku
 
-- [Instalacja i aktualizacja](docs/wiki/0.-Installation.md)
-- [Dodawanie przystanku lub stacji](docs/wiki/1.-Configuration.md)
-- [Działanie czujników](docs/wiki/2.-Concepts.md)
-- [Karty i powiadomienia](docs/wiki/3.-Examples.md)
-- [Diagnostyka GPS i brakujących danych](docs/wiki/4.-Troubleshooting.md)
+- [Instalacja i aktualizacja](docs/wiki/Installation.md)
+- [Dodawanie przystanku lub stacji](docs/wiki/Configuration.md)
+- [Działanie czujników](docs/wiki/Concepts.md)
+- [Karty i powiadomienia](docs/wiki/Examples.md)
+- [Diagnostyka GPS i brakujących danych](docs/wiki/Troubleshooting.md)
 - [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Współpraca i bezpieczeństwo
