@@ -66,7 +66,10 @@ def test_the_newest_section_is_in_the_style():
     text = CHANGELOG.read_text(encoding="utf-8")
     latest = newest_section(text)
     version = latest.partition("]")[0]
-    if version != "Unreleased" and not version.startswith("1.") and version.split("b")[0] != "2.0.0":
+    if version == "Unreleased":
+        polish, _, english = latest.partition("### English")
+        release_check.check_voice(polish, english)
+    elif not version.startswith("1.") and version.split("b")[0] != "2.0.0":
         # Validate both introductions and matching icons before checking the prose of each bullet.
         release_check.bilingual_notes(CHANGELOG.parent, text, version)
         bullets = [f"- {line.split(' ', 2)[2]}" for line in entries_of(latest)]

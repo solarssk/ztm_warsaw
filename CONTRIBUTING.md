@@ -68,10 +68,11 @@ pytest
   `CHANGELOG.md`). The Documentation impact declaration is checked only in CI, against the
   description of your pull request (see below).
 - Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Give each release, including a beta,
-  its own version heading. Use the [2.0 launch](https://github.com/solarssk/ztm_warsaw/releases/tag/v2.0.0)
-  as a voice reference. Write a fresh opening about a real passenger situation. Keep a patch modest,
-  invite testers to try a specific change in a beta and save the celebration for a major release.
-- Write in the first person singular or speak directly to the reader. Use one opening paragraph on
+  its own version heading.
+  Open with a real passenger situation. Keep a patch modest and describe a specific scenario to test in a beta.
+- Use impersonal wording in Polish and English from `[Unreleased]` through publication. Describe what
+  changed and what passengers can do. Avoid first-person verbs and pronouns in introductions, titles and
+  descriptions. Review both languages for forms the automated check may miss. Use one opening paragraph on
   a single line, then one to five short bullets per language. Start each with a relevant emoji and a bold
   phrase. Keep each line within 240 characters. Match the topics and emoji in both languages.
   Put any required upgrade or backup action first. The generator supplies the headings, divider and guide
@@ -84,15 +85,15 @@ Example for an illustrative patch:
 
 ### Polski
 
-Wracasz po północy? 🌙 Poprawiłem sposób wyświetlania nocnych kursów.
+Na nocnych liniach łatwo pomylić dzień odjazdu po północy.
 
-- 🕒 **Odjazd po północy.** Obok godziny zobaczysz, którego dnia odjeżdża autobus.
+- 🕒 **Odjazd po północy.** Obok godziny odjazdu pojawia się też dzień tygodnia.
 
 ### English
 
-Heading home after midnight? 🌙 I made late-night trips easier to read.
+On night routes, it can be hard to tell which day a departure falls on after midnight.
 
-- 🕒 **After midnight.** You can see the day next to your bus’s departure time.
+- 🕒 **After midnight.** The day of the week appears next to the departure time.
 ```
 
 Preview the manifest version before publishing with

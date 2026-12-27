@@ -8,17 +8,17 @@
 
 ### Polski
 
-Jeśli po aktualizacji do 2.0 nadal brakuje odjazdów z Twojego przystanku, zajrzyj do sekcji Naprawy w Home Assistant.
+Po aktualizacji do 2.0 na części przystanków mogło zabraknąć odjazdów. Teraz Home Assistant podpowiada, jak je przywrócić.
 
-- 🛠️ **Pomagam przywrócić odjazdy.** Gdy brakuje lokalizacji przystanku, w Naprawach znajdziesz instrukcję, jak wybrać go ponownie.
-- 🕒 **Wyszukiwarka robi przerwę.** Po przekroczeniu limitu zapytań wyszukiwarka przystanków odczeka tyle czasu, ile zaleca Transitous.
+- 🛠️ **Przywracanie odjazdów.** Jeśli brakuje lokalizacji przystanku, w sekcji Naprawy pojawia się instrukcja ponownego wyboru przystanku.
+- 🕒 **Przerwa w wyszukiwaniu.** Po przekroczeniu limitu zapytań wyszukiwanie przystanków zostaje wstrzymane na czas wskazany przez Transitous.
 
 ### English
 
-If departures are still missing from your stop after upgrading to 2.0, take a look at Repairs in Home Assistant.
+Departures could disappear from some stops after the upgrade to 2.0. Home Assistant now explains how to restore them.
 
-- 🛠️ **I added guidance for restoring departures.** If your stop is missing its location, Repairs shows you how to select it again.
-- 🕒 **Stop searches pause when needed.** If you hit a request limit, Home Assistant waits as long as Transitous recommends before searching again.
+- 🛠️ **Restoring departures.** If a stop has no location, Repairs shows how to select the stop again.
+- 🕒 **Stop searches pause automatically.** When Transitous limits requests, Home Assistant waits as long as the service recommends before searching again.
 
 ## [2.0.0] - 2026-12-27
 

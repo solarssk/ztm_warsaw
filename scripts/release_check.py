@@ -112,17 +112,23 @@ def check(root: Path, tag: str | None) -> str:
 
 
 def _languages(text: str) -> tuple[list[str], list[str]]:
-    """Split the message and check the author voice before formatting either language."""
+    """Separate the two language sections before formatting the release."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if lines[:1] != ["### Polski"] or "### English" not in lines:
         raise ReleaseCheckError("Expected ### Polski followed by ### English.")
     split = lines.index("### English")
     polish, english = lines[1:split], lines[split + 1:]
-    if re.search(r"(?i)\b(?:my|nasz|nasze|nasza|\w+śmy)\b", " ".join(polish)) or re.search(
-        r"(?i)\b(?:we|our|ours|ourselves)\b", " ".join(english)
-    ):
-        raise ReleaseCheckError("Use first-person singular or describe the feature directly.")
     return polish, english
+
+
+def check_voice(polish: str, english: str) -> None:
+    """Catch common first-person forms in new notes without rewriting historical releases."""
+    if re.search(
+        r"(?i)\b(?:ja|mnie|mi|mną|mój|moj\w*|my|nas|nam|nami|nasz\w*|\w+(?:łam|[aąeęioyóu]łem|liśmy|łyśmy)"
+        r"|(?:pomaga|poprawia|zmienia|naprawia|wprowadza|usuwa|przywraca|ogranicza|zaprasza)m(?:y)?|dodaj(?:ę|emy))\b",
+        polish,
+    ) or re.search(r"(?i)\b(?:i|me|my|mine|myself|we|us|our|ours|ourselves)\b", english):
+        raise ReleaseCheckError("Describe the change without using the first person in Polish or English.")
 
 
 def _lists(text: str) -> tuple[list[str], list[str]]:
@@ -140,7 +146,7 @@ CHANGE = re.compile(r"- ([\U0001F300-\U0001FAFF\u2600-\u27BF]\uFE0F?) \*\*[^*]+\
 
 
 def _story(lines: list[str]) -> tuple[str, list[str], list[str]]:
-    """Require a personal opening and a compact list of illustrated benefits."""
+    """Require a short opening and a compact list of illustrated benefits."""
     intro, *items = lines or [""]
     if not intro or intro.startswith(("-", "#", "* ", "+ ")) or len(intro) > 240:
         raise ReleaseCheckError("Open each language with a short message for the reader.")
@@ -181,7 +187,9 @@ def bilingual_notes(root: Path, changelog: str, version: str) -> str:
     """Format only this tag's changes, keeping shared upgrade advice separate."""
     section = extract_section(changelog, version)
     if version.split("b")[0] != "2.0.0":
-        return _render_stories(version, *_languages(section))
+        polish, english = _languages(section)
+        check_voice(" ".join(polish), " ".join(english))
+        return _render_stories(version, polish, english)
     polish, english = _lists(section)
     try:
         guide = (root / INTRO_DIR / "upgrade-2.0.md").read_text(encoding="utf-8")
