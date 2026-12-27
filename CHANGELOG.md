@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Polski
+
+- **Mniejsze zużycie pamięci.** Po wyszukaniu wielu przystanków Home Assistant automatycznie zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
+
+### English
+
+- **Lower memory use.** After a search across many stops, Home Assistant automatically frees the memory used by expired timetables.
+
 ## [2.0.1] - 2026-12-27
 
 ### Polski

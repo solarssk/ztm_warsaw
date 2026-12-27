@@ -25,7 +25,7 @@ def test_two_warsaw_calendar_days(day, hours):
 
 
 async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(monkeypatch):
-    hass = SimpleNamespace(data={})
+    hass = MagicMock(data={})
     row = _row(PLACE["stopId"], routeId="test_route", agencyName="Test operator", mode="BUS", wheelchairAccessible="ACCESSIBLE")
     wrong = _row("other")
     other_line = _row(PLACE["stopId"], routeShortName="000")
@@ -71,7 +71,7 @@ async def test_geocoder_must_match_one_actual_pole(monkeypatch):
     fetch = AsyncMock(side_effect=[opts, [PLACE], [PLACE], {"place": PLACE, "stopTimes": [_row(PLACE["stopId"])]}])
     monkeypatch.setattr(api, "_request", fetch)
     monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
-    hass = SimpleNamespace(data={})
+    hass = MagicMock(data={})
     await search.search(hass, "  ")
     fetch.assert_not_called()
     await search.search(hass, " Test ")
@@ -285,7 +285,7 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     monkeypatch.setattr(api, "_request", fetch)
     monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
     search = picker.Picker()
-    hass = SimpleNamespace(data={})
+    hass = MagicMock(data={})
     await search.search(hass, query)
     await search.select(hass, query)
     assert search.lines == {line: f"{line} → Test terminus" + (" (KM)" if station else "")}
@@ -440,7 +440,7 @@ async def test_same_sign_in_separate_towns(monkeypatch):
     town = {"adminLevel": 8, "name": "Town"}
     other = dict(HINT, lat=52.4, areas=[{}, town])
     monkeypatch.setattr(api, "async_search", AsyncMock(return_value=[HINT, HINT, other]))
-    await search.search(SimpleNamespace(data={}), "Test")
+    await search.search(MagicMock(data={}), "Test")
     assert len(search.choices) == 2
     far = search.choices["Test 01 (Town)"]
     assert picker.stop_data(far, "1")["busstop_id"] != picker.stop_data(STOP, "1")["busstop_id"]
@@ -474,7 +474,7 @@ async def test_mainline_choices_exclude_intercity_and_unidentified_trains(monkey
 
 async def test_cached_schedule_without_location_has_no_invented_id(monkeypatch):
     monkeypatch.setattr(timetable, "schedule", AsyncMock(return_value=api.BoardPage((), None)))
-    source = timetable.TransitousSource(SimpleNamespace(data={}), STOP, "151")
+    source = timetable.TransitousSource(MagicMock(data={}), STOP, "151")
     assert "boarding_id" not in (await source.get()).stop_info
 
 

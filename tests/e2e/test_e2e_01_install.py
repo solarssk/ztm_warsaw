@@ -12,7 +12,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 import custom_components.ztm_warsaw as integration
-from custom_components.ztm_warsaw import client, config_flow, diagnostics, sensor
+from custom_components.ztm_warsaw import board, client, config_flow, diagnostics, sensor, timetable, transitous
+from custom_components.ztm_warsaw.timetable import schedule
 from custom_components.ztm_warsaw.calendar import ZTMCalendar
 from custom_components.ztm_warsaw.const import DOMAIN
 from custom_components.ztm_warsaw.coordinator import ZTMStopCoordinator
@@ -375,3 +376,42 @@ async def test_missing_location_does_not_block_sibling(hass, enable_custom_integ
             await hass.async_block_till_done()
             assert await manager.async_unload(entry.entry_id)
         assert registry.async_get_issue(DOMAIN, issue) is None
+
+
+@patch.object(timetable, "schedule", schedule)
+async def test_shared_board_survives_reload_and_removing_a_sibling(env, monkeypatch):
+    """Use real HA entry changes with the provider mocked below the shared cache."""
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(transitous, "async_nearby", AsyncMock(return_value=[
+        {"lat": 52.23, "lon": 21.01, "name": "Test 01", "stopId": "pl-Warszawa_test"}
+    ]))
+    when = dt_util.utcnow() + timedelta(minutes=45)
+    rows = tuple(transitous.Departure("s", line, line, "Test", when, None, False) for line in ("151", "525"))
+    fetch = AsyncMock(return_value=transitous.BoardPage(rows, None))
+    monkeypatch.setattr(transitous, "async_schedule", fetch)
+    manager = env.hass.config_entries
+    first = await env.add_entry(line="151")
+    cache = board.shared_boards(env.hass)
+    for _ in range(3):
+        second = await env.add_entry(line="525")
+        assert env.state("525").state not in ("unknown", "unavailable")
+        await manager.async_remove(second.entry_id)
+        await env.settle()
+        assert env.state("151").state not in ("unknown", "unavailable")
+        assert len(cache._schedules) == 1
+        assert not cache._locks
+    with pytest.raises(transitous.RateLimited), cache.request(live=True):
+        raise transitous.RateLimited("120")
+    assert await manager.async_reload(first.entry_id)
+    await env.settle()
+    assert board.shared_boards(env.hass) is cache
+    with pytest.raises(transitous.TransitousError, match="cooling"):
+        with cache.request():
+            pytest.fail("A reload must not reset Retry-After")
+    fetch.assert_awaited_once()
+    await manager.async_remove(first.entry_id)
+    await env.settle()
+    clock[0] = 86400
+    cache._expire()
+    assert not (cache._locations or cache._schedules or cache._locks or cache._expiry)

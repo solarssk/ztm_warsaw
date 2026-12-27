@@ -338,3 +338,75 @@ async def test_rate_limit_during_resolution_prevents_followup(monkeypatch):
     with pytest.raises(api.TransitousError, match="cooling"):
         await job
     fetch.assert_not_awaited()
+
+
+async def test_failed_selections_leave_no_locks(monkeypatch):
+    cache = board.Boards()
+    lookup = AsyncMock(side_effect=api.TransitousError("no match"))
+    monkeypatch.setattr(api, "async_nearby", lookup)
+    for index in range(100):
+        with pytest.raises(api.TransitousError, match="no match"):
+            await cache.get(None, board.Stop(52.23, 21.01, str(index), "01", False))
+    assert lookup.await_count == 100
+    assert not cache._locks
+
+
+async def test_temporary_stops_are_bounded_and_expire_while_idle(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(board, "MAX_STOPS", 3)
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[MATCH]))
+    monkeypatch.setattr(api, "async_schedule", AsyncMock(return_value=api.BoardPage((), None)))
+    monkeypatch.setattr(api, "async_board", AsyncMock(return_value=api.BoardPage((), None)))
+    cache = board.Boards(asyncio.get_running_loop())
+    window = timetable.window(datetime(2026, 12, 24, tzinfo=UTC))
+    for index in range(20):
+        stop = board.Stop(52.23, 21.01 + index / 1_000_000, "Test", "01", False)
+        await cache.timetable(None, stop, *window)
+        await cache.get(None, stop)
+    assert len(cache._locations) == len(cache._pages) == len(cache._schedules) == 3
+    assert POLE not in cache._locations
+    assert not cache._locks
+    for clock[0], expected in [(60, (0, 3, 3)), (3600, (0, 0, 3)), (86400, (0, 0, 0))]:
+        assert cache._expiry is not None
+        cache._expiry.cancel()
+        cache._expire()
+        assert (len(cache._pages), len(cache._schedules), len(cache._locations)) == expected
+    assert cache._expiry is None
+
+
+async def test_cancelling_a_waiter_keeps_the_shared_fetch(monkeypatch):
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def delayed(*args, **kwargs):
+        """Keep the request open across a cancellation and another arrival."""
+        entered.set()
+        await release.wait()
+        return api.BoardPage((), None)
+
+    fetch = AsyncMock(side_effect=delayed)
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[MATCH]))
+    monkeypatch.setattr(api, "async_board", fetch)
+    cache = board.Boards()
+    first = asyncio.create_task(cache.get(None, POLE))
+    await entered.wait()
+    # A different pole finishes while the first one still needs its location and lock.
+    other = board.Stop(52.23001, 21.01, "Test", "01", False)
+    monkeypatch.setattr(api, "async_schedule", AsyncMock(return_value=api.BoardPage((), None)))
+    monkeypatch.setattr(board, "MAX_STOPS", 1)
+    await cache.timetable(None, other, *timetable.window(datetime(2026, 12, 24, tzinfo=UTC)))
+    assert cache.boarding_id(POLE) == MATCH["stopId"]
+    waiting = asyncio.create_task(cache.get(None, POLE))
+    cancelled = asyncio.create_task(cache.get(None, POLE))
+    await asyncio.sleep(0)
+    cancelled.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await cancelled
+    last = asyncio.create_task(cache.get(None, POLE))
+    await asyncio.sleep(0)
+    release.set()
+    results = await asyncio.gather(first, waiting, last)
+    assert results[0][0] is results[1][0] is results[2][0]
+    fetch.assert_awaited_once()
+    assert not cache._locks
