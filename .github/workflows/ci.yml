@@ -112,7 +112,7 @@ jobs:
             -r tests/frontend/requirements.txt --target "$RUNNER_TEMP/lovelace"
           node tests/frontend/lovelace.mjs "$RUNNER_TEMP/lovelace/hass_frontend"
       # pytest-socket (part of the plugin) blocks real network access, so the suite
-      # cannot reach the City of Warsaw API or leak a key.
+      # cannot reach Transitous or zbiorkom.live.
       - name: pytest
         run: pytest --cov --cov-report=xml --junitxml=junit.xml
       - name: Keep the coverage and test reports for the coverage-signals job
@@ -245,7 +245,7 @@ jobs:
       # has not caught up with a new Core release. No dependency overrides.
       - name: Install current Core from its complete hash lock
         run: python -m pip install --require-hashes -r .github/locks/ha-current.txt
-      - name: Configure, load and unload a line against the fake City
+      - name: Configure, reload and unload a line with simulated Transitous and GPS data
         run: python -m tests.compat.native_smoke
 
   audit:
