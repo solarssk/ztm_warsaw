@@ -7,22 +7,22 @@ import shutil
 from pathlib import Path
 from homeassistant import bootstrap, loader
 from homeassistant.const import __version__
-from homeassistant.components.marketplace.repositories.integration import (
-    _check_loadable_manifest,
-    _validated_domain,
-)
-from homeassistant.components.marketplace.utils.validate import (
-    REPOSITORY_MANIFEST_VALUES,
-)
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntryState
 from tests.compat.transitous_fixture import exercise_gps, install
 from unittest.mock import patch
 
 
-async def main() -> None:
-    """Set up a line against a simulated Transitous response and verify loading and unloading."""
-    assert __version__ == "2026.11.0", __version__
+def _validate_marketplace() -> None:
+    """Isolate private Marketplace API checks from the config entry lifecycle."""
+    from homeassistant.components.marketplace.repositories.integration import (
+        _check_loadable_manifest,
+        _validated_domain,
+    )
+    from homeassistant.components.marketplace.utils.validate import (
+        REPOSITORY_MANIFEST_VALUES,
+    )
+
     folder = Path("custom_components/ztm_warsaw")
     _check_loadable_manifest(folder, "ztm_warsaw")
     assert (
@@ -32,7 +32,16 @@ async def main() -> None:
     for key, value in json.loads(Path("hacs.json").read_text()).items():
         if key in REPOSITORY_MANIFEST_VALUES:
             REPOSITORY_MANIFEST_VALUES[key](value)
-    with tempfile.TemporaryDirectory(prefix="ztm-native-11-") as config:
+
+
+async def main() -> None:
+    """Check the installed Core pin before exercising setup, GPS, reload and unload."""
+    pins = Path(".github/locks/ha-current.in").read_text().splitlines()
+    expected, = [line.removeprefix("homeassistant==") for line in pins if line.startswith("homeassistant==")]
+    print(f"Installed Home Assistant {__version__}, expected {expected}", flush=True)
+    assert __version__ == expected
+    _validate_marketplace()
+    with tempfile.TemporaryDirectory(prefix="ztm-native-") as config:
         shutil.copytree(
             "custom_components",
             Path(config) / "custom_components",
@@ -70,7 +79,7 @@ async def main() -> None:
                 assert entry.state is ConfigEntryState.NOT_LOADED
                 network.assert_not_called()
                 print(
-                    "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, GPS options, distance, map, unload."
+                    f"Core {__version__} native smoke passed: config flow, loaded entry, timetable sensor, GPS options, distance, map, reload, unload."
                 )
         finally:
             await hass.async_stop(force=True)
