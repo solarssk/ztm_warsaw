@@ -69,6 +69,7 @@ Du siehst noch die alte Karte? Entferne die separat installierte Version aus den
 
 - [Installation und Updates](docs/wiki/01-Installation.md)
 - [Haltestelle oder Bahnhof hinzufügen](docs/wiki/02-Configuration.md)
+- [Haltestelle, Linie oder Integration entfernen](docs/wiki/02-Configuration.md#removal)
 - [Sensoren verstehen](docs/wiki/04-Concepts.md)
 - [Karten und Benachrichtigungen](docs/wiki/05-Examples.md)
 - [GPS und fehlende Daten prüfen](docs/wiki/06-Troubleshooting.md)

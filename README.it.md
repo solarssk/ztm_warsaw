@@ -69,6 +69,7 @@ Vedi ancora la vecchia scheda? Rimuovi la copia installata separatamente dalle r
 
 - [Installazione e aggiornamento](docs/wiki/01-Installation.md)
 - [Aggiungere una fermata o stazione](docs/wiki/02-Configuration.md)
+- [Rimuovere una fermata, una linea o l’integrazione](docs/wiki/02-Configuration.md#removal)
 - [Capire i sensori](docs/wiki/04-Concepts.md)
 - [Configurare schede e avvisi](docs/wiki/05-Examples.md)
 - [Verificare il GPS e i dati mancanti](docs/wiki/06-Troubleshooting.md)

@@ -69,6 +69,7 @@
 
 - [Установка и обновление](docs/wiki/01-Installation.md)
 - [Добавление остановки или станции](docs/wiki/02-Configuration.md)
+- [Удаление остановки, маршрута или интеграции](docs/wiki/02-Configuration.md#removal)
 - [Работа датчиков](docs/wiki/04-Concepts.md)
 - [Карточки и уведомления](docs/wiki/05-Examples.md)
 - [Проверка GPS и отсутствующих данных](docs/wiki/06-Troubleshooting.md)

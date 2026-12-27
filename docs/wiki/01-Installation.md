@@ -26,4 +26,12 @@ The upgrade clears the city API key from converted line entries. Older backups a
 
 Download **ztm_warsaw.zip** from the [release assets](https://github.com/solarssk/ztm_warsaw/releases). Extract its contents into `/config/custom_components/ztm_warsaw/`. Check that `manifest.json` sits directly inside that folder, then restart Home Assistant.
 
+## Uninstall
+
+1. [Remove the configured lines](02-Configuration.md#removal) while the integration is still installed. Make a backup first if you may want to restore the configuration.
+2. **HACS installation.** Open the integration in HACS and select **Remove** from its menu. **Manual installation.** Delete only `/config/custom_components/ztm_warsaw/`.
+3. Restart Home Assistant and refresh any open dashboards. The bundled card loads automatically with the integration. If you manually added an older standalone card resource, remove that resource from the dashboard settings too.
+
+Uninstalling does not erase older backups. Backups from 1.x may contain a city API key. Keep them private and revoke any exposed key with the provider.
+
 [Choose your stop and line →](02-Configuration.md)

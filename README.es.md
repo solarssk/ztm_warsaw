@@ -69,6 +69,7 @@ Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan l
 
 - [Instalación y actualización](docs/wiki/01-Installation.md)
 - [Añadir una parada o estación](docs/wiki/02-Configuration.md)
+- [Eliminar una parada, una línea o la integración](docs/wiki/02-Configuration.md#removal)
 - [Entender los sensores](docs/wiki/04-Concepts.md)
 - [Configurar tarjetas y avisos](docs/wiki/05-Examples.md)
 - [Revisar el GPS y los datos que faltan](docs/wiki/06-Troubleshooting.md)

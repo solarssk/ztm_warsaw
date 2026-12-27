@@ -69,6 +69,7 @@ Wciąż widzisz starą kartę? Usuń jej osobno zainstalowaną wersję z zasobó
 
 - [Instalacja i aktualizacja](docs/wiki/01-Installation.md)
 - [Dodawanie przystanku lub stacji](docs/wiki/02-Configuration.md)
+- [Usuwanie przystanku, linii lub integracji](docs/wiki/02-Configuration.md#removal)
 - [Działanie czujników](docs/wiki/04-Concepts.md)
 - [Karty i powiadomienia](docs/wiki/05-Examples.md)
 - [Diagnostyka GPS i brakujących danych](docs/wiki/06-Troubleshooting.md)
