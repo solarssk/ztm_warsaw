@@ -76,10 +76,14 @@ pytest
   yourself: `python scripts/release_check.py` (the `manifest.json` version has notes in
   `CHANGELOG.md`). The Documentation impact declaration is checked only in CI, against the
   description of your pull request (see below).
-- A user-visible change gets a `CHANGELOG.md` entry under `[Unreleased]`. The changelog is the release notes that
-  Home Assistant users read, so write it for them: one line with a bold title and one short, friendly sentence about what
-  they get, for example `- **A calendar of departures**: switch it on to see the whole day in Home Assistant's calendar.`
-  Leave the technical details to the pull request; `tests/test_changelog_style.py` checks the form.
+- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Use `### Polski` first and
+  `### English` second. Keep the same order and write one short bullet per change with a bold
+  opening phrase. Use first-person singular for the author (I, usunąłem) or describe the feature directly.
+  Keep each list together without blank lines between bullets.
+- Give every release, including a beta, an exact version heading such as `## [2.0.0b6]`.
+  Summarize just that version in one to five bullets per language, up to 240 characters each.
+  Keep shared 2.0 upgrade steps in `docs/releases/upgrade-2.0.md`. The generator adds them once
+  per language. Check the result with `python3 scripts/release_check.py`.
 
 ## Making a change
 

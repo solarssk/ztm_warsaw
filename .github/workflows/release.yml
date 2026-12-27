@@ -9,8 +9,8 @@ name: Release
 #
 # To release:
 #   1. In one pull request, set "version" in custom_components/ztm_warsaw/manifest.json
-#      and move the notes under a "## [X.Y.Z]" heading in CHANGELOG.md (a beta,
-#      X.Y.ZbN, takes its notes from "## [Unreleased]"). Merge it into the development branch
+#      give each version its own bilingual CHANGELOG.md section, including betas
+#      such as "## [2.0.0b6]". Merge it into the development branch
 #      and create release/vX.Y.ZbN for a beta, or merge into main for a stable version.
 #   2. CI runs on the version's release branch; when every job has succeeded, the "Release" job of ci.yml calls this
 #      workflow, which checks, and creates the Release only if all pass:
