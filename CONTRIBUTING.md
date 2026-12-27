@@ -67,14 +67,36 @@ pytest
   yourself: `python scripts/release_check.py` (the `manifest.json` version has notes in
   `CHANGELOG.md`). The Documentation impact declaration is checked only in CI, against the
   description of your pull request (see below).
-- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Use `### Polski` first and
-  `### English` second. Keep the same order and write one short bullet per change with a bold
-  opening phrase. Use first-person singular for the author (I, usunąłem) or describe the feature directly.
-  Keep each list together without blank lines between bullets.
-- Give every release, including a beta, an exact version heading such as `## [2.0.0b6]`.
-  Summarize just that version in one to five bullets per language, up to 240 characters each.
-  Keep shared 2.0 upgrade steps in `docs/releases/upgrade-2.0.md`. The generator adds them once
-  per language. Check the result with `python3 scripts/release_check.py`.
+- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Give each release, including a beta,
+  its own version heading. Use the [2.0 launch](https://github.com/solarssk/ztm_warsaw/releases/tag/v2.0.0)
+  as a voice reference. Write a fresh opening about a real passenger situation. Keep a patch modest,
+  invite testers to try a specific change in a beta and save the celebration for a major release.
+- Write in the first person singular or speak directly to the reader. Use one opening paragraph on
+  a single line, then one to five short bullets per language. Start each with a relevant emoji and a bold
+  phrase. Keep each line within 240 characters. Match the topics and emoji in both languages.
+  Put any required upgrade or backup action first. The generator supplies the headings, divider and guide
+  links. The original 2.0.0 releases keep their shared migration instructions in `docs/releases/upgrade-2.0.md`.
+
+Example for an illustrative patch:
+
+```markdown
+## [2.0.1]
+
+### Polski
+
+Wracasz po północy? 🌙 Poprawiłem sposób wyświetlania nocnych kursów.
+
+- 🕒 **Odjazd po północy.** Obok godziny zobaczysz, którego dnia odjeżdża autobus.
+
+### English
+
+Heading home after midnight? 🌙 I made late-night trips easier to read.
+
+- 🕒 **After midnight.** You can see the day next to your bus’s departure time.
+```
+
+Preview the manifest version before publishing with
+`NOTES_OUT=/tmp/ztm-notes.md python3 scripts/release_check.py` and read the rendered Markdown.
 
 ## Making a change
 
