@@ -28,7 +28,7 @@ def _redact(data: Mapping[str, Any]) -> dict[str, Any]:
 def _secrets(entry: ConfigEntry) -> set[str]:
     """The credentials of the entry, and the parts of a token, so that they can be removed wherever they appear."""
     found: set[str] = set()
-    for source in (entry.data, entry.options):
+    for source in (entry.data, entry.options, *(sub.data for sub in entry.subentries.values())):
         for name in TO_REDACT:
             value = str(source.get(name) or "").strip()
             if value:
@@ -100,7 +100,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZtmConf
         result["stops"] = [
             {
                 "title": subentry.title,
-                "data": {k: v for k, v in subentry.data.items() if k != "transitous"},
+                "data": {k: v for k, v in _redact(subentry.data).items() if k != "transitous"},
                 "coordinator": (
                     _coordinator_state(running[sid]["coordinator"]) if sid in running else None
                 ),

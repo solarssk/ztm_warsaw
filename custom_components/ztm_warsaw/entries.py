@@ -1,9 +1,5 @@
-"""What an entry holds: the stop units it runs, however they are stored.
+"""Normalize legacy stops and line subentries without reading credentials."""
 
-A version 1 entry is one stop (the stop, the pole, the line and the key all in its data). A version 2 entry is a
-line: the key and the line are in its data and every stop is a subentry. Both are read as a list of ``StopUnit``,
-so the setup, the platforms and the diagnostics do not care which it is.
-"""
 from __future__ import annotations
 
 import logging
@@ -44,36 +40,19 @@ def _first_nonempty(merged: Mapping[str, Any], *keys: str) -> str | None:
     return None
 
 
-def _entry_values(entry: ConfigEntry, *, log: bool = True) -> tuple[str, str, str, str] | None:
-    """The (api_key, stop_id, stop_nr, line) of the entry, or None when one is missing (logged, key never named)."""
-    # Merge data and options (options override data) for robustness
-    merged: dict[str, Any] = {}
-    if isinstance(entry.data, Mapping):
-        merged.update(entry.data)
-    if isinstance(entry.options, Mapping):
-        merged.update(entry.options)
-
-    api_key = _first_nonempty(merged, "api_key", "apikey", "apiKey")
+def _entry_values(entry: ConfigEntry, *, log: bool = True) -> tuple[str, str, str] | None:
+    """Recover a 1.x stop identity even when its old key has already been cleared."""
+    merged = _merged(entry)
     stop_id = _first_nonempty(merged, "stop_id", "busstop_id", "busstopId", "busstopID", "stopId", "zespol")
     stop_nr = _first_nonempty(merged, "stop_nr", "busstop_nr", "busstopNr", "stopNr", "slupek")
     line = _first_nonempty(merged, "line", "linia")
 
-    if api_key is None or stop_id is None or stop_nr is None or line is None:
-        if not log:
-            return None
-        missing = [name for name, val in [("stop_id", stop_id), ("stop_nr", stop_nr), ("line", line)] if val is None]
-        if api_key is not None:
-            # No sensitive field missing: safe to list them
-            _LOGGER.error("Missing required config: %s", ", ".join(missing))
-        else:
-            # The key is missing: keep ERROR generic and never name or print sensitive fields
-            _LOGGER.error("Missing required configuration. Please reconfigure this integration.")
-            _LOGGER.debug(
-                "Some required fields are missing (at least one is sensitive). Provided non-sensitive keys: %s",
-                ", ".join(sorted(k for k in merged if k not in ("api_key", "apikey", "apiKey"))),
-            )
+    if stop_id is None or stop_nr is None or line is None:
+        if log:
+            fields = {"stop_id": stop_id, "stop_nr": stop_nr, "line": line}
+            _LOGGER.error("Missing required config: %s", ", ".join(name for name, value in fields.items() if value is None))
         return None
-    return api_key, stop_id, stop_nr, line
+    return stop_id, stop_nr, line
 
 
 def is_line_entry(entry: ConfigEntry) -> bool:
@@ -120,7 +99,7 @@ def stop_units(entry: ConfigEntry) -> list[StopUnit]:
     """The stops of the entry that can be run (an incomplete one is left out)."""
     if not is_line_entry(entry):
         values = _entry_values(entry, log=False)
-        return [] if values is None else [StopUnit(entry.entry_id, None, *values[1:])]
+        return [] if values is None else [StopUnit(entry.entry_id, None, *values)]
     merged = _merged(entry)
     line = _first_nonempty(merged, "line", "linia")
     if line is None:

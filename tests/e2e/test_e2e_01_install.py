@@ -217,3 +217,98 @@ async def test_shutdown_failure_does_not_prevent_other_coordinators_unloading():
     entry = SimpleNamespace(runtime_data={"units": {1: {"coordinator": first}, 2: {"coordinator": second}}})
     assert await integration.async_unload_entry(hass, entry)
     second.async_shutdown.assert_awaited_once()
+
+
+GOLDEN_ENTITY_ATTRS_WITH_SERVICE = {
+    "Line, Number",
+    "Line, Type",
+    "Line, Timezone",
+    "Line, Full Timetable",
+    "Stop, ID",
+    "Stop, Number",
+    "Stop, Name",
+    "Stop, Street ID",
+    "Stop, Latitude",
+    "Stop, Longitude",
+    "Stop, Timezone",
+    "attribution",
+    "device_class",
+    "icon",
+    "entity_picture",  # added in 1.2.0: a badge with the line, the pin on the map card
+    "friendly_name",
+    "Upcoming, Headsign",
+    "Upcoming, Departure Day",
+    "Upcoming, Route ID",
+    "Upcoming, Brigade",
+}
+
+
+def test_e2e_26_a_stop_name_cannot_add_markdown_to_a_notice():
+    from custom_components.ztm_warsaw import _stop_text
+
+    assert _stop_text("7009", "01", "Rynek [click](http://x.example) *Główny*") == "Rynek clickhttpxexample Główny 01 (7009/01)"
+    assert _stop_text("7009", "01", "Al. Jerozolimskie, www.evil.example") == "Al. Jerozolimskie, wwwevilexample 01 (7009/01)"
+    assert _stop_text("7009", "01", "Rondo ONZ 02") == "Rondo ONZ 02 01 (7009/01)"
+    assert "\n" not in _stop_text("7009", "01", "A\n- B")
+    assert _stop_text("7009", "01", "<>[]()") == "7009/01"
+    assert _stop_text("7009", "01", None) == "7009/01"
+
+
+async def test_e2e_05_the_stop_attributes_carry_the_position_under_their_own_names_only():
+    from custom_components.ztm_warsaw.sensor import _stop_attributes
+
+    attrs = _stop_attributes({"szer_geo": "52.2", "dlug_geo": "21.0"})
+    assert (attrs["Stop, Latitude"], attrs["Stop, Longitude"]) == ("52.2", "21.0")
+    assert "latitude" not in attrs
+    assert "longitude" not in attrs
+
+
+async def test_transitous_golden_public_contract(hass, enable_custom_integrations):
+    entry, entity_id = await install(hass)
+    assert entry.version == 2
+    assert dict(entry.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
+    (sub,) = entry.subentries.values()
+    assert set(sub.data) == {"busstop_id", "busstop_nr", "transitous"}
+    state = hass.states.get(entity_id)
+    assert state is not None
+    retired = {"Line, Full Timetable", "Stop, Street ID", "Upcoming, Route ID", "Upcoming, Brigade"}
+    added = {"Timetable, Provider", "Line, Operator", "Line, Transport Mode",
+             "Upcoming, Transitous Route ID", "Upcoming, Wheelchair Accessible"}
+    assert ((GOLDEN_ENTITY_ATTRS_WITH_SERVICE - retired) | added) <= set(state.attributes)
+    assert retired.isdisjoint(state.attributes)
+    assert state.attributes["Upcoming, Transitous Route ID"] == "synthetic_route"
+    assert state.attributes["Upcoming, Wheelchair Accessible"] is True
+    assert state.attributes["Line, Operator"] == "Test operator"
+    assert state.attributes["Line, Transport Mode"] == "BUS"
+    assert "Transitous" in state.attributes["attribution"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_golden_keyless_line_has_no_saved_city_secret(hass, enable_custom_integrations):
+    entry, entity_id = await install(hass)
+    assert dict(entry.data) == {"api_key": "", "line": "151", "departures": 3, "provider": "transitous"}
+    assert hass.states.get(entity_id).attributes["Line, Number"] == "151"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_e2e_43_every_entity_of_a_stop_is_built_on_the_common_base_in_entity_py():
+    """The device, the stop's record and the name with the stop in it are written once, in entity.py, not in each platform."""
+    from custom_components.ztm_warsaw import calendar, sensor
+    from custom_components.ztm_warsaw.entity import ZtmStopEntity
+
+    classes = [sensor.ZTMSensor, sensor.ZTMStatusSensor, sensor.ZTMLastUpdateSensor, sensor.ZTMNextDepartureSensor, calendar.ZTMCalendar]
+    assert all(issubclass(cls, ZtmStopEntity) for cls in classes)
+    assert not any("device_info" in vars(cls) for cls in classes), "the device is the base class's, not re-defined"
+
+
+async def test_diagnostics_scrub_misplaced_stop_credentials(hass, enable_custom_integrations):
+    entry, _ = await install(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    (stop,) = entry.subentries.values()
+    secret = "syntheticHeader.syntheticPayload.syntheticSignature"
+    hass.config_entries.async_update_subentry(
+        entry, stop, data={**stop.data, "apiKey": secret}, title="Test syntheticSignature"
+    )
+    report = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    assert "syntheticSignature" not in json.dumps(report)
+    assert report["stops"][0]["data"]["apiKey"] == diagnostics.REDACTED

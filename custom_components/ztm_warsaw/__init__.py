@@ -23,10 +23,9 @@ from homeassistant.helpers.storage import Store
 from .coordinator import ZTMStopCoordinator, silent_issue_id, store_key
 from .migration import async_migrate_to_lines, merged_keys_issue_id
 from .runtime import RuntimeData, StopRuntime, ZtmConfigEntry
-from .entries import (  # noqa: F401 - _entry_values and stop_key are used by the config flow and the diagnostics
+from .entries import (
     StopUnit,
     _entry_values,
-    _first_nonempty,
     is_line_entry,
     line_of,
     runtimes,

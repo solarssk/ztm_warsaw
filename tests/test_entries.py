@@ -52,7 +52,7 @@ def test_the_first_spelling_with_a_value_wins_and_is_trimmed(merged, expected):
 
 def test_a_1_1_x_entry_is_one_stop_with_the_options_overriding_the_data():
     entry = _entry(data=V1, options={"line": "N25"})
-    assert _entry_values(entry) == (KEY, "7009", "01", "N25")
+    assert _entry_values(entry) == ("7009", "01", "N25")
     assert stop_units(entry) == [StopUnit("entry-1", None, "7009", "01", "N25")]
     assert stop_units(entry)[0].ref == "entry-1"
     assert stop_keys(entry) == {("7009", "01", "N25")}
@@ -69,12 +69,12 @@ def test_a_1_1_x_entry_with_something_missing_is_no_stop_and_says_what_without_n
     assert KEY not in caplog.text
 
 
-def test_a_1_1_x_entry_without_a_key_is_logged_without_naming_any_field_but_the_harmless_ones(caplog):
-    entry = _entry(data={"busstop_id": 7009, "busstop_nr": "01", "line": "151", "api_key": " "})
-    with caplog.at_level(logging.DEBUG):
-        assert _entry_values(entry) is None
-    assert "Missing required configuration" in caplog.text
-    assert "Provided non-sensitive keys: busstop_id, busstop_nr, line" in caplog.text
+def test_migration_does_not_read_or_require_a_credential(caplog):
+    for data in ({"api_key": " "}, {"apiKey": KEY}, {"apikey": KEY}, {}):
+        entry = _entry(data={"busstop_id": 7009, "busstop_nr": "01", "line": "151", **data})
+        assert _entry_values(entry) == ("7009", "01", "151")
+        assert KEY not in repr(stop_units(entry))
+    assert KEY not in caplog.text
 
 
 def test_an_entry_that_cannot_be_read_quietly_is_none_when_not_asked_to_log(caplog):

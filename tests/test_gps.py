@@ -491,7 +491,8 @@ def test_closest_stop_and_motion_across_observations(monkeypatch):
     pin.move(replace(vehicle, moment=NOW + timedelta(seconds=1)))
     assert pin._speed is None
     pin.move(replace(vehicle, moment=NOW + timedelta(seconds=31), latitude=vehicle.latitude + 0.001))
-    assert pin._course == 0 and pin._speed == 13
+    assert pin._course == 0
+    assert pin._speed == 13
     pin.move(replace(vehicle, moment=NOW + timedelta(seconds=32), latitude=vehicle.latitude + 1))
     assert pin._speed == 13
     pins = geo_location.LineVehicles(MagicMock(), "151", MagicMock(), MagicMock())
