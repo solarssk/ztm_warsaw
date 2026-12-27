@@ -1,2 +1,2 @@
 # Native compatibility smoke: independent of the pytest plugin release cycle.
-homeassistant==2026.11.0
+homeassistant==2026.12.3
