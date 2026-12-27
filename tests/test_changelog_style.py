@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scripts import release_check
+
 CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
 MAX_ENTRY = 340  # characters of an entry line, links included
 TITLE = re.compile(r"^- \*\*[^*]{2,70}\*\*:?\s*(.*)$")  # "- **Title**: a short sentence"; group 1 is the sentence
@@ -61,7 +63,15 @@ def test_the_newest_section_has_entries():
 
 
 def test_the_newest_section_is_in_the_style():
-    assert problems_of(newest_section(CHANGELOG.read_text(encoding="utf-8"))) == []
+    text = CHANGELOG.read_text(encoding="utf-8")
+    latest = newest_section(text)
+    version = latest.partition("]")[0]
+    if version != "Unreleased" and not version.startswith("1.") and version.split("b")[0] != "2.0.0":
+        # Validate both introductions and matching icons before checking the prose of each bullet.
+        release_check.bilingual_notes(CHANGELOG.parent, text, version)
+        bullets = [f"- {line.split(' ', 2)[2]}" for line in entries_of(latest)]
+        latest = "\n".join([version, "### Changes", *bullets])
+    assert problems_of(latest) == []
 
 
 GOOD = "- **A calendar**: switch it on to see the day's departures."

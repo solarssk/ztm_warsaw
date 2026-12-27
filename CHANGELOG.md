@@ -4,15 +4,21 @@
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-27
+
 ### Polski
 
-- **Pomagam odzyskać przystanek po aktualizacji.** Jeśli brakuje lokalizacji, w sekcji Naprawy znajdziesz instrukcję ponownego wyboru przystanku.
-- **Ograniczyłem zapytania do Transitous.** Gdy serwis prosi o przerwę, wyszukiwarka przystanków też czeka.
+Jeśli po aktualizacji do 2.0 nadal brakuje odjazdów z Twojego przystanku, zajrzyj do sekcji Naprawy w Home Assistant.
+
+- 🛠️ **Pomagam przywrócić odjazdy.** Gdy brakuje lokalizacji przystanku, w Naprawach znajdziesz instrukcję, jak wybrać go ponownie.
+- 🕒 **Wyszukiwarka robi przerwę.** Po przekroczeniu limitu zapytań wyszukiwarka przystanków odczeka tyle czasu, ile zaleca Transitous.
 
 ### English
 
-- **I added help for stops missing a location after an upgrade.** Repairs now explains how to select the stop again.
-- **I reduced requests to Transitous.** Stop searches now pause when the service asks Home Assistant to wait.
+If departures are still missing from your stop after upgrading to 2.0, take a look at Repairs in Home Assistant.
+
+- 🛠️ **I added guidance for restoring departures.** If your stop is missing its location, Repairs shows you how to select it again.
+- 🕒 **Stop searches pause when needed.** If you hit a request limit, Home Assistant waits as long as Transitous recommends before searching again.
 
 ## [2.0.0] - 2026-12-27
 
