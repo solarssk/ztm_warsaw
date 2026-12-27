@@ -406,12 +406,18 @@ async def test_shared_board_survives_reload_and_removing_a_sibling(env, monkeypa
     assert await manager.async_reload(first.entry_id)
     await env.settle()
     assert board.shared_boards(env.hass) is cache
+    (stop,) = cache._schedules
+    live = AsyncMock(return_value=transitous.BoardPage((), None))
+    monkeypatch.setattr(transitous, "async_board", live)
     with pytest.raises(transitous.TransitousError, match="cooling"):
-        with cache.request():
-            pytest.fail("A reload must not reset Retry-After")
+        await cache.get(env.hass, stop)
+    live.assert_not_awaited()
     fetch.assert_awaited_once()
     await manager.async_remove(first.entry_id)
     await env.settle()
     clock[0] = 86400
     cache._expire()
-    assert not (cache._locations or cache._schedules or cache._locks or cache._expiry)
+    assert not cache._locations
+    assert not cache._schedules
+    assert not cache._locks
+    assert cache._expiry is None

@@ -367,11 +367,12 @@ async def test_temporary_stops_are_bounded_and_expire_while_idle(monkeypatch):
     assert len(cache._locations) == len(cache._pages) == len(cache._schedules) == 3
     assert POLE not in cache._locations
     assert not cache._locks
-    for clock[0], expected in [(60, (0, 3, 3)), (3600, (0, 0, 3)), (86400, (0, 0, 0))]:
+    for clock[0], (live, schedules, locations) in [(60, (0, 3, 3)), (3600, (0, 0, 3)), (86400, (0, 0, 0))]:
         assert cache._expiry is not None
-        cache._expiry.cancel()
         cache._expire()
-        assert (len(cache._pages), len(cache._schedules), len(cache._locations)) == expected
+        assert len(cache._pages) == live
+        assert len(cache._schedules) == schedules
+        assert len(cache._locations) == locations
     assert cache._expiry is None
 
 
