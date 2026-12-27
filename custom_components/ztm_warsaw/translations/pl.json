@@ -2,192 +2,47 @@
   "title": "Warszawski Transport Publiczny",
   "config": {
     "step": {
-      "user": {
-        "description": "Podaj klucz API lub token. W następnych krokach wybierzesz przystanek, kierunek, w którym jedziesz, i linię.",
+      "search": {
+        "title": "Znajdź przystanek lub stację",
+        "description": "Wpisz nazwę, a potem wybierz przystanek lub stację i linię. Dla kolei szukaj linii SKM, Kolei Mazowieckich (R lub RE) lub WKD. Klucz API nie jest potrzebny.",
         "data": {
-          "api_key": "Klucz API lub token z portalu otwartych danych m.st. Warszawy",
-          "manual": "Znam numery: wpiszę je sam"
+          "query": "Nazwa przystanku lub stacji"
         }
       },
-      "user_existing": {
-        "description": "Co najmniej jedna linia korzysta już z tokenu ({tokens}). Użyj go albo wklej inny. W następnych krokach wybierzesz przystanek, kierunek, w którym jedziesz, i linię.",
-        "menu_options": {
-          "use_token": "Użyj tokenu, który już jest używany",
-          "paste_token": "Wklej inny token"
-        }
-      },
-      "use_token": {
-        "title": "Który token?",
-        "description": "Używanych jest kilka tokenów. Wybierz jeden: każdy jest opisany czterema ostatnimi znakami i liniami, które go używają.",
+      "boarding": {
         "data": {
-          "token": "Token"
+          "stop": "Z którego przystanku odjeżdżasz?"
         }
       },
-      "stop": {
-        "title": "Który przystanek?",
-        "description": "Wpisz fragment nazwy przystanku (albo jego ID).",
+      "route": {
         "data": {
-          "query": "Nazwa lub ID przystanku (np. Rondo Daszyńskiego albo 3044)",
-          "manual": "Znam numery: wpiszę je sam"
-        }
-      },
-      "pick": {
-        "title": "Który przystanek?",
-        "description": "Te przystanki pasują do „{query}”.",
-        "data": {
-          "stop": "Przystanek"
-        }
-      },
-      "pole": {
-        "title": "W którą stronę?",
-        "description": "Przystanek {stop} ma więcej niż jeden słupek z liniami. Przy każdym widać, dokąd jadą z niego autobusy, a jego numer jest też na tabliczce.",
-        "data": {
-          "pole": "Słupek"
-        }
-      },
-      "line": {
-        "title": "Która linia?",
-        "description": "Linie, które dziś zatrzymują się na {stop}.",
-        "data": {
-          "line": "Linia",
-          "show_vehicles": "Pokaż pojazdy tej linii na mapie"
-        }
-      },
-      "reauth_confirm": {
-        "description": "API m.st. Warszawy odrzuca używany klucz API lub token. Podaj nowy klucz lub token z portalu otwartych danych miasta. Ustawienia linii i przystanków zostaną zachowane.",
-        "data": {
-          "api_key": "Klucz API lub token z portalu otwartych danych m.st. Warszawy",
-          "all_lines": "Użyj go dla każdej linii, która ma jeszcze stary klucz"
-        }
-      },
-      "reconfigure": {
-        "title": "Warszawski Transport Publiczny",
-        "description": "**Ta konfiguracja korzysta ze starego API m.st. Warszawy ({current}).**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nAby zacząć korzystać z nowego API:\n\n1. Pobierz token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Wklej go w polu poniżej.\n\nUstawienia linii i przystanków zostaną zachowane.",
-        "data": {
-          "api_key": "Klucz API lub token",
-          "all_lines": "Użyj go dla każdej linii, która ma jeszcze stary klucz"
-        }
-      },
-      "reconfigure_token": {
-        "title": "Warszawski Transport Publiczny",
-        "description": "**Zmień token dostępu do API.**\n\nJeśli dotychczasowy token wygasł lub chcesz go zastąpić, wklej nowy token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}).\n\nUstawienia linii i przystanków zostaną zachowane.",
-        "data": {
-          "api_key": "Token"
-        }
-      },
-      "manual": {
-        "description": "Podaj linię i przystanek, dla których chcesz wyświetlać odjazdy. Szczegółowe instrukcje znajdziesz w dokumentacji na GitHubie.",
-        "data": {
-          "api_key": "Klucz API lub token z portalu otwartych danych m.st. Warszawy",
-          "busstop_id": "Numer zespołu przystankowego (np. 3044)",
-          "busstop_nr": "Numer słupka (np. 02)",
-          "line": "Numer linii (np. N31)"
-        }
-      },
-      "reauth_menu": {
-        "title": "Stary klucz API",
-        "description": "**Linia {line} używa klucza do starego API m.st. Warszawy, które już nie działa.**\n\nWybierz, jak wymienić go na token. Token pobierzesz na stronie [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reauth_confirm": "Wklej token",
-          "reauth_reuse": "Użyj tokenu wpisanego już dla innej linii"
-        }
-      },
-      "reconfigure_menu": {
-        "title": "Stary klucz API",
-        "description": "**Linia {line} używa klucza do starego API m.st. Warszawy, które już nie działa.**\n\nWybierz, jak wymienić go na token. Token pobierzesz na stronie [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reconfigure_form": "Wklej token",
-          "reconfigure_reuse": "Użyj tokenu wpisanego już dla innej linii"
-        }
-      },
-      "reauth_reuse": {
-        "title": "Użyj tokenu innej linii",
-        "description": "W użyciu jest kilka tokenów. Wybierz ten, którego ma używać linia {line}: każdy jest pokazany czterema ostatnimi znakami i liniami, które z niego korzystają.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "reconfigure_reuse": {
-        "title": "Użyj tokenu innej linii",
-        "description": "W użyciu jest kilka tokenów. Wybierz ten, którego ma używać linia {line}: każdy jest pokazany czterema ostatnimi znakami i liniami, które z niego korzystają.",
-        "data": {
-          "token": "Token"
+          "line": "Linia, kierunek i operator"
         }
       }
     },
     "error": {
-      "invalid_stop_number": "Numer słupka jest nieprawidłowy. Musi mieć dwie cyfry (np. „01”).",
-      "invalid_api_key": "Nieprawidłowy klucz API lub token. Sprawdź, czy skopiowany klucz lub token jest kompletny i pochodzi z portalu otwartych danych m.st. Warszawy.",
-      "invalid_token_or_unavailable": "API m.st. Warszawy odrzuciło token lub jest chwilowo niedostępne. Sprawdź poprawność tokenu i spróbuj ponownie później.",
-      "api_connection_error": "Błąd połączenia z API m.st. Warszawy.",
-      "line_not_found": "Nie znaleziono podanej linii na wybranym słupku przystankowym.",
-      "no_departures": "Dziś nie ma zaplanowanych odjazdów tej linii z wybranego przystanku.",
-      "no_valid_times": "API nie zwróciło prawidłowych godzin odjazdów.",
-      "unknown": "Wystąpił nieznany błąd.",
-      "invalid_stop_id": "Numer zespołu przystankowego musi składać się z cyfr (np. „3044”).",
-      "cannot_load_stops": "Nie udało się pobrać listy przystanków, więc wpisz numery sam (a jeśli to się powtarza, sprawdź klucz lub token).",
-      "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza.",
-      "no_lines": "Dziś żadna linia nie zatrzymuje się na tym przystanku. Wybierz inny.",
-      "cannot_load_lines": "Nie udało się pobrać linii dla tego przystanku. Spróbuj ponownie albo wróć i wpisz numery sam.",
-      "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
-      "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy."
+      "no_stop_found": "Nie znaleziono przystanku. Spróbuj wpisać inny fragment nazwy.",
+      "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
+      "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
     },
     "abort": {
       "reauth_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
-      "unknown": "Wystąpił nieznany błąd.",
       "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
-      "stop_added": "Dodano przystanek do istniejącej konfiguracji linii. Będzie korzystać z zapisanych dla niej danych dostępu. Aby je zmienić, wybierz **Konfiguruj**.",
+      "stop_added_transitous": "Dodano przystanek do istniejącej linii.",
       "reconfigure_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
-      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
+      "manage_stops": "W ustawieniach przystanku możesz zmienić czas dojścia lub ponownie wyszukać przystanek. Klucz API nie jest potrzebny."
     }
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Warszawski Transport Publiczny",
-        "description": "**Ta konfiguracja korzysta ze starego API m.st. Warszawy ({current}).**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nAby zacząć korzystać z nowego API:\n\n1. Pobierz token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Wklej go w polu poniżej.\n\nUstawienia linii i przystanków zostaną zachowane.",
+      "gps": {
+        "title": "Pozycje pojazdów",
+        "description": "Dane GPS ze zbiorkom.live są wspólne dla wszystkich linii. Odległość w linii prostej dotyczy pojazdu z najbliższego kursu według rozkładu. Jeśli brakuje aktualnej pozycji, odległość pozostaje nieznana.",
         "data": {
-          "api_key": "Klucz API lub token",
-          "all_lines": "Użyj go dla każdej linii, która ma jeszcze stary klucz"
-        }
-      },
-      "token": {
-        "title": "Warszawski Transport Publiczny",
-        "description": "**Zmień token dostępu do API albo wybierz, co linia pokazuje na mapie.**\n\nAby wymienić token, wklej nowy ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}). Zostaw pole puste, żeby zachować obecny token.\n\nUstawienia linii i przystanków zostaną zachowane.",
-        "data": {
-          "api_key": "Token (zostaw puste, aby zachować obecny)",
-          "show_vehicles": "Pokaż pojazdy tej linii na mapie"
-        }
-      },
-      "menu": {
-        "title": "Stary klucz API",
-        "description": "**Linia {line} używa klucza do starego API m.st. Warszawy, które już nie działa.**\n\nWybierz, jak wymienić go na token. Token pobierzesz na stronie [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "paste": "Wklej token",
-          "reuse": "Użyj tokenu wpisanego już dla innej linii"
-        }
-      },
-      "reuse": {
-        "title": "Użyj tokenu innej linii",
-        "description": "W użyciu jest kilka tokenów. Wybierz ten, którego ma używać linia {line}: każdy jest pokazany czterema ostatnimi znakami i liniami, które z niego korzystają.",
-        "data": {
-          "token": "Token"
+          "gps_map": "Pokaż pojazdy tej linii na mapie",
+          "gps_distance": "Pokaż odległość pojazdu od przystanku"
         }
       }
-    },
-    "error": {
-      "invalid_stop_number": "Numer słupka jest nieprawidłowy. Musi mieć dwie cyfry (np. „01”).",
-      "invalid_api_key": "Nieprawidłowy klucz API lub token. Sprawdź, czy skopiowany klucz lub token jest kompletny i pochodzi z portalu otwartych danych m.st. Warszawy.",
-      "invalid_token_or_unavailable": "API m.st. Warszawy odrzuciło token lub jest chwilowo niedostępne. Sprawdź poprawność tokenu i spróbuj ponownie później.",
-      "api_connection_error": "Błąd połączenia z API m.st. Warszawy.",
-      "line_not_found": "Nie znaleziono podanej linii na wybranym słupku przystankowym.",
-      "no_departures": "Dziś nie ma zaplanowanych odjazdów tej linii z wybranego przystanku.",
-      "no_valid_times": "API nie zwróciło prawidłowych godzin odjazdów.",
-      "unknown": "Wystąpił nieznany błąd."
-    },
-    "abort": {
-      "unknown": "Wystąpił nieznany błąd.",
-      "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
     }
   },
   "entity": {
@@ -199,10 +54,8 @@
           "cannot_catch": "Nie zdążysz",
           "after_last_departure": "Na dziś odjazdów już nie ma",
           "no_service_today": "Dziś nie kursuje",
-          "city_updating": "Trwa aktualizacja rozkładów (ok. 2:10–3:05)",
           "waiting": "Czekam na rozkład",
-          "city_error": "Nie udało się pobrać rozkładu",
-          "old_api": "Stare API nie działa: wymień klucz na token"
+          "city_error": "Nie udało się pobrać rozkładu"
         }
       },
       "vehicle_distance": {
@@ -234,198 +87,58 @@
     "duplicate_entry": {
       "title": "Powielona konfiguracja: linia {line}, {stop}",
       "description": "**Linia {line} na przystanku {stop} ma dwie konfiguracje.**\n\nHome Assistant może utworzyć dla tej linii i przystanku tylko jeden sensor. W drugiej konfiguracji sensor nie został utworzony.\n\nUsuń jedną z powielonych konfiguracji w sekcji **Ustawienia > Urządzenia oraz usługi > Warszawski Transport Publiczny**."
-    },
-    "legacy_key": {
-      "title": "Stary klucz API: linia {line}, {stop}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Zastąp stary klucz tokenem",
-            "description": "**Linia {line} korzysta z klucza do starego API m.st. Warszawy.**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nWklej poniżej token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}). Zastąpi on stary klucz. Ustawienia przystanków zostaną zachowane.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Użyj go dla każdej linii, która ma jeszcze stary klucz"
-            }
-          },
-          "init": {
-            "title": "Stary klucz API",
-            "description": "**Linia {line} korzysta z klucza do starego API m.st. Warszawy.**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nPobierz token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}), a następnie wybierz „Wklej token”, aby zastąpić nim stary klucz. Ustawienia przystanków zostaną zachowane. Możesz też nadal korzystać ze starego klucza i zignorować to powiadomienie.",
-            "menu_options": {
-              "token": "Wklej token",
-              "ignore": "Zachowaj stary klucz i zignoruj powiadomienie",
-              "reuse": "Użyj tokenu wpisanego już dla innej linii"
-            }
-          },
-          "reuse": {
-            "title": "Użyj tokenu innej linii",
-            "description": "W użyciu jest kilka tokenów. Wybierz ten, którego ma używać linia {line}: każdy jest pokazany czterema ostatnimi znakami i liniami, które z niego korzystają.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Numer słupka jest nieprawidłowy. Musi mieć dwie cyfry (np. „01”).",
-          "invalid_api_key": "Nieprawidłowy klucz API lub token. Sprawdź, czy skopiowany klucz lub token jest kompletny i pochodzi z portalu otwartych danych m.st. Warszawy.",
-          "invalid_token_or_unavailable": "API m.st. Warszawy odrzuciło token lub jest chwilowo niedostępne. Sprawdź poprawność tokenu i spróbuj ponownie później.",
-          "api_connection_error": "Błąd połączenia z API m.st. Warszawy.",
-          "line_not_found": "Nie znaleziono podanej linii na wybranym słupku przystankowym.",
-          "no_departures": "Dziś nie ma zaplanowanych odjazdów tej linii z wybranego przystanku.",
-          "no_valid_times": "API nie zwróciło prawidłowych godzin odjazdów.",
-          "unknown": "Wystąpił nieznany błąd.",
-          "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza."
-        },
-        "abort": {
-          "unknown": "Konfiguracja, której dotyczy to powiadomienie, została usunięta lub nie można jej zmienić.",
-          "ignored": "Zignorowano powiadomienie. Aby do niego wrócić, otwórz **Problemy**, wybierz **Pokaż ignorowane problemy**, otwórz to powiadomienie i wybierz **Nie ignoruj**.",
-          "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
-        }
-      }
-    },
-    "legacy_key_line": {
-      "title": "Stary klucz API: linia {line}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Zastąp stary klucz tokenem",
-            "description": "**Linia {line} korzysta z klucza do starego API m.st. Warszawy.**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nWklej poniżej token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}). Zastąpi on stary klucz. Ustawienia przystanków zostaną zachowane.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Użyj go dla każdej linii, która ma jeszcze stary klucz"
-            }
-          },
-          "init": {
-            "title": "Stary klucz API",
-            "description": "**Linia {line} korzysta z klucza do starego API m.st. Warszawy.**\n\nStare API miasta przestało odpowiadać, więc ta linia nie dostaje rozkładów, dopóki nie wymienisz klucza na token. Zalecamy przejście na nowe API, które wymaga tokenu.\n\nPobierz token ze strony [dane.um.warszawa.pl/pl/key‑api]({portal}), a następnie wybierz „Wklej token”, aby zastąpić nim stary klucz. Ustawienia przystanków zostaną zachowane. Możesz też nadal korzystać ze starego klucza i zignorować to powiadomienie.",
-            "menu_options": {
-              "token": "Wklej token",
-              "ignore": "Zachowaj stary klucz i zignoruj powiadomienie",
-              "reuse": "Użyj tokenu wpisanego już dla innej linii"
-            }
-          },
-          "reuse": {
-            "title": "Użyj tokenu innej linii",
-            "description": "W użyciu jest kilka tokenów. Wybierz ten, którego ma używać linia {line}: każdy jest pokazany czterema ostatnimi znakami i liniami, które z niego korzystają.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Numer słupka jest nieprawidłowy. Musi mieć dwie cyfry (np. „01”).",
-          "invalid_api_key": "Nieprawidłowy klucz API lub token. Sprawdź, czy skopiowany klucz lub token jest kompletny i pochodzi z portalu otwartych danych m.st. Warszawy.",
-          "invalid_token_or_unavailable": "API m.st. Warszawy odrzuciło token lub jest chwilowo niedostępne. Sprawdź poprawność tokenu i spróbuj ponownie później.",
-          "api_connection_error": "Błąd połączenia z API m.st. Warszawy.",
-          "line_not_found": "Nie znaleziono podanej linii na wybranym słupku przystankowym.",
-          "no_departures": "Dziś nie ma zaplanowanych odjazdów tej linii z wybranego przystanku.",
-          "no_valid_times": "API nie zwróciło prawidłowych godzin odjazdów.",
-          "unknown": "Wystąpił nieznany błąd.",
-          "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza."
-        },
-        "abort": {
-          "unknown": "Konfiguracja, której dotyczy to powiadomienie, została usunięta lub nie można jej zmienić.",
-          "ignored": "Zignorowano powiadomienie. Aby do niego wrócić, otwórz **Problemy**, wybierz **Pokaż ignorowane problemy**, otwórz to powiadomienie i wybierz **Nie ignoruj**.",
-          "reuse_rejected": "Miasto nie przyjęło tego tokenu dla tej linii. Wklej zamiast tego token."
-        }
-      }
-    },
-    "merged_keys": {
-      "title": "Linia {line}: ujednolicono dane dostępu",
-      "description": "**Przystanki linii {line} korzystały z różnych kluczy API lub tokenów.**\n\nPo połączeniu przystanków w jedną konfigurację cała linia korzysta ze wspólnych danych dostępu. Jeśli dla któregoś przystanku był zapisany token, został on wybrany. W przeciwnym razie zachowano klucz z najstarszej konfiguracji.\n\nJeśli któryś z przystanków przestanie działać, otwórz integrację i wybierz **Konfiguruj** przy tej linii, aby podać właściwy klucz API lub token.\n\nMożesz zamknąć to powiadomienie."
-    },
-    "silent_city": {
-      "title": "Brak odpowiedzi miasta od kilku godzin: linia {line}",
-      "description": "**Miasto Warszawa od kilku godzin nie podaje rozkładu linii {line} na przystanku {stop}.**\n\nCzujniki zachowują dzisiejszy rozkład, ale zmiany i pojazdy nie dotrą. Zwykle to po prostu awaria po stronie miasta i wszystko wróci samo. Jeśli nie wróci, token mógł zostać unieważniony albo wygasnąć: otwórz **Ustawienia > Urządzenia i usługi > Warszawski Transport Publiczny**, wybierz **Konfiguruj** przy linii i wpisz nowy token.\n\nTo powiadomienie zniknie, gdy miasto znów odpowie."
     }
   },
   "config_subentries": {
+    "vehicles": {
+      "initiate_flow": {
+        "user": "Pojazdy"
+      },
+      "step": {},
+      "entry_type": "Mapa pojazdów"
+    },
     "stop": {
-      "title": "Przystanek",
       "initiate_flow": {
         "user": "Dodaj przystanek",
         "reconfigure": "Zmień ustawienia przystanku"
       },
       "entry_type": "Przystanek",
       "step": {
-        "user": {
-          "title": "Dodaj przystanek dla linii {line}",
-          "description": "Kolejny przystanek linii {line}. Wpisz fragment jego nazwy albo ID.",
-          "data": {
-            "query": "Nazwa lub ID przystanku (np. Rondo Daszyńskiego albo 3044)",
-            "manual": "Znam numery: wpiszę je sam"
-          }
-        },
         "reconfigure": {
           "title": "Czas dojścia: {stop}",
           "description": "Podaj, ile minut zajmuje Ci dojście na przystanek. Sensor pominie odjazdy, na które nie zdążysz w tym czasie. Wpisz 0, aby nie uwzględniać czasu dojścia.",
           "data": {
-            "walking_time": "Czas dojścia (min)"
+            "walking_time": "Czas dojścia (min)",
+            "remap": "Wyszukaj ponownie ten przystanek w Transitous"
           }
         },
-        "manual": {
-          "title": "Dodaj przystanek dla linii {line}",
-          "description": "Podaj numer zespołu przystankowego oraz numer słupka dla linii {line}. Nowy przystanek będzie korzystać z danych dostępu zapisanych dla tej linii.",
+        "search": {
+          "title": "Znajdź przystanek lub stację",
+          "description": "Wpisz fragment nazwy i wybierz przystanek lub stację, na której zatrzymuje się ta linia.",
           "data": {
-            "busstop_id": "Numer zespołu przystankowego (np. 3044)",
-            "busstop_nr": "Numer słupka (np. 02)"
+            "query": "Nazwa przystanku lub stacji"
           }
         },
-        "pole": {
-          "title": "W którą stronę?",
-          "description": "Linia {line} zatrzymuje się na przystanku {stop} przy więcej niż jednym słupku. Przy każdym słupku widać kierunek, w którym linia z niego odjeżdża, a jego numer jest też na tabliczce.",
+        "boarding": {
           "data": {
-            "pole": "Słupek"
+            "stop": "Z którego przystanku odjeżdżasz?"
           }
         },
-        "pick": {
-          "title": "Który przystanek?",
-          "description": "Te przystanki pasują do „{query}”.",
+        "route": {
           "data": {
-            "stop": "Przystanek"
+            "line": "Linia, kierunek i operator"
           }
         }
       },
       "error": {
-        "invalid_stop_number": "Numer słupka jest nieprawidłowy. Musi mieć dwie cyfry (np. „01”).",
-        "invalid_api_key": "Nieprawidłowy klucz API lub token. Sprawdź, czy skopiowany klucz lub token jest kompletny i pochodzi z portalu otwartych danych m.st. Warszawy.",
-        "invalid_token_or_unavailable": "API m.st. Warszawy odrzuciło token lub jest chwilowo niedostępne. Sprawdź poprawność tokenu i spróbuj ponownie później.",
-        "api_connection_error": "Błąd połączenia z API m.st. Warszawy.",
-        "line_not_found": "Nie znaleziono podanej linii na wybranym słupku przystankowym.",
-        "no_departures": "Dziś nie ma zaplanowanych odjazdów tej linii z wybranego przystanku.",
-        "no_valid_times": "API nie zwróciło prawidłowych godzin odjazdów.",
-        "unknown": "Wystąpił nieznany błąd.",
-        "invalid_stop_id": "Numer zespołu przystankowego musi składać się z cyfr (np. „3044”).",
-        "cannot_load_stops": "Nie udało się pobrać listy przystanków, więc wpisz numery sam (a jeśli to się powtarza, sprawdź klucz lub token).",
-        "old_api_retired": "Stare API m.st. Warszawy już nie działa. Pobierz token na stronie dane.um.warszawa.pl/pl/key-api i wpisz go zamiast starego klucza.",
-        "choose_a_stop": "Wybierz przystanek albo zaznacz „Znam numery”.",
-        "no_stop_found": "Nic nie pasuje. Spróbuj innego fragmentu nazwy albo ID przystanku.",
-        "too_many_matches": "Pasuje zbyt wiele przystanków. Wpisz trochę więcej z nazwy."
+        "no_stop_found": "Nie znaleziono przystanku. Spróbuj wpisać inny fragment nazwy.",
+        "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
+        "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
       },
       "abort": {
         "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
-        "unknown": "Wystąpił nieznany błąd.",
-        "reconfigure_successful": "Zapisano czas dojścia."
+        "reconfigure_successful": "Zapisano ustawienia przystanku."
       }
-    }
-  },
-  "exceptions": {
-    "city_timeout": {
-      "message": "Serwer API Urzędu Miasta Warszawy nie odpowiedział w wyznaczonym czasie. Home Assistant spróbuje ponownie."
-    },
-    "city_not_ready": {
-      "message": "Serwer API Urzędu Miasta Warszawy na razie nie odpowiada poprawnie: {error}. Home Assistant spróbuje ponownie."
-    },
-    "city_rejected": {
-      "message": "Serwer API Urzędu Miasta Warszawy odrzucił zapytanie: {error}. Jeśli chodzi o klucz, sprawdź klucz API lub token."
-    },
-    "city_swapping": {
-      "message": "Serwer API Urzędu Miasta Warszawy wymienia rozkłady na nową dobę (ok. 2:10–3:05). Integracja zapyta ponownie po 3:05."
-    },
-    "no_cached_timetable": {
-      "message": "Nie udało się pobrać rozkładu i nie ma wcześniej zapisanego, z którego można by skorzystać."
-    },
-    "fetch_failed": {
-      "message": "Coś poszło nie tak podczas pobierania rozkładu: {error}"
     }
   }
 }

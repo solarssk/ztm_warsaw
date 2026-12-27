@@ -18,7 +18,7 @@ from custom_components.ztm_warsaw.const import DOMAIN
 from custom_components.ztm_warsaw.coordinator import store_key
 from custom_components.ztm_warsaw.migration import _carry_over, async_migrate_to_lines
 
-from .fake_city import DEFAULT_KEY, DEFAULT_TOKEN
+from .conftest import DEFAULT_KEY, DEFAULT_TOKEN
 from .helpers import find_devices, subentry_of
 
 pytestmark = [pytest.mark.e2e, pytest.mark.migrate]
@@ -59,9 +59,9 @@ async def test_e2e_33_an_entry_of_one_stop_becomes_a_line_with_that_stop(env):
     assert env.hass.config_entries.async_entries(DOMAIN) == [old]  # the same entry, converted
     assert old.version == 2
     assert old.title == "Line 151"
-    assert dict(old.data) == {"api_key": DEFAULT_KEY, "line": "151", "departures": 3}
+    assert dict(old.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
     (stop,) = old.subentries.values()
-    assert (stop.subentry_type, stop.unique_id, dict(stop.data)) == (
+    assert (stop.subentry_type, stop.unique_id, {k: stop.data[k] for k in ("busstop_id", "busstop_nr")}) == (
         "stop",
         "7009_01",
         {"busstop_id": 7009, "busstop_nr": "01"},
@@ -138,38 +138,6 @@ async def test_e2e_33_what_the_user_set_survives(env):
     assert second.entry_id not in [e.entry_id for e in env.hass.config_entries.async_entries(DOMAIN)]
 
 
-async def test_e2e_33_a_token_wins_over_an_old_key_and_the_user_is_told(env):
-    env.city.valid_keys.add(OTHER_KEY)
-    old, token = await _as_1_1_x_left_them(
-        env, {"line": "525", "stop_nr": "01"}, {"line": "525", "stop_nr": "02", "api_key": DEFAULT_TOKEN}
-    )
-    await _restart(env)
-    assert old.data["api_key"] == DEFAULT_TOKEN
-    issues = ir.async_get(env.hass)
-    notice = issues.async_get_issue(DOMAIN, f"merged_keys_{old.entry_id}")
-    assert notice is not None
-    assert notice.translation_placeholders == {"line": "525"}
-    assert issues.async_get_issue(DOMAIN, f"legacy_key_{old.entry_id}") is None  # a token: nothing to switch to
-    assert env.city.count(contract="new") > 0
-
-
-async def test_e2e_33_two_old_keys_leave_the_key_of_the_first_entry(env):
-    env.city.valid_keys.add(OTHER_KEY)
-    old, _ = await _as_1_1_x_left_them(
-        env, {"line": "525", "stop_nr": "01"}, {"line": "525", "stop_nr": "02", "api_key": OTHER_KEY}
-    )
-    await _restart(env)
-    assert old.data["api_key"] == DEFAULT_KEY
-    assert ir.async_get(env.hass).async_get_issue(DOMAIN, f"merged_keys_{old.entry_id}") is not None
-    assert ir.async_get(env.hass).async_get_issue(DOMAIN, f"legacy_key_{old.entry_id}") is not None  # still an old key
-
-
-async def test_e2e_33_the_same_key_twice_is_no_news(env):
-    old, _ = await _as_1_1_x_left_them(env, {"line": "525", "stop_nr": "01"}, {"line": "525", "stop_nr": "02"})
-    await _restart(env)
-    assert ir.async_get(env.hass).async_get_issue(DOMAIN, f"merged_keys_{old.entry_id}") is None
-
-
 async def test_e2e_33_a_duplicate_of_1_1_x_is_one_stop(env):
     first, twin = await _as_1_1_x_left_them(env, {"line": "151"}, {"line": "151"})
     assert ir.async_get(env.hass).async_get_issue(DOMAIN, f"duplicate_{twin.entry_id}") is not None
@@ -238,17 +206,6 @@ async def test_e2e_33_an_entry_that_cannot_be_read_is_left_as_it_is(env):
     assert broken.version == 1
     assert dict(broken.data) == {"api_key": DEFAULT_KEY, "line": "151"}
     assert fine.version == 2
-
-
-async def test_e2e_33_an_old_key_gets_the_notice_of_the_line_and_not_one_per_old_entry(env):
-    old, second = await _as_1_1_x_left_them(env, {"line": "525", "stop_nr": "01"}, {"line": "525", "stop_nr": "02"})
-    issues = ir.async_get(env.hass)
-    assert issues.async_get_issue(DOMAIN, f"legacy_key_{second.entry_id}") is not None
-    await _restart(env)
-    assert issues.async_get_issue(DOMAIN, f"legacy_key_{second.entry_id}") is None
-    notice = issues.async_get_issue(DOMAIN, f"legacy_key_{old.entry_id}")
-    assert notice is not None
-    assert notice.translation_key == "legacy_key_line"
 
 
 async def test_e2e_33_the_start_of_the_integration_converts_before_the_entries_are_set_up(env):
@@ -347,7 +304,7 @@ async def test_e2e_33_a_rejection_of_the_old_key_is_not_carried_to_the_stop_that
     await _restart(env)
     (first_stop,) = (sid for sid, s in old.subentries.items() if s.data["busstop_nr"] == "01")
     carried = await Store(env.hass, 1, store_key(first_stop)).async_load()
-    assert (carried["api_error"], carried["rejections"]) == (False, 0)  # it asks with the token now
+    assert set(carried) == {"answers"}
     assert env.state("525", "7009", "01").state not in ("unknown", "unavailable")
 
 
@@ -402,3 +359,90 @@ async def test_e2e_33_what_a_cut_short_run_left_on_a_line_with_no_legacy_entry_l
     assert env.device_registry.async_get(leftover.id) is None
     assert await Store(env.hass, 1, store_key(old.entry_id)).async_load() is None
     assert find_devices(env.device_registry, {(DOMAIN, "line_151_7009_01")}), "the stop's own device stays"
+
+
+async def test_transitous_migration_uses_cached_pole_and_preserves_registry(env):
+    from custom_components.ztm_warsaw.coordinator import store_key
+    from tests.compat.transitous_fixture import respond
+
+    (old,) = await _as_1_1_x_left_them(env, line="151", api_key=DEFAULT_TOKEN)
+    old_ids = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)}
+    assert old_ids
+    info = {"nazwa_zespolu": "Test", "szer_geo": "52.23", "dlug_geo": "21.01"}
+    await Store(env.hass, 1, store_key(old.entry_id)).async_save({"answers": [{"stop_info": info}]})
+    with (
+        patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond),
+    ):
+        await _restart(env)
+        assert old.state is ConfigEntryState.LOADED
+        assert env.state().attributes["Upcoming, Headsign"] == "Test destination"
+        (stop,) = old.subentries.values()
+        assert stop.unique_id == "7009_01"
+        assert stop.data["transitous"]["Stop, Number"] == "01"
+        assert await env.hass.config_entries.async_reload(old.entry_id)
+        await env.settle()
+        assert env.state().attributes["Stop, ID"] == "7009"
+        assert "Upcoming, Brigade" not in env.state().attributes
+        assert "Upcoming, Route ID" not in env.state().attributes
+        assert "Stop, Street ID" not in env.state().attributes
+        assert env.state().attributes["Timetable, Provider"] == "Transitous"
+        assert {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)} == old_ids
+
+
+async def test_keyless_upgrade_after_1_2_preserves_identity_and_removes_credentials(hass, enable_custom_integrations):
+    from tests.compat.transitous_fixture import install, respond
+    from custom_components.ztm_warsaw.entries import stop_units
+
+    entry, _ = await install(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    (sub,) = entry.subentries.values()
+    metadata = sub.data["transitous"]
+    hass.config_entries.async_update_subentry(entry, sub, data={
+        "busstop_id": "1234", "busstop_nr": "01", "walking_time": 6, "apiKey": "synthetic",
+    })
+    hass.config_entries.async_update_entry(
+        entry, data={"api_key": "synthetic", "line": "151", "departures": 3},
+        options={"apikey": "synthetic", "show_vehicles": True, "gps_map": False},
+    )
+    await Store(hass, 1, store_key(sub.subentry_id)).async_save({"answers": [{"stop_info": {
+        "nazwa_zespolu": metadata["Stop, Name"], "szer_geo": metadata["Stop, Latitude"], "dlug_geo": metadata["Stop, Longitude"],
+    }}]})
+    with patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond):
+        for _ in range(2):
+            await async_migrate_to_lines(hass)
+            assert dict(entry.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
+            assert dict(entry.options) == {"gps_map": False, "gps_distance": True}
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            (unit,) = stop_units(entry)
+            assert unit.subentry_id == sub.subentry_id
+            assert unit.walking_minutes == 6
+            assert not hasattr(unit, "api_key")
+            assert "apiKey" not in entry.subentries[sub.subentry_id].data
+            assert hass.states.get("sensor.line_151_from_1234_01").attributes["Upcoming, Headsign"] == "Test destination"
+            assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_missing_or_malformed_cache_is_not_promoted(hass):
+    from custom_components.ztm_warsaw.migration import _copy_store
+
+    for value in (None, {"answers": "invalid"}):
+        if value is not None:
+            await Store(hass, 1, store_key("source")).async_save(value)
+        await _copy_store(hass, "source", "target")
+        assert await Store(hass, 1, store_key("target")).async_load() is None
+
+
+async def test_numeric_title_resolves_and_future_schema_is_not_downgraded(env):
+    from custom_components.ztm_warsaw import migration
+    from custom_components.ztm_warsaw.entries import stop_units
+
+    entry = await env.add_entry(setup=False)
+    assert migration._stop_title(entry, stop_units(entry)[0]) == "7009/01"
+    await _restart(env)
+    (stop,) = entry.subentries.values()
+    assert stop.title == "Test 01"
+    await env.hass.config_entries.async_unload(entry.entry_id)
+    env.hass.config_entries.async_update_entry(entry, version=3, data={"line": "151", "provider": "future"})
+    await async_migrate_to_lines(env.hass)
+    assert dict(entry.data) == {"line": "151", "provider": "future"}

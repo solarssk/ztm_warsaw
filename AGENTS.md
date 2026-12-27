@@ -8,8 +8,8 @@ propose a change, run the checks and open a pull request is in
 ## What this repository is
 
 `ztm_warsaw` is a Home Assistant custom integration, installed through HACS, that shows the next
-departures of one Warsaw public-transport line at one stop pole as a sensor. It reads the City of
-Warsaw open-data API. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
+departures of one Warsaw public-transport line at one stop pole as a sensor. It uses Transitous and optional GPS positions from
+zbiorkom.live. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
 the repository tooling in `scripts/` and `.github/`. There is one maintainer
 ([@solarssk](https://github.com/solarssk)).
 
@@ -19,7 +19,7 @@ This repository follows the solarssk engineering standard: https://github.com/so
 Tier: 2 (see playbook/docs/tiers.md)
 
 It is Tier 2, not Tier 1, because people other than the maintainer depend on it: it is in the
-default HACS list and runs in their Home Assistant with their own API key, and a regression
+default HACS list and runs in their Home Assistant without an API key, and a regression
 silently changes their automations. Tier 3 is not claimed. It is earned by operating at flagship
 scale, not picked.
 
@@ -58,7 +58,7 @@ Automations and dashboards depend on these, and the tests
 `test_e2e_02_golden_public_contract` and `test_e2e_02_golden_attributes_when_there_is_no_service`
 (in `tests/e2e/test_e2e_01_install.py`) pin them:
 
-- `migration.py` converts the entries of 1.1.x into lines at startup (before any entry is set up); every change of the contract below needs a step there, a test in `tests/e2e/test_e2e_08_migration.py` and an `### Adopter action`;
+- `migration.py` converts the entries of 1.1.x into lines at startup (before any entry is set up); every change of the contract below needs a step there, a test in `tests/e2e/test_e2e_08_migration.py` and bilingual upgrade instructions;
 - the domain `ztm_warsaw`, the config entry version, and the config entry data keys: a version 1 entry (1.1.x, one stop)
   has `api_key`, `busstop_id`, `busstop_nr`, `line` and `departures`; a version 2 entry is a line with `api_key`, `line` and
   `departures` (no longer asked: a new entry stores 3, an old value is ignored, the key stays so that the shape does not
@@ -70,7 +70,7 @@ Automations and dashboards depend on these, and the tests
 - the names of the state attributes (for example `Line, Number`, `Stop, ID`,
   `Next 1, Departure Time`) and the shape of the "no service" state.
 
-Changing any of them (a rename, a removal, a new meaning) needs a migration, an `### Adopter action` entry in
+Changing any of them (a rename, a removal, a new meaning) needs a migration, a bilingual upgrade note in
 `CHANGELOG.md`, and a deliberate edit of the golden tests in the same pull request. Adding to them does not: a new
 attribute that only a configured stop has, or an optional key with a default in a stop's subentry (`walking_time`, absent
 meaning none), changes nothing an existing installation has, so it needs a test and a `CHANGELOG.md` line, not a migration. The `unique_id` format has already
@@ -83,8 +83,8 @@ changed once without a migration; do not repeat that.
   `pytest-homeassistant-custom-component` in `requirements_test.txt` pins. Do not use an API that
   Home Assistant 2026.1 lacks without checking.
   The minimum moves once a year: it is the first release of the current year (2026.1 now), raised in
-  January's first minor release together with `hacs.json`, `.github/compat/`, the docs and an
-  `### Adopter action` entry. Home Assistant itself calls a Core older than 24 months unsupported, so the
+  January's first minor release together with `hacs.json`, `.github/compat/`, the docs and a
+  bilingual upgrade note. Home Assistant itself calls a Core older than 24 months unsupported, so the
   minimum is never older than that.
   The job `Compat smoke (minimum Home Assistant)` runs the whole suite on 2026.1 and Python 3.13 (pin in
   `.github/compat/`); it is not required to merge, but a release needs it.
@@ -109,9 +109,7 @@ changed once without a migration; do not repeat that.
 ### Secrets
 
 - An API key, token or password never goes into a commit, a fixture, a log line, an exception
-  message or an issue. Tests use clearly synthetic keys. The real-API check in `tests/live/` reads
-  its key from `ZTM_LIVE_API_KEY`, redacts it in failure output, and does not run in CI (only
-  `test_key_redaction.py` there, which needs no key, does).
+  message or an issue. Use synthetic values for migration and diagnostic tests.
 - gitleaks scans every pull request. See [SECURITY.md](SECURITY.md) for the controls that run.
 
 ### Tests
@@ -122,11 +120,7 @@ changed once without a migration; do not repeat that.
   states the correct behaviour. The pull request that fixes the bug removes the mark; strict mode
   turns a fix that lands without it red. Keep preconditions out of the xfail: an assertion that
   fails before the bug assertion also counts as "the bug is still there".
-- The harness reports its own failures as `HarnessError`, which is not an `AssertionError`, so it
-  can never pass as a known bug.
-- No test in the default run touches the network. `pytest-socket` blocks it, and the test seam in
-  `tests/e2e/fake_city/routing.py` allows only the fake city's loopback ports. What is known about
-  the real API, and what is only a placeholder, is written in `tests/e2e/fake_city/data/README.md`.
+- No test in the default run touches the network. Keep pytest-socket enabled. Mock Transitous and GPS at the request boundary.
 - Coverage is a signal, not a gate. Do not write tests to move a number.
 
 ### Pull requests
@@ -170,21 +164,19 @@ finds, or style changes that ruff does not enforce.
 ## Releasing
 
 The header of `.github/workflows/release.yml` is the procedure: set the version in
-`manifest.json`, move the notes under their heading in `CHANGELOG.md`, merge. When CI is green on `main`, the workflow
-tags the merge commit and creates the Release by itself: a beta is published as a pre-release, a stable version stays a
-draft for the maintainer to publish. A version that needs something from
-users has an `### Adopter action` list at the top of its `CHANGELOG.md` section.
+`manifest.json`, move the notes under their heading in `CHANGELOG.md`, merge. For a beta, create `release/vX.Y.ZbN` from the development branch (not `main`). When push CI is green on that
+release branch, the workflow tags its tested commit and publishes a pre-release. Stable releases still use green CI on
+`main` and remain drafts for the maintainer to publish. Each 2.x version, including betas, needs its own bilingual section in `CHANGELOG.md`. Follow the Polish and English format in `CONTRIBUTING.md`. Shared 2.0 migration steps live in `docs/releases/upgrade-2.0.md`.
 
 ## Map of this repository
 
 | Path | Purpose |
 |---|---|
 | `custom_components/ztm_warsaw/` | The integration; `entity.py` has what every entity of a stop shares (the device, the stop's record, the base class) |
-| `tests/e2e/` | The real integration in a real in-process Home Assistant against a fake City of Warsaw ([tests/README.md](tests/README.md)) |
-| `tests/live/` | An opt-in check of the real API (not run in CI); `test_key_redaction.py` there needs no key and runs in every pytest run |
+| `tests/e2e/` | Native Home Assistant with synthetic API responses ([test guide](tests/README.md)) |
 | `scripts/` | `check_mypy_baseline.py`, `release_check.py`, `release_preflight.py` and `check_pr_docs_impact.py`, tested under `tests/` |
 | `.github/workflows/` | `ci.yml`, `docs-impact.yml`, `publish-wiki.yml`, `release.yml`, `scorecard.yml`, `verify-standard.yml` (the playbook's `verify-tier`, report only). A job's `name:` is its status-check name: branch protection and `REQUIRED` in `scripts/release_preflight.py` list the jobs by it |
-| `custom_components/ztm_warsaw/vehicles.py`, `vehicle_sensor.py`, `geo_location.py` | The shared feed of the City's vehicle positions (one poll per token), the optional `Vehicle distance` sensor of a stop, and the map layer: one `geo_location` pin per stop pole (hosted by one of the lines that stop there) and one per vehicle of a line that shows its vehicles |
+| `custom_components/ztm_warsaw/gps.py`, `vehicles.py`, `vehicle_sensor.py`, `geo_location.py` | Shared GTFS-RT positions from zbiorkom.live, distance sensors and map pins |
 | `custom_components/ztm_warsaw/runtime.py` | The typed `runtime_data` of a loaded entry (`StopRuntime`, `LineRuntime`) and `ZtmConfigEntry`, the config entry with it |
 | `custom_components/ztm_warsaw/quality_scale.yaml` | Where the integration stands on Home Assistant's Integration Quality Scale, rule by rule (`done`, `exempt` with the reason, `todo`); change a status in the pull request that changes the code. `tests/test_quality_scale.py` checks every rule is there |
 | `scripts/check_docstrings.py` | Fails when a module, class or function has no docstring (also run by pytest; see Docstrings above) |

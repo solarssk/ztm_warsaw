@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
 
@@ -38,11 +37,6 @@ def test_the_stop_record_is_what_the_data_holds():
     assert entity.stop_info_of(SimpleNamespace(data=SimpleNamespace(stop_info={"nazwa_zespolu": "Rondo Daszyńskiego"}))) == {"nazwa_zespolu": "Rondo Daszyńskiego"}
 
 
-def test_the_timetable_link_has_the_line_and_falls_back_to_the_general_one_when_the_date_cannot_be_made():
-    assert "wtp_ln=176" in entity.timetable_url("176")
-    assert "wtp_dt=" in entity.timetable_url("176")
-    with patch.object(entity, "datetime") as broken:
-        broken.now.side_effect = RuntimeError("no clock")
-        link = entity.timetable_url("N 25")
-    assert link.endswith("wtp_md=3&wtp_ln=N%2025")
-    assert "wtp_dt" not in link
+@pytest.mark.parametrize("info", [{}, {"szer_geo": "nan", "dlug_geo": "21"}, {"szer_geo": 95, "dlug_geo": 0}])
+def test_invalid_stop_has_no_pin(info):
+    assert entity.stop_place(info) is None

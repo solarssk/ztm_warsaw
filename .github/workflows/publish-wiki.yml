@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the wiki source
-        run: python3 scripts/check_wiki_docs.py docs/wiki
+        run: python3 scripts/check_wiki_docs.py docs/wiki --output "$RUNNER_TEMP/wiki-pages"
 
       - name: Copy the pages to the wiki
         env:
@@ -49,7 +49,7 @@ jobs:
           wiki_dir=$(mktemp -d)
           trap 'rm -rf "$wiki_dir"' EXIT
           git clone --depth 1 "$WIKI_REMOTE" "$wiki_dir"
-          rsync -rt --delete --exclude=.git docs/wiki/ "$wiki_dir/"  # no -a: no links, no permissions
+          rsync -rt --delete --exclude=.git "$RUNNER_TEMP/wiki-pages/" "$wiki_dir/"  # no -a: no links, no permissions
           git -C "$wiki_dir" add --all
           if git -C "$wiki_dir" diff --cached --quiet; then
             echo "The wiki is already current."

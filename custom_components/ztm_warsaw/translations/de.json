@@ -2,192 +2,47 @@
   "title": "Öffentlicher Nahverkehr Warschau",
   "config": {
     "step": {
-      "user": {
-        "description": "Gib deinen API-Schlüssel oder dein Token ein. Danach wählst du die Haltestelle, die Richtung, in die du fährst, und die Linie.",
+      "search": {
+        "title": "Haltestelle oder Bahnhof suchen",
+        "description": "Suche nach dem Namen und wähle dann den Abfahrtsort und die Linie. Für Bahnfahrten stehen SKM, Koleje Mazowieckie (R oder RE) und WKD zur Auswahl. Du brauchst keinen API-Schlüssel.",
         "data": {
-          "api_key": "API-Schlüssel oder Token vom Open-Data-Portal der Stadt Warschau",
-          "manual": "Ich kenne die Nummern: Ich gebe sie selbst ein"
+          "query": "Name der Haltestelle oder des Bahnhofs"
         }
       },
-      "user_existing": {
-        "description": "Eine Linie ist bereits mit einem Token eingerichtet ({tokens}). Verwende es oder füge ein anderes ein. Danach wählst du die Haltestelle, die Richtung, in die du fährst, und die Linie.",
-        "menu_options": {
-          "use_token": "Bereits verwendetes Token benutzen",
-          "paste_token": "Anderes Token einfügen"
-        }
-      },
-      "use_token": {
-        "title": "Welches Token?",
-        "description": "Es sind mehrere Token im Einsatz. Wähle eines: Jedes ist an seinen letzten vier Zeichen und den Linien zu erkennen, die es verwenden.",
+      "boarding": {
         "data": {
-          "token": "Token"
+          "stop": "Wo steigst du ein?"
         }
       },
-      "stop": {
-        "title": "Welche Haltestelle?",
-        "description": "Tippe einen Teil des Haltestellennamens (oder die ID).",
+      "route": {
         "data": {
-          "query": "Haltestellenname oder ID (z. B. Rondo Daszyńskiego oder 3044)",
-          "manual": "Ich kenne die Nummern: Ich gebe sie selbst ein"
-        }
-      },
-      "pick": {
-        "title": "Welche Haltestelle?",
-        "description": "Diese Haltestellen passen zu „{query}“.",
-        "data": {
-          "stop": "Haltestelle"
-        }
-      },
-      "pole": {
-        "title": "In welche Richtung?",
-        "description": "Die Haltestelle {stop} hat mehr als einen Mast mit Linien. Bei jedem steht, wohin es von dort geht; die Nummer steht auch auf dem Schild.",
-        "data": {
-          "pole": "Mast"
-        }
-      },
-      "line": {
-        "title": "Welche Linie?",
-        "description": "Die Linien, die heute an {stop} halten.",
-        "data": {
-          "line": "Linie",
-          "show_vehicles": "Fahrzeuge dieser Linie auf der Karte anzeigen"
-        }
-      },
-      "reauth_confirm": {
-        "description": "Die API der Stadt Warschau lehnt den gespeicherten API-Schlüssel oder das Token ab. Gib einen neuen Schlüssel oder ein neues Token vom Open-Data-Portal ein. Die Einstellungen für Linie und Haltestellen bleiben erhalten.",
-        "data": {
-          "api_key": "API-Schlüssel oder Token vom Open-Data-Portal der Stadt Warschau",
-          "all_lines": "Für jede Linie verwenden, die noch einen alten Schlüssel hat"
-        }
-      },
-      "reconfigure": {
-        "title": "Öffentlicher Nahverkehr Warschau",
-        "description": "**Diese Konfiguration verwendet die alte API der Stadt Warschau ({current}).**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nSo wechselst du zur neuen API:\n\n1. Lade ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) herunter.\n2. Füge es in das Feld unten ein.\n\nDie Einstellungen für Linie und Haltestellen bleiben erhalten.",
-        "data": {
-          "api_key": "API-Schlüssel oder Token",
-          "all_lines": "Für jede Linie verwenden, die noch einen alten Schlüssel hat"
-        }
-      },
-      "reconfigure_token": {
-        "title": "Öffentlicher Nahverkehr Warschau",
-        "description": "**API-Zugriffstoken ändern.**\n\nWenn dein bisheriges Token abgelaufen ist oder du es ersetzen möchtest, füge ein neues Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) ein.\n\nDie Einstellungen für Linie und Haltestellen bleiben erhalten.",
-        "data": {
-          "api_key": "Token"
-        }
-      },
-      "manual": {
-        "description": "Gib die Linie und Haltestelle an, deren Abfahrten du anzeigen möchtest. Eine ausführliche Anleitung findest du in der Dokumentation auf GitHub.",
-        "data": {
-          "api_key": "API-Schlüssel oder Token vom Open-Data-Portal der Stadt Warschau",
-          "busstop_id": "Haltestellen-ID (z. B. 3044)",
-          "busstop_nr": "Nummer der Halteposition (z. B. 02)",
-          "line": "Liniennummer (z. B. N31)"
-        }
-      },
-      "reauth_menu": {
-        "title": "Alter API-Schlüssel",
-        "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau, die nicht mehr funktioniert.**\n\nWähle, wie du ihn durch ein Token ersetzt. Ein Token bekommst du unter [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reauth_confirm": "Token einfügen",
-          "reauth_reuse": "Das Token einer anderen Linie verwenden"
-        }
-      },
-      "reconfigure_menu": {
-        "title": "Alter API-Schlüssel",
-        "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau, die nicht mehr funktioniert.**\n\nWähle, wie du ihn durch ein Token ersetzt. Ein Token bekommst du unter [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reconfigure_form": "Token einfügen",
-          "reconfigure_reuse": "Das Token einer anderen Linie verwenden"
-        }
-      },
-      "reauth_reuse": {
-        "title": "Das Token einer anderen Linie verwenden",
-        "description": "Es sind mehrere Token im Einsatz. Wähle das, das die Linie {line} verwenden soll: Jedes wird mit seinen letzten vier Zeichen und den Linien angezeigt, die es nutzen.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "reconfigure_reuse": {
-        "title": "Das Token einer anderen Linie verwenden",
-        "description": "Es sind mehrere Token im Einsatz. Wähle das, das die Linie {line} verwenden soll: Jedes wird mit seinen letzten vier Zeichen und den Linien angezeigt, die es nutzen.",
-        "data": {
-          "token": "Token"
+          "line": "Linie, Fahrtziel und Betreiber"
         }
       }
     },
     "error": {
-      "invalid_stop_number": "Die Nummer der Halteposition muss aus zwei Ziffern bestehen (z. B. „01“).",
-      "invalid_api_key": "Ungültiger API-Schlüssel oder ungültiges Token. Prüfe, ob du den Schlüssel oder das Token vollständig vom Open-Data-Portal der Stadt Warschau kopiert hast.",
-      "api_connection_error": "Verbindungsfehler mit der API der Stadt Warschau.",
-      "line_not_found": "Die angegebene Linie wurde an dieser Halteposition nicht gefunden.",
-      "no_departures": "Für diese Linie sind an der gewählten Haltestelle heute keine Abfahrten geplant.",
-      "no_valid_times": "Die API hat keine gültigen Abfahrtszeiten geliefert.",
-      "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-      "invalid_token_or_unavailable": "Die API der Stadt Warschau hat das Token nicht akzeptiert oder ist gerade nicht erreichbar. Bitte prüfe das Token und versuche es später erneut.",
-      "invalid_stop_id": "Die Haltestellen-ID darf nur Ziffern enthalten (z. B. „3044“).",
-      "cannot_load_stops": "Die Liste der Haltestellen konnte nicht geladen werden, bitte gib die Nummern selbst ein (und prüfe Schlüssel oder Token, wenn es weiter scheitert).",
-      "old_api_retired": "Die alte API der Stadt Warschau funktioniert nicht mehr. Hole dir ein Token unter dane.um.warszawa.pl/pl/key-api und gib es statt des alten Schlüssels ein.",
-      "no_lines": "Heute hält an dieser Haltestelle keine Linie. Wähle eine andere.",
-      "cannot_load_lines": "Die Linien dieser Haltestelle konnten nicht geladen werden. Versuche es erneut oder geh zurück und gib die Nummern selbst ein.",
-      "no_stop_found": "Nichts gefunden. Versuche einen anderen Teil des Namens oder die Haltestellen-ID.",
-      "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein."
+      "no_stop_found": "Keine Haltestelle gefunden. Versuche es mit einem anderen Teil des Namens.",
+      "no_match": "Keine passenden Abfahrten gefunden. Prüfe den Namen und die Nummer oder wähle eine andere Haltestelle.",
+      "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuche es später erneut."
     },
     "abort": {
       "reauth_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
-      "unknown": "Ein unbekannter Fehler ist aufgetreten.",
       "already_configured": "Die gewählte Linie ist für diese Halteposition bereits eingerichtet.",
-      "stop_added": "Die Haltestelle wurde zur bestehenden Konfiguration der Linie hinzugefügt. Sie verwendet die für diese Linie gespeicherten Zugangsdaten. Du kannst sie unter **Konfigurieren** ändern.",
+      "stop_added_transitous": "Die Haltestelle wurde zur bestehenden Linie hinzugefügt.",
       "reconfigure_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
-      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
+      "manage_stops": "In den Einstellungen der Haltestelle kannst du die Gehzeit ändern oder erneut nach der Haltestelle suchen. Du brauchst keinen API-Schlüssel."
     }
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Öffentlicher Nahverkehr Warschau",
-        "description": "**Diese Konfiguration verwendet die alte API der Stadt Warschau ({current}).**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nSo wechselst du zur neuen API:\n\n1. Lade ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) herunter.\n2. Füge es in das Feld unten ein.\n\nDie Einstellungen für Linie und Haltestellen bleiben erhalten.",
+      "gps": {
+        "title": "Fahrzeugpositionen",
+        "description": "Alle Linien nutzen dieselben GPS-Daten von zbiorkom.live. Die Entfernung zur Haltestelle bezieht sich auf das Fahrzeug der nächsten planmäßigen Fahrt und wird als Luftlinie gemessen. Ohne aktuelle Position bleibt sie unbekannt.",
         "data": {
-          "api_key": "API-Schlüssel oder Token",
-          "all_lines": "Für jede Linie verwenden, die noch einen alten Schlüssel hat"
-        }
-      },
-      "token": {
-        "title": "Öffentlicher Nahverkehr Warschau",
-        "description": "**Ändere dein API-Zugangstoken oder wähle, was die Linie auf der Karte zeigt.**\n\nZum Ersetzen füge ein neues Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) ein. Lass das Feld leer, um das aktuelle Token zu behalten.\n\nDie Einstellungen der Linie und der Haltestellen bleiben erhalten.",
-        "data": {
-          "api_key": "Token (leer lassen, um das aktuelle zu behalten)",
-          "show_vehicles": "Fahrzeuge dieser Linie auf der Karte anzeigen"
-        }
-      },
-      "menu": {
-        "title": "Alter API-Schlüssel",
-        "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau, die nicht mehr funktioniert.**\n\nWähle, wie du ihn durch ein Token ersetzt. Ein Token bekommst du unter [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "paste": "Token einfügen",
-          "reuse": "Das Token einer anderen Linie verwenden"
-        }
-      },
-      "reuse": {
-        "title": "Das Token einer anderen Linie verwenden",
-        "description": "Es sind mehrere Token im Einsatz. Wähle das, das die Linie {line} verwenden soll: Jedes wird mit seinen letzten vier Zeichen und den Linien angezeigt, die es nutzen.",
-        "data": {
-          "token": "Token"
+          "gps_map": "Fahrzeuge dieser Linie auf der Karte anzeigen",
+          "gps_distance": "Entfernung des Fahrzeugs zur Haltestelle anzeigen"
         }
       }
-    },
-    "error": {
-      "invalid_stop_number": "Die Nummer der Halteposition muss aus zwei Ziffern bestehen (z. B. „01“).",
-      "invalid_api_key": "Ungültiger API-Schlüssel oder ungültiges Token. Prüfe, ob du den Schlüssel oder das Token vollständig vom Open-Data-Portal der Stadt Warschau kopiert hast.",
-      "api_connection_error": "Verbindungsfehler mit der API der Stadt Warschau.",
-      "line_not_found": "Die angegebene Linie wurde an dieser Halteposition nicht gefunden.",
-      "no_departures": "Für diese Linie sind an der gewählten Haltestelle heute keine Abfahrten geplant.",
-      "no_valid_times": "Die API hat keine gültigen Abfahrtszeiten geliefert.",
-      "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-      "invalid_token_or_unavailable": "Die API der Stadt Warschau hat das Token nicht akzeptiert oder ist gerade nicht erreichbar. Bitte prüfe das Token und versuche es später erneut."
-    },
-    "abort": {
-      "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-      "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
     }
   },
   "entity": {
@@ -199,10 +54,8 @@
           "cannot_catch": "Nicht mehr zu schaffen",
           "after_last_departure": "Heute keine Abfahrten mehr",
           "no_service_today": "Fährt heute nicht",
-          "city_updating": "Die Fahrpläne werden aktualisiert (etwa 02:10–03:05)",
           "waiting": "Warte auf den Fahrplan",
-          "city_error": "Fahrplan konnte nicht abgerufen werden",
-          "old_api": "Die alte API funktioniert nicht mehr: Ersetze den Schlüssel durch ein Token"
+          "city_error": "Fahrplan konnte nicht abgerufen werden"
         }
       },
       "vehicle_distance": {
@@ -234,198 +87,58 @@
     "duplicate_entry": {
       "title": "Doppelte Konfiguration: Linie {line}, {stop}",
       "description": "**Für die Linie {line} an der Haltestelle {stop} gibt es zwei Konfigurationen.**\n\nHome Assistant kann für diese Kombination nur einen Sensor erstellen. Für die zweite Konfiguration wurde daher kein Sensor angelegt.\n\nEntferne eine der doppelten Konfigurationen unter **Einstellungen > Geräte & Dienste > Öffentlicher Nahverkehr Warschau**."
-    },
-    "legacy_key": {
-      "title": "Alter API-Schlüssel: Linie {line}, {stop}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Alten Schlüssel durch ein Token ersetzen",
-            "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau.**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nFüge unten ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) ein. Es ersetzt den alten Schlüssel. Die Einstellungen der Haltestellen bleiben erhalten.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Für jede Linie verwenden, die noch einen alten Schlüssel hat"
-            }
-          },
-          "init": {
-            "title": "Alter API-Schlüssel",
-            "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau.**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nLade ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) herunter und wähle „Token einfügen“, um den alten Schlüssel zu ersetzen. Die Einstellungen der Haltestellen bleiben erhalten. Du kannst auch den alten Schlüssel weiterverwenden und diesen Hinweis ignorieren.",
-            "menu_options": {
-              "token": "Token einfügen",
-              "ignore": "Alten Schlüssel behalten und Hinweis ignorieren",
-              "reuse": "Das Token einer anderen Linie verwenden"
-            }
-          },
-          "reuse": {
-            "title": "Das Token einer anderen Linie verwenden",
-            "description": "Es sind mehrere Token im Einsatz. Wähle das, das die Linie {line} verwenden soll: Jedes wird mit seinen letzten vier Zeichen und den Linien angezeigt, die es nutzen.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Die Nummer der Halteposition muss aus zwei Ziffern bestehen (z. B. „01“).",
-          "invalid_api_key": "Ungültiger API-Schlüssel oder ungültiges Token. Prüfe, ob du den Schlüssel oder das Token vollständig vom Open-Data-Portal der Stadt Warschau kopiert hast.",
-          "api_connection_error": "Verbindungsfehler mit der API der Stadt Warschau.",
-          "line_not_found": "Die angegebene Linie wurde an dieser Halteposition nicht gefunden.",
-          "no_departures": "Für diese Linie sind an der gewählten Haltestelle heute keine Abfahrten geplant.",
-          "no_valid_times": "Die API hat keine gültigen Abfahrtszeiten geliefert.",
-          "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-          "invalid_token_or_unavailable": "Die API der Stadt Warschau hat das Token nicht akzeptiert oder ist gerade nicht erreichbar. Bitte prüfe das Token und versuche es später erneut.",
-          "old_api_retired": "Die alte API der Stadt Warschau funktioniert nicht mehr. Hole dir ein Token unter dane.um.warszawa.pl/pl/key-api und gib es statt des alten Schlüssels ein."
-        },
-        "abort": {
-          "unknown": "Die zu diesem Hinweis gehörende Konfiguration wurde entfernt oder kann nicht geändert werden.",
-          "ignored": "Dieser Hinweis wird ignoriert. Um ihn wieder aufzurufen, öffne **Reparaturen**, wähle **Ignorierte Reparaturen einblenden**, öffne diesen Hinweis und wähle **Nicht ignorieren**.",
-          "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
-        }
-      }
-    },
-    "legacy_key_line": {
-      "title": "Alter API-Schlüssel: Linie {line}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Alten Schlüssel durch ein Token ersetzen",
-            "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau.**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nFüge unten ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) ein. Es ersetzt den alten Schlüssel. Die Einstellungen der Haltestellen bleiben erhalten.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Für jede Linie verwenden, die noch einen alten Schlüssel hat"
-            }
-          },
-          "init": {
-            "title": "Alter API-Schlüssel",
-            "description": "**Die Linie {line} verwendet einen Schlüssel für die alte API der Stadt Warschau.**\n\nDie alte API der Stadt antwortet nicht mehr, deshalb bekommt diese Linie keine Fahrpläne, bis du den Schlüssel durch ein Token ersetzt. Wir empfehlen den Wechsel zur neuen API, für die du ein Token benötigst.\n\nLade ein Token von [dane.um.warszawa.pl/pl/key‑api]({portal}) herunter und wähle „Token einfügen“, um den alten Schlüssel zu ersetzen. Die Einstellungen der Haltestellen bleiben erhalten. Du kannst auch den alten Schlüssel weiterverwenden und diesen Hinweis ignorieren.",
-            "menu_options": {
-              "token": "Token einfügen",
-              "ignore": "Alten Schlüssel behalten und Hinweis ignorieren",
-              "reuse": "Das Token einer anderen Linie verwenden"
-            }
-          },
-          "reuse": {
-            "title": "Das Token einer anderen Linie verwenden",
-            "description": "Es sind mehrere Token im Einsatz. Wähle das, das die Linie {line} verwenden soll: Jedes wird mit seinen letzten vier Zeichen und den Linien angezeigt, die es nutzen.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Die Nummer der Halteposition muss aus zwei Ziffern bestehen (z. B. „01“).",
-          "invalid_api_key": "Ungültiger API-Schlüssel oder ungültiges Token. Prüfe, ob du den Schlüssel oder das Token vollständig vom Open-Data-Portal der Stadt Warschau kopiert hast.",
-          "api_connection_error": "Verbindungsfehler mit der API der Stadt Warschau.",
-          "line_not_found": "Die angegebene Linie wurde an dieser Halteposition nicht gefunden.",
-          "no_departures": "Für diese Linie sind an der gewählten Haltestelle heute keine Abfahrten geplant.",
-          "no_valid_times": "Die API hat keine gültigen Abfahrtszeiten geliefert.",
-          "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-          "invalid_token_or_unavailable": "Die API der Stadt Warschau hat das Token nicht akzeptiert oder ist gerade nicht erreichbar. Bitte prüfe das Token und versuche es später erneut.",
-          "old_api_retired": "Die alte API der Stadt Warschau funktioniert nicht mehr. Hole dir ein Token unter dane.um.warszawa.pl/pl/key-api und gib es statt des alten Schlüssels ein."
-        },
-        "abort": {
-          "unknown": "Die zu diesem Hinweis gehörende Konfiguration wurde entfernt oder kann nicht geändert werden.",
-          "ignored": "Dieser Hinweis wird ignoriert. Um ihn wieder aufzurufen, öffne **Reparaturen**, wähle **Ignorierte Reparaturen einblenden**, öffne diesen Hinweis und wähle **Nicht ignorieren**.",
-          "reuse_rejected": "Die Stadt hat dieses Token für diese Linie nicht akzeptiert. Füge stattdessen ein Token ein."
-        }
-      }
-    },
-    "merged_keys": {
-      "title": "Linie {line}: gemeinsame Zugangsdaten festgelegt",
-      "description": "**Die Haltestellen der Linie {line} verwendeten unterschiedliche API-Schlüssel oder Tokens.**\n\nDie Haltestellen wurden in einer Konfiguration zusammengefasst. Die gesamte Linie verwendet jetzt dieselben Zugangsdaten. War für eine Haltestelle ein Token gespeichert, wurde dieses übernommen. Andernfalls wurde der Schlüssel aus der ältesten Konfiguration beibehalten.\n\nWenn für eine Haltestelle keine Daten mehr geladen werden, öffne die Integration und wähle bei dieser Linie **Konfigurieren**, um den richtigen API-Schlüssel oder das richtige Token einzugeben.\n\nDu kannst diesen Hinweis schließen."
-    },
-    "silent_city": {
-      "title": "Seit Stunden keine Antwort der Stadt: Linie {line}",
-      "description": "**Die Stadt Warschau liefert seit mehreren Stunden keinen Fahrplan für Linie {line} an der Haltestelle {stop}.**\n\nDie Sensoren behalten den heutigen Fahrplan, aber Änderungen und Fahrzeuge kommen nicht an. Meist ist die Stadt nur gestört, und alles erholt sich von selbst. Falls nicht, wurde Ihr Token möglicherweise widerrufen oder ist abgelaufen: Öffnen Sie **Einstellungen > Geräte & Dienste > Öffentlicher Nahverkehr Warschau**, wählen Sie bei der Linie **Konfigurieren** und geben Sie einen neuen Token ein.\n\nDieser Hinweis verschwindet, sobald die Stadt wieder antwortet."
     }
   },
   "config_subentries": {
+    "vehicles": {
+      "initiate_flow": {
+        "user": "Fahrzeuge"
+      },
+      "step": {},
+      "entry_type": "Fahrzeugkarte"
+    },
     "stop": {
-      "title": "Haltestelle",
       "initiate_flow": {
         "user": "Haltestelle hinzufügen",
         "reconfigure": "Haltestelle neu konfigurieren"
       },
       "entry_type": "Haltestelle",
       "step": {
-        "user": {
-          "title": "Haltestelle der Linie {line} hinzufügen",
-          "description": "Eine weitere Haltestelle der Linie {line}. Gib einen Teil des Namens oder die ID ein.",
-          "data": {
-            "query": "Haltestellenname oder ID (z. B. Rondo Daszyńskiego oder 3044)",
-            "manual": "Ich kenne die Nummern: Ich gebe sie selbst ein"
-          }
-        },
         "reconfigure": {
           "title": "Gehzeit zu {stop}",
           "description": "Gib an, wie viele Minuten du zu Fuß zur Haltestelle brauchst. Der Sensor überspringt Abfahrten, die du in dieser Zeit nicht mehr erreichen kannst. Mit 0 wird die Gehzeit nicht berücksichtigt.",
           "data": {
-            "walking_time": "Gehzeit (Minuten)"
+            "walking_time": "Gehzeit (Minuten)",
+            "remap": "Diese Haltestelle erneut in Transitous suchen"
           }
         },
-        "manual": {
-          "title": "Haltestelle der Linie {line} hinzufügen",
-          "description": "Gib die Haltestellen-ID und die Nummer der Halteposition für die Linie {line} an. Die neue Haltestelle verwendet die für diese Linie gespeicherten Zugangsdaten.",
+        "search": {
+          "title": "Haltestelle oder Bahnhof suchen",
+          "description": "Gib einen Teil des Namens ein und wähle eine Haltestelle oder einen Bahnhof dieser Linie aus.",
           "data": {
-            "busstop_id": "Haltestellen-ID (z. B. 3044)",
-            "busstop_nr": "Nummer der Halteposition (z. B. 02)"
+            "query": "Name der Haltestelle oder des Bahnhofs"
           }
         },
-        "pole": {
-          "title": "In welche Richtung?",
-          "description": "Die Linie {line} hält an der Haltestelle {stop} an mehr als einem Mast. Bei jedem Mast steht die Richtung, in die die Linie dort abfährt; die Nummer steht auch auf dem Schild.",
+        "boarding": {
           "data": {
-            "pole": "Mast"
+            "stop": "Wo steigst du ein?"
           }
         },
-        "pick": {
-          "title": "Welche Haltestelle?",
-          "description": "Diese Haltestellen passen zu „{query}“.",
+        "route": {
           "data": {
-            "stop": "Haltestelle"
+            "line": "Linie, Fahrtziel und Betreiber"
           }
         }
       },
       "error": {
-        "invalid_stop_number": "Die Nummer der Halteposition muss aus zwei Ziffern bestehen (z. B. „01“).",
-        "invalid_api_key": "Ungültiger API-Schlüssel oder ungültiges Token. Prüfe, ob du den Schlüssel oder das Token vollständig vom Open-Data-Portal der Stadt Warschau kopiert hast.",
-        "api_connection_error": "Verbindungsfehler mit der API der Stadt Warschau.",
-        "line_not_found": "Die angegebene Linie wurde an dieser Halteposition nicht gefunden.",
-        "no_departures": "Für diese Linie sind an der gewählten Haltestelle heute keine Abfahrten geplant.",
-        "no_valid_times": "Die API hat keine gültigen Abfahrtszeiten geliefert.",
-        "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-        "invalid_token_or_unavailable": "Die API der Stadt Warschau hat das Token nicht akzeptiert oder ist gerade nicht erreichbar. Bitte prüfe das Token und versuche es später erneut.",
-        "invalid_stop_id": "Die Haltestellen-ID darf nur Ziffern enthalten (z. B. „3044“).",
-        "cannot_load_stops": "Die Liste der Haltestellen konnte nicht geladen werden, bitte gib die Nummern selbst ein (und prüfe Schlüssel oder Token, wenn es weiter scheitert).",
-        "old_api_retired": "Die alte API der Stadt Warschau funktioniert nicht mehr. Hole dir ein Token unter dane.um.warszawa.pl/pl/key-api und gib es statt des alten Schlüssels ein.",
-        "choose_a_stop": "Wähle eine Haltestelle oder setze den Haken bei „Ich kenne die Nummern“.",
-        "no_stop_found": "Nichts gefunden. Versuche einen anderen Teil des Namens oder die Haltestellen-ID.",
-        "too_many_matches": "Zu viele Haltestellen passen. Gib etwas mehr vom Namen ein."
+        "no_stop_found": "Keine Haltestelle gefunden. Versuche es mit einem anderen Teil des Namens.",
+        "no_match": "Keine passenden Abfahrten gefunden. Prüfe den Namen und die Nummer oder wähle eine andere Haltestelle.",
+        "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuche es später erneut."
       },
       "abort": {
         "already_configured": "Die gewählte Linie ist für diese Halteposition bereits eingerichtet.",
-        "unknown": "Ein unbekannter Fehler ist aufgetreten.",
-        "reconfigure_successful": "Die Gehzeit wurde gespeichert."
+        "reconfigure_successful": "Die Einstellungen der Haltestelle wurden gespeichert."
       }
-    }
-  },
-  "exceptions": {
-    "city_timeout": {
-      "message": "Der Open-Data-Dienst der Stadtverwaltung Warschau hat nicht rechtzeitig geantwortet. Home Assistant versucht es erneut."
-    },
-    "city_not_ready": {
-      "message": "Der Open-Data-Dienst der Stadtverwaltung Warschau antwortet gerade nicht richtig: {error}. Home Assistant versucht es erneut."
-    },
-    "city_rejected": {
-      "message": "Der Open-Data-Dienst der Stadtverwaltung Warschau hat die Anfrage abgelehnt: {error}. Falls es um den Schlüssel geht, prüfe deinen API-Schlüssel oder dein Token."
-    },
-    "city_swapping": {
-      "message": "Der Open-Data-Dienst der Stadtverwaltung Warschau tauscht seine Fahrpläne für den neuen Tag aus (etwa 02:10–03:05). Die Integration fragt nach 03:05 erneut an."
-    },
-    "no_cached_timetable": {
-      "message": "Der Fahrplan konnte nicht heruntergeladen werden, und es gibt keinen früheren gespeicherten, auf den man zurückgreifen könnte."
-    },
-    "fetch_failed": {
-      "message": "Beim Herunterladen des Fahrplans ist etwas schiefgelaufen: {error}"
     }
   }
 }

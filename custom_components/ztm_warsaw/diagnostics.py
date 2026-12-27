@@ -8,9 +8,10 @@ from typing import Any, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .client import key_kind
 from .coordinator import ZTMStopCoordinator
-from .entries import entry_api_key, is_line_entry, runtimes
+from .const import CONF_GPS_MAP, CONF_GPS_DISTANCE
+from .gps import KEY
+from .entries import SUBENTRY_STOP, line_of, is_line_entry, runtimes
 from .models import ZTMDepartureData
 from .runtime import ZtmConfigEntry
 
@@ -27,7 +28,7 @@ def _redact(data: Mapping[str, Any]) -> dict[str, Any]:
 def _secrets(entry: ConfigEntry) -> set[str]:
     """The credentials of the entry, and the parts of a token, so that they can be removed wherever they appear."""
     found: set[str] = set()
-    for source in (entry.data, entry.options):
+    for source in (entry.data, entry.options, *(sub.data for sub in entry.subentries.values())):
         for name in TO_REDACT:
             value = str(source.get(name) or "").strip()
             if value:
@@ -77,9 +78,7 @@ def _coordinator_state(coordinator: ZTMStopCoordinator) -> dict[str, Any]:
         ),
         "last_exception": type(error).__name__ if error else None,  # the class only: a text could carry the URL
         "api_error": coordinator._api_error,
-        "rejections_in_a_row": coordinator._rejections,
         "current": _answer(coordinator.data),
-        "previous": _answer(coordinator._previous),
     }
 
 
@@ -87,7 +86,6 @@ def _coordinator_state(coordinator: ZTMStopCoordinator) -> dict[str, Any]:
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZtmConfigEntry) -> dict[str, Any]:  # NOSONAR
     """The entry (key redacted) and the state of its coordinators, as plain data."""
     running = runtimes(entry)
-    api_key = entry_api_key(entry)
     result: dict[str, Any] = {
         "entry": {
             "title": entry.title,
@@ -95,18 +93,19 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ZtmConf
             "data": _redact(entry.data),
             "options": _redact(entry.options),
         },
-        "key_kind": key_kind(api_key) if api_key else None,
     }
+    if (entry.options.get(CONF_GPS_MAP) or entry.options.get(CONF_GPS_DISTANCE)) and KEY in hass.data:
+        result["gps"] = hass.data[KEY].diagnostics(line_of(entry) or "")
     if is_line_entry(entry):
         result["stops"] = [
             {
                 "title": subentry.title,
-                "data": dict(subentry.data),
+                "data": {k: v for k, v in _redact(subentry.data).items() if k != "transitous"},
                 "coordinator": (
                     _coordinator_state(running[sid]["coordinator"]) if sid in running else None
                 ),
             }
-            for sid, subentry in entry.subentries.items()
+            for sid, subentry in entry.subentries.items() if subentry.subentry_type == SUBENTRY_STOP
         ]
     else:
         stop = running.get(None)

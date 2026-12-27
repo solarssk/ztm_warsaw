@@ -16,11 +16,12 @@ from homeassistant.components.marketplace.utils.validate import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntryState
-from tests.e2e.fake_city import FakeCity, DEFAULT_TOKEN, route_to_fake_city
+from tests.compat.transitous_fixture import exercise_gps, install
+from unittest.mock import patch
 
 
 async def main() -> None:
-    """Set up a line against the fake City and verify loading and unloading."""
+    """Set up a line against a simulated Transitous response and verify loading and unloading."""
     assert __version__ == "2026.11.0", __version__
     folder = Path("custom_components/ztm_warsaw")
     _check_loadable_manifest(folder, "ztm_warsaw")
@@ -41,10 +42,9 @@ async def main() -> None:
         hass.config.skip_pip = True
         hass.config.skip_pip_packages = []
         loader.async_setup(hass)
-        fake = FakeCity()
-        await fake.start()
+        # No loopback listeners are needed. Deny all real requests.
         try:
-            with route_to_fake_city(fake):
+            with patch("aiohttp.ClientSession._request", side_effect=AssertionError("Unexpected HTTP request")) as network:
                 assert await bootstrap.async_from_config_dict(
                     {
                         "homeassistant": {
@@ -57,40 +57,24 @@ async def main() -> None:
                     },
                     hass,
                 )
-                flow = hass.config_entries.flow
-                result = await flow.async_init("ztm_warsaw", context={"source": "user"})
-                assert result["type"] == "form", result
-                result = await flow.async_configure(
-                    result["flow_id"], {"api_key": DEFAULT_TOKEN, "manual": True}
-                )
-                result = await flow.async_configure(
-                    result["flow_id"],
-                    {
-                        "api_key": DEFAULT_TOKEN,
-                        "busstop_id": 7009,
-                        "busstop_nr": "01",
-                        "line": "151",
-                    },
-                )
-                await hass.async_block_till_done()
-                assert result["type"] == "create_entry", result
-                entry = result["result"]
+                entry, entity_id = await install(hass)
                 assert entry.state is ConfigEntryState.LOADED, entry.state
-                state = hass.states.get("sensor.line_151_from_7009_01")
+                state = hass.states.get(entity_id)
                 assert state is not None
                 assert state.state != "unavailable", state
                 assert "Stop, ID" in state.attributes
-                assert fake.count("timetable") >= 1
+                assert state.attributes["Upcoming, Headsign"] == "Test destination"
+                await exercise_gps(hass, entry, entity_id)
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 await hass.async_block_till_done()
                 assert entry.state is ConfigEntryState.NOT_LOADED
-                assert not fake.blocked, fake.blocked
+                network.assert_not_called()
                 print(
-                    "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, unload; fake City only."
+                    "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, GPS options, distance, map, unload."
                 )
         finally:
             await hass.async_stop(force=True)
-            await fake.stop()
+
 
 
 if __name__ == "__main__":

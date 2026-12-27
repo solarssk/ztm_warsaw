@@ -1,0 +1,67 @@
+# How departures work
+
+## One trip, three questions
+
+Take the S1 in this example. The timetable says **08:21** and the latest prediction is **08:26**.
+
+![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
+
+*Sample data*, © [OpenStreetMap](https://www.openstreetmap.org/copyright), [VersaTiles](https://versatiles.org/)
+
+| Question | Where to look | What the example tells you |
+| --- | --- | --- |
+| What did I schedule my reminder against? | Stop calendar | The event starts at 08:21, so the reminder fires at 08:13. |
+| When is the train expected? | Board, tile or trip details | The prediction is 08:26, five minutes late. |
+| Where is the vehicle? | A pin on a matching departure | A timing estimate alone gives no location. |
+
+Use the calendar for reminders. With a ten-minute walk, the departure sensor has already skipped the 08:21 train by 08:13. The calendar keeps the original event.
+
+## Today and tomorrow
+
+All dates follow Warsaw time. The next scheduled departure can be tomorrow even while the **Status** sensor describes the end of today’s service. The first and last times refer to the current calendar day. When an estimate crosses midnight, the board uses the estimated departure to decide which day to show.
+
+## What the sensor shows
+
+The primary sensor is a timestamp for the next scheduled departure you can catch. With no suitable departure its time can be `unknown`. If the timetable cannot be read, check availability and the **Status** sensor before deciding that service has ended.
+
+| Attribute | Meaning |
+| --- | --- |
+| `Upcoming, Headsign` | Destination of the next departure |
+| `Next 1, Departure Time` through `Next 3, Departure Time` | Up to three later departures |
+| `Timetable, First Departure` and `Timetable, Last Departure` | First and last scheduled times today |
+| `Stop, Name`, `Stop, ID`, `Stop, Number` | Boarding place |
+| `Line, Number` and `Line, Type` | Service and mode |
+| `Walking time, Minutes` | Time to reach the stop, when configured |
+
+## The Status sensor
+
+Use the internal values in automations. Home Assistant translates the labels you see in the interface.
+
+| State | Meaning for today |
+| --- | --- |
+| `running` | At least one departure remains within reach. |
+| `cannot_catch` | The remaining departures are too soon for your walking time. |
+| `after_last_departure` | The last scheduled departure has passed. |
+| `no_service_today` | There are no scheduled trips today. |
+| `waiting` | A fresh timetable is still pending. |
+| `city_error` | The timetable request failed. The identifier is retained for existing automations. |
+
+## Predictions and GPS
+
+A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A response covers up to 20 departures at the stop across lines, so later rows may have scheduled times only.
+
+Lines using GPS share a Warsaw vehicle position request to [zbiorkom.live](https://zbiorkom.live/) every 30 seconds during normal operation. Only the GTFS-RT position snapshot is requested. No full GTFS archive is downloaded. A failed request triggers a longer wait between attempts.
+
+**Vehicle distance** is the straight-line distance from the vehicle to the boarding place in metres. It requires a unique match to the next scheduled trip. A bus on the same line across the road might be travelling in the opposite direction.
+
+[Configure GPS](02-Configuration.md#vehicle-gps), [Check the distance status](06-Troubleshooting.md#vehicle-distance-in-20)
+
+## Data and privacy
+
+[See supported networks, connectors and search restrictions](03-Data-Coverage.md).
+
+Search uses the stop or station text you enter. Home Assistant sends public stop coordinates as a search area and stop or station IDs to [Transitous and its providers](https://transitous.org/sources/). Geographic data includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+The shared position request contains no home location, selected stops or lines. The snapshot stays in memory. Home Assistant can retain entity history according to your Recorder settings.
+
+[Build your dashboard →](05-Examples.md)

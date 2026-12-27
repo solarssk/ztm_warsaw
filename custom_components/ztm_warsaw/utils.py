@@ -4,9 +4,15 @@ import base64
 import re
 from dataclasses import dataclass, replace
 
+NORMAL_BUS = "Normal bus"
+METRO_LINE = "Metro line"
+TRAM_TYPE = "Tram line"
+REGIONAL_RAIL = "Regional rail"
+RAIL = "Rail"
+
 LINE_TYPE_MAP = {
-    "1": "Normal bus",
-    "2": "Normal bus",
+    "1": NORMAL_BUS,
+    "2": NORMAL_BUS,
     "3": "Normal periodic bus",
     "4": "Fast periodic bus",
     "5": "Fast bus",
@@ -19,8 +25,8 @@ LINE_TYPE_MAP = {
     "L": "Local suburban bus",
     "N": "Night bus",
     "Z": "Replacement line",
-    "T": "Tram line",
-    "M": "Metro line",
+    "T": TRAM_TYPE,
+    "M": METRO_LINE,
     "S": "Urban rail",
 }
 
@@ -28,21 +34,42 @@ LINE_TYPE_MAP = {
 TRAM_LINE = re.compile(r"[1-9]\d?")
 
 
-def get_line_type(line: str) -> str:
-    """Return human-friendly type of a Warsaw transport line."""
-    if TRAM_LINE.fullmatch(line):
-        return "Tram line"
+def is_regional_train(line: str) -> bool:
+    """Recognise WKD and regional R or RE service codes without matching replacement buses."""
+    return line == "WKD" or bool(re.fullmatch(r"RE?\d{1,3}", line))
+
+
+MODE_TYPES = {
+    "REGIONAL_RAIL": REGIONAL_RAIL, "REGIONAL_FAST_RAIL": REGIONAL_RAIL,
+    "LONG_DISTANCE": RAIL, "HIGHSPEED_RAIL": RAIL, "RAIL": RAIL, "NIGHT_RAIL": RAIL,
+    "SUBURBAN": "Urban rail", "TRAM": TRAM_TYPE, "SUBWAY": METRO_LINE,
+}
+
+
+def get_line_type(line: str, mode: str | None = None) -> str:
+    """Prefer the provider's transport mode over Warsaw's historical line codes."""
+    if mode is not None and mode in MODE_TYPES:
+        return MODE_TYPES[mode]
+    if mode == "BUS":
+        if TRAM_LINE.fullmatch(line) or line.upper().startswith(("S", "M", "T", "R")) or line == "WKD":
+            return NORMAL_BUS
+        return LINE_TYPE_MAP.get(line[:1].upper(), NORMAL_BUS)
+    if TRAM_LINE.fullmatch(line) and mode is None:
+        return TRAM_TYPE
     if re.fullmatch(r"M\d", line, re.IGNORECASE):
-        return "Metro line"
-    if re.fullmatch(r"S\d{1,2}", line, re.IGNORECASE):
-        return "Urban rail"
-    return LINE_TYPE_MAP.get(line[0].upper(), "unknown")
+        return METRO_LINE
+    if line == "WKD" or re.fullmatch(r"S\d{1,2}", line, re.IGNORECASE):
+        return LINE_TYPE_MAP["S"]
+    if is_regional_train(line):
+        return REGIONAL_RAIL
+    return LINE_TYPE_MAP.get(line[:1].upper(), "unknown")
+
 
 def get_line_icon(line: str) -> str:
     """Return appropriate MDI icon name for given line type (a bus unless it is a tram, a train or a metro)."""
     if TRAM_LINE.fullmatch(line):
         return "mdi:tram"
-    if re.match(r"^S\d{1,2}$", line):
+    if is_regional_train(line) or re.match(r"^S\d{1,2}$", line):
         return "mdi:train"
     if re.match(r"^M\d$", line):
         return "mdi:train-variant"
@@ -89,7 +116,7 @@ def get_line_class(line: str) -> str:
     code = line.upper()
     if re.fullmatch(r"M\d", code):
         return "metro"
-    if re.fullmatch(r"S\d{1,2}", code):
+    if is_regional_train(code) or re.fullmatch(r"S\d{1,2}", code):
         return "rail"
     if TRAM_LINE.fullmatch(code):
         return "tram"

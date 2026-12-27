@@ -11,12 +11,8 @@ Two callers:
   NOTES_OUT for ``gh release create --notes-file``. A RELEASE_TAG that is set but
   empty is an error, not a request to skip the tag check.
 
-A release may open with a hand-written message to its users: if ``docs/releases/<version>.md`` exists
-(a stable version, say ``docs/releases/1.2.0.md``), its text comes first and the changelog notes follow under
-"Full list of changes". A GitHub Release has one body, so a message in two languages is written in that one file.
-
-A stable version (1.2.0) takes its notes from the ``## [1.2.0]`` section. A beta
-(1.2.0b1) has no section of its own and takes them from ``## [Unreleased]``.
+From 2.0 onward each version, including each beta, has its own Polish and English
+section. Older 1.x releases keep the original intro and Unreleased conventions.
 
 Messages are built from constants only. The tag arrives from the environment and
 is never echoed, so nothing here can be turned into a workflow command.
@@ -102,6 +98,9 @@ def check(root: Path, tag: str | None) -> str:
     except OSError as err:
         raise ReleaseCheckError("CHANGELOG.md is missing.") from err
 
+    if not version.startswith("1."):
+        return bilingual_notes(root, changelog, version)
+
     section = "Unreleased" if BETA_VERSION.fullmatch(version) else version
     notes = extract_section(changelog, section)
     if not notes:
@@ -110,6 +109,39 @@ def check(root: Path, tag: str | None) -> str:
             "(a beta uses [Unreleased]). Move the Unreleased notes under the version heading."
         )
     return _with_intro(root, version, notes)
+
+
+def _lists(text: str) -> tuple[list[str], list[str]]:
+    """Read two matching, short lists and discard any spacing between entries."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if lines[:1] != ["### Polski"] or "### English" not in lines:
+        raise ReleaseCheckError("Expected ### Polski followed by ### English.")
+    split = lines.index("### English")
+    polish, english = lines[1:split], lines[split + 1:]
+    if not 1 <= len(polish) <= 5 or len(polish) != len(english):
+        raise ReleaseCheckError("Provide one to five matching entries in each language.")
+    for line in polish + english:
+        if not line.startswith("- **") or "**" not in line[4:] or len(line) > 240:
+            raise ReleaseCheckError("Use one short bullet with a bold title per change.")
+    if re.search(r"(?i)\b(?:my|nasz|nasze|nasza|\w+śmy)\b", " ".join(polish)) or re.search(
+        r"(?i)\b(?:we|our|ours|ourselves)\b", " ".join(english)
+    ):
+        raise ReleaseCheckError("Use first-person singular or describe the feature directly.")
+    return polish, english
+
+
+def bilingual_notes(root: Path, changelog: str, version: str) -> str:
+    """Format only this tag's changes, keeping shared upgrade advice separate."""
+    polish, english = _lists(extract_section(changelog, version))
+    if version.split("b")[0] == "2.0.0":
+        try:
+            guide = (root / INTRO_DIR / "upgrade-2.0.md").read_text(encoding="utf-8")
+        except OSError as err:
+            raise ReleaseCheckError("Missing 2.0 upgrade instructions.") from err
+        pl_steps, en_steps = _lists(guide)
+        polish.extend(pl_steps)
+        english.extend(en_steps)
+    return "\n".join(["### Polski", "", *polish, "", "### English", "", *english])
 
 
 def _with_intro(root: Path, version: str, notes: str) -> str:

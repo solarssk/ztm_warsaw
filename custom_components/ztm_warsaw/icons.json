@@ -20,10 +20,8 @@
           "cannot_catch": "mdi:run-fast",
           "after_last_departure": "mdi:weather-night",
           "no_service_today": "mdi:calendar-remove",
-          "city_updating": "mdi:update",
           "waiting": "mdi:timer-sand",
-          "city_error": "mdi:alert-circle-outline",
-          "old_api": "mdi:key-alert-outline"
+          "city_error": "mdi:alert-circle-outline"
         }
       },
       "vehicle_distance": {

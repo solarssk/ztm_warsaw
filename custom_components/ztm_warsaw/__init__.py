@@ -8,28 +8,30 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN, KEY_PORTAL_URL, PLATFORMS, legacy_api_retired
-from .client import StopCatalogue, ZTMStopClient, key_kind, user_agent
+from homeassistant.setup import async_when_setup
+
+from . import const
+from .timetable import TransitousSource
+from .migration import async_stop_location
+from .card import async_register_card
+from .const import DOMAIN, PLATFORMS
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .coordinator import ZTMStopCoordinator, silent_issue_id, store_key
 from .migration import async_migrate_to_lines, merged_keys_issue_id
 from .runtime import RuntimeData, StopRuntime, ZtmConfigEntry
-from .entries import (  # noqa: F401 - _entry_values and stop_key are used by the config flow and the diagnostics
+from .entries import (
     StopUnit,
     _entry_values,
-    _first_nonempty,
-    entry_api_key,
     is_line_entry,
     line_of,
     runtimes,
     stop_keys,
     stop_units,
+    vehicles_id,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,6 +44,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:  # NOSONAR
     """Before any entry is set up: the entries of 1.1.x (one stop each) become lines (see migration.py)."""
     await async_migrate_to_lines(hass)
+    async_when_setup(hass, "frontend", async_register_card)
     return True
 
 
@@ -53,7 +56,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool: 
 
 
 async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
-    """Raises ConfigEntryNotReady when the City answers for none of the stops: Home Assistant then retries the setup by
+    """Raises ConfigEntryNotReady when Transitous answers for none of the stops: Home Assistant then retries the setup by
     itself and stops the coordinators of the entry (each one is registered for it). The stops of a line ask together;
     when only some answer, the line starts and the others catch up with their hourly refresh."""
     if len(coordinators) == 1:
@@ -61,37 +64,26 @@ async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
         return
     results = await asyncio.gather(*(c.async_config_entry_first_refresh() for c in coordinators), return_exceptions=True)
     failures = [r for r in results if isinstance(r, BaseException)]
-    for failure in failures:  # the key is rejected, or the setup itself was cancelled: that is the entry's, not one stop's
-        if isinstance(failure, (ConfigEntryAuthFailed, asyncio.CancelledError)):
+    for failure in failures:
+        if isinstance(failure, asyncio.CancelledError):
             raise failure
     if failures and len(failures) == len(coordinators):
         raise failures[0]
-    for coordinator, result in zip(coordinators, results):  # a stop the City does not answer for does not hold back the others
+    for coordinator, result in zip(coordinators, results):  # a stop Transitous does not answer for does not hold back the others
         if isinstance(result, BaseException):
             coordinator.start_without_timetable()
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
-    """Set up the integration from a config entry."""
-    if not is_line_entry(entry) and _entry_values(entry) is None:
-        return False  # said in the log, without the key
-    units = stop_units(entry)
-
-    session = async_get_clientsession(hass)
-    agent = await user_agent(hass)
-    catalogue = hass.data.setdefault(f"{DOMAIN}_catalogue", StopCatalogue())  # one for all the entries
-
+async def _build_stops(
+    hass: HomeAssistant, entry: ZtmConfigEntry, units: list[StopUnit],
+) -> dict[str | None, StopRuntime]:
+    """Build coordinators without handing a city credential to the Transitous provider."""
     built: dict[str | None, StopRuntime] = {}
     for unit in units:
-        client = ZTMStopClient(
-            session=session,
-            user_agent=agent,
-            catalogue=catalogue,
-            api_key=unit.api_key,
-            stop_id=unit.stop_id,
-            stop_number=unit.stop_nr,
-            line=unit.line,
-        )
+        location = await async_stop_location(hass, entry, unit)
+        sub = entry.subentries.get(unit.subentry_id) if unit.subentry_id else None
+        operator = sub.data.get("transitous", {}).get("operator", "") if sub and location else ""
+        client = TransitousSource(hass, location, unit.line, operator)
         coordinator = ZTMStopCoordinator(
             hass=hass,
             client=client,
@@ -103,17 +95,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         coordinator.device_per_stop = unit.subentry_id is not None  # a line's stops are devices of their own
         coordinator.walking_minutes = unit.walking_minutes
         built[unit.subentry_id] = {"coordinator": coordinator, "client": client}
+    return built
 
-    if any(rt["client"].retired for rt in built.values()) and not catalogue.old_api_said:
-        catalogue.old_api_said = True  # once for all the lines of this instance
-        _LOGGER.warning(
-            "A key for the City of Warsaw's old API is in use, and that API has stopped working: the line gets no new timetable "
-            "until the key is replaced with a token (see the notices in Settings > Repairs)"
-        )
-    if any(rt["client"].retired for rt in built.values()):
-        _title_line_plainly(hass, entry)  # the reauth notice is named after the title: "Line 151", not the stops
-        entry.async_start_reauth(hass)  # the line says on the integration page that its key has to be replaced (a flow already open is not doubled)
-    _update_legacy_issue(hass, entry)  # before the first load: an entry that fails to load needs the hint most
+
+async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
+    """Set up the integration from a config entry."""
+    if not is_line_entry(entry) and _entry_values(entry) is None:
+        return False  # said in the log, without the key
+    units = stop_units(entry)
+
+    built = await _build_stops(hass, entry, units)
     await _first_refresh([rt["coordinator"] for rt in built.values()])
 
     # A version 1 entry keeps the shape it always had; a line has its stops by subentry.
@@ -126,7 +117,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         Called once after the setup, and again when a name arrives later (the catalogue failed once and a later refresh got it).
         """
         _update_duplicate_issue(hass, entry)
-        _update_legacy_issue(hass, entry)  # again, now that the stop's name is known
         _use_stop_name_in_title(hass, entry)
 
     _show_stop_names()
@@ -143,20 +133,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
         entry.async_on_unload(built[sid]["coordinator"].async_add_listener(_on_update))
     _forget_the_trackers_of_b6(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _watch_entry(entry, {unit.ref for unit in units})
+    return True
+
+
+def _watch_entry(entry: ZtmConfigEntry, seen_refs: set[str]) -> None:
+    """Respond to stop and vehicle changes after all platforms finish setup."""
+    fleet_id = vehicles_id(entry)
     seen = _snapshot(entry)
-    seen_refs = {unit.ref for unit in units}
 
     async def _reload_if_changed(hass: HomeAssistant, changed: ConfigEntry) -> None:
         """Reload when the data, the options or the stops differ from the ones this setup used (a rename or such does not)."""
+        if fleet_id and fleet_id not in changed.subentries and changed.options.get(const.CONF_GPS_MAP):
+            # The options change triggers this listener again and performs one reload.
+            hass.config_entries.async_update_entry(changed, options={**changed.options, const.CONF_GPS_MAP: False})
+            return
         if _snapshot(changed) != seen:
             await hass.config_entries.async_reload(changed.entry_id)
-            # After the reload: the unload of the old coordinators saves their answers once more.
             for gone in seen_refs - {unit.ref for unit in stop_units(changed)}:  # a stop that was removed
                 await Store(hass, 1, store_key(gone)).async_remove()
                 ir.async_delete_issue(hass, DOMAIN, silent_issue_id(gone))
 
     entry.async_on_unload(entry.add_update_listener(_reload_if_changed))
-    return True
 
 
 def _snapshot(entry: ConfigEntry) -> tuple[dict[str, Any], dict[str, Any], dict[str, dict[str, Any]]]:
@@ -166,7 +164,7 @@ def _snapshot(entry: ConfigEntry) -> tuple[dict[str, Any], dict[str, Any], dict[
 
 
 def _stop_name_of(entry: ConfigEntry, subentry_id: str | None = None) -> str | None:
-    """The stop's name, once the entry has loaded and the City has given it (the coordinator holds it)."""
+    """The stop's name, once the entry has loaded and Transitous has given it (the coordinator holds it)."""
     stop = runtimes(entry).get(subentry_id)
     info = getattr(getattr(stop["coordinator"] if stop else None, "data", None), "stop_info", None)
     name = info.get("nazwa_zespolu") if isinstance(info, dict) else None
@@ -180,7 +178,7 @@ def _stop_text(stop_id: str, pole: str, name: str | None) -> str:
     """How a notice names the stop: "Rondo Daszyńskiego 15 (1085/15)", or just the numbers while the name is not known."""
     if not name:
         return f"{stop_id}/{pole}"
-    # The name comes from the City and goes into a Markdown text: keep letters, digits, spaces, hyphens, commas and
+    # The name comes from Transitous and goes into a Markdown text: keep letters, digits, spaces, hyphens, commas and
     # apostrophes, and a dot only before a space, so nothing in it can format a line or become a link.
     plain = re.sub(r"\.(?=\S)", "", re.sub(r"[^\w\s.,'-]", "", " ".join(name.split()).replace("_", ""))).strip()
     return f"{plain} {pole} ({stop_id}/{pole})" if plain else f"{stop_id}/{pole}"
@@ -262,50 +260,6 @@ def _forget_the_trackers_of_b6(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for tracker in er.async_entries_for_config_entry(registry, entry.entry_id):
         if tracker.domain == "device_tracker" and tracker.platform == DOMAIN:
             registry.async_remove(tracker.entity_id)
-
-
-def _legacy_severity() -> ir.IssueSeverity:
-    """An error while the City's old API is gone (the line gets no timetable), a warning if it is ever brought back."""
-    return ir.IssueSeverity.ERROR if legacy_api_retired() else ir.IssueSeverity.WARNING
-
-
-def _update_legacy_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """A notice (Repairs, can be dismissed) for an entry that still uses a key of the City's old API: it works, but the
-    City publishes no date for its end and the token of the new API is its current service. Configure changes the key."""
-    api_key = entry_api_key(entry)
-    issue_id = f"legacy_key_{entry.entry_id}"
-    units = stop_units(entry)
-    if api_key is None or key_kind(api_key) != "legacy" or (not units and not is_line_entry(entry)) or legacy_api_retired():
-        # while the old API is gone, Home Assistant's own reauth notice (one per entry) offers the same choices
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
-    if is_line_entry(entry):  # the key is the line's, whether it has stops left or not
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=True,  # the token can be pasted in the notice itself (repairs.py)
-            data={"entry_id": entry.entry_id},
-            severity=_legacy_severity(),
-            translation_key="legacy_key_line",
-            translation_placeholders={"line": line_of(entry) or "", "portal": KEY_PORTAL_URL},
-        )
-        return
-    unit = units[0]
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        issue_id,
-        is_fixable=True,  # the token can be pasted in the notice itself (repairs.py)
-        data={"entry_id": entry.entry_id},
-        severity=_legacy_severity(),
-        translation_key="legacy_key",
-        translation_placeholders={
-            "line": unit.line,
-            "stop": _stop_text(unit.stop_id, unit.stop_nr, _stop_name_of(entry)),
-            "portal": KEY_PORTAL_URL,  # hassfest wants no URL inside a translated text
-        },
-    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:

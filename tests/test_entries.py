@@ -10,7 +10,6 @@ from custom_components.ztm_warsaw.entries import (
     StopUnit,
     _entry_values,
     _first_nonempty,
-    entry_api_key,
     is_line_entry,
     line_of,
     runtimes,
@@ -53,8 +52,8 @@ def test_the_first_spelling_with_a_value_wins_and_is_trimmed(merged, expected):
 
 def test_a_1_1_x_entry_is_one_stop_with_the_options_overriding_the_data():
     entry = _entry(data=V1, options={"line": "N25"})
-    assert _entry_values(entry) == (KEY, "7009", "01", "N25")
-    assert stop_units(entry) == [StopUnit("entry-1", None, KEY, "7009", "01", "N25")]
+    assert _entry_values(entry) == ("7009", "01", "N25")
+    assert stop_units(entry) == [StopUnit("entry-1", None, "7009", "01", "N25")]
     assert stop_units(entry)[0].ref == "entry-1"
     assert stop_keys(entry) == {("7009", "01", "N25")}
     assert not is_line_entry(entry)
@@ -70,12 +69,12 @@ def test_a_1_1_x_entry_with_something_missing_is_no_stop_and_says_what_without_n
     assert KEY not in caplog.text
 
 
-def test_a_1_1_x_entry_without_a_key_is_logged_without_naming_any_field_but_the_harmless_ones(caplog):
-    entry = _entry(data={"busstop_id": 7009, "busstop_nr": "01", "line": "151", "api_key": " "})
-    with caplog.at_level(logging.DEBUG):
-        assert _entry_values(entry) is None
-    assert "Missing required configuration" in caplog.text
-    assert "Provided non-sensitive keys: busstop_id, busstop_nr, line" in caplog.text
+def test_migration_does_not_read_or_require_a_credential(caplog):
+    for data in ({"api_key": " "}, {"apiKey": KEY}, {"apikey": KEY}, {}):
+        entry = _entry(data={"busstop_id": 7009, "busstop_nr": "01", "line": "151", **data})
+        assert _entry_values(entry) == ("7009", "01", "151")
+        assert KEY not in repr(stop_units(entry))
+    assert KEY not in caplog.text
 
 
 def test_an_entry_that_cannot_be_read_quietly_is_none_when_not_asked_to_log(caplog):
@@ -97,7 +96,6 @@ def test_a_line_entry_lists_the_stops_that_are_complete_and_only_stops():
     )
     assert is_line_entry(entry)
     assert line_of(entry) == "525"
-    assert entry_api_key(entry) == KEY
     assert [(u.subentry_id, u.stop_id, u.stop_nr, u.line, u.ref) for u in stop_units(entry)] == [
         ("s1", "7009", "01", "525", "s1"),
         ("s2", "7013", "01", "525", "s2"),
@@ -105,17 +103,17 @@ def test_a_line_entry_lists_the_stops_that_are_complete_and_only_stops():
     assert stop_keys(entry) == {("7009", "01", "525"), ("7013", "01", "525")}
 
 
-@pytest.mark.parametrize("data", [{"line": "525"}, {"api_key": KEY}, {}])
-def test_a_line_entry_without_its_key_or_its_line_runs_nothing(data):
+@pytest.mark.parametrize("data", [{"api_key": KEY}, {}])
+def test_a_line_entry_without_its_line_runs_nothing(data):
     entry = _entry(version=2, data=data, subentries={"s1": _stop(busstop_id=7009, busstop_nr="01")})
     assert stop_units(entry) == []
     assert stop_keys(entry) == set()
 
 
-def test_a_line_entry_with_no_stop_left_runs_nothing_but_keeps_its_key_and_line():
+def test_a_line_entry_with_no_stop_left_runs_nothing_but_keeps_its_line():
     entry = _entry(version=2, data={"api_key": KEY, "line": "525"})
     assert stop_units(entry) == []
-    assert (entry_api_key(entry), line_of(entry)) == (KEY, "525")
+    assert line_of(entry) == "525"
 
 
 @pytest.mark.parametrize(
@@ -140,7 +138,6 @@ def test_the_running_stops_of_an_entry_whatever_shape_they_are_kept_in(stored, e
 def test_an_entry_whose_data_and_options_are_not_mappings_is_read_as_empty_not_a_crash(version, data):
     entry = SimpleNamespace(entry_id="entry-1", version=version, data=data, options=data, subentries={})
     assert stop_units(entry) == []
-    assert entry_api_key(entry) is None
     assert line_of(entry) is None
     assert _entry_values(entry, log=False) is None
 

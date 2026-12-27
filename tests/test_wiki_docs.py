@@ -33,7 +33,7 @@ def test_a_complete_source_passes(tmp_path):
 
 
 def test_a_missing_page_is_reported(tmp_path):
-    assert checker.check(make(tmp_path, **{"2.-Concepts": None})) == ["missing page: 2.-Concepts.md"]
+    assert checker.check(make(tmp_path, **{"04-Concepts": None})) == ["missing page: 04-Concepts.md"]
 
 
 def test_a_link_to_nowhere_is_reported(tmp_path):
@@ -42,7 +42,7 @@ def test_a_link_to_nowhere_is_reported(tmp_path):
 
 
 def test_links_with_a_fragment_a_title_angle_brackets_or_to_the_web_are_fine(tmp_path):
-    text = '# Home\n\n[a](2.-Concepts#service-day) [b](https://example.org/x) [c](#top) [d](<Home>) [e](Home "the title")\n'
+    text = '# Home\n\n[a](04-Concepts#service-day) [b](https://example.org/x) [c](#top) [d](<Home>) [e](Home "the title")\n'
     assert checker.check(make(tmp_path, Home=text)) == []
 
 
@@ -78,7 +78,7 @@ def test_a_reference_style_link_to_nowhere_is_reported(tmp_path):
 
 
 def test_a_reference_style_link_that_resolves_is_fine(tmp_path):
-    text = "# Home\n\nSee [Concepts][c] and [web][w].\n\n[c]: 2.-Concepts#anchor\n[w]: https://example.org/page\n"
+    text = "# Home\n\nSee [Concepts][c] and [web][w].\n\n[c]: 04-Concepts#anchor\n[w]: https://example.org/page\n"
     assert checker.check(make(tmp_path, Home=text)) == []
 
 
@@ -113,3 +113,44 @@ def test_main_refuses_a_directory_that_does_not_exist():
 
 def test_main_returns_zero_for_the_real_source():
     assert checker.main(["check_wiki_docs.py"]) == 0
+
+
+def test_wiki_staging_preserves_navigation_without_changing_the_source(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    text = (
+        '# Home\n[Install](01-Installation.md#update "Start") and [Home](<Home.md>).\n'
+        '[web](https://example.org/Home.md#anchor) [local](#anchor.md) [old](Home)\n'
+        '[ref]: <02-Configuration.md#stop> "Stop"\n'
+    )
+    make(source, Home=text)
+    output = tmp_path / "published"
+    assert checker.main(["check", str(source), "--output", str(output)]) == 0
+    assert (source / "Home.md").read_text() == text
+    assert (output / "Home.md").read_text() == (
+        '# Home\n[Install](01-Installation#update "Start") and [Home](<Home>).\n'
+        '[web](https://example.org/Home.md#anchor) [local](#anchor.md) [old](Home)\n'
+        '[ref]: <02-Configuration#stop> "Stop"\n'
+    )
+    assert checker.check(output) == []
+
+
+def test_a_broken_repository_link_never_produces_a_publishable_copy(tmp_path):
+    make(tmp_path, Home="# Home\n[Oops](Missing.md#start)\n")
+    output = tmp_path / "published"
+    assert checker.main(["check", str(tmp_path), "--output", str(output)]) == 1
+    assert not output.exists()
+
+
+def test_versioned_guides_link_to_files_in_the_same_checkout():
+    root = checker.ROOT
+    for page in [*root.glob("README*.md"), *checker.DEFAULT_DIR.glob("*.md")]:
+        text = page.read_text(encoding="utf-8")
+        links = [*checker.LINK.findall(text), *checker.DEFINITION.findall(text)]
+        if page.parent == root:
+            assert "docs/wiki/01-Installation.md" in links, page
+        for target in links:
+            if target.startswith(("https://", "http://", "mailto:", "#")):
+                continue
+            filename = target.split("#", 1)[0]
+            assert (page.parent / filename).is_file(), (page, target)

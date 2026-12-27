@@ -1,36 +1,42 @@
-# 🚍 Warsaw Public Transport (ztm_warsaw)
+# ZTM Warsaw for Home Assistant
 
-This integration displays in Home Assistant when the next bus, tram or train of **one line leaves one stop pole in Warsaw**. It reads the City of Warsaw's open data, so you need no extra hardware. For each line at a stop it creates a sensor that you can put on a dashboard and use in automations, for example one that tells you when to leave.
+![Warszawski Transport Publiczny](https://raw.githubusercontent.com/solarssk/ztm_warsaw/89e460e/custom_components/ztm_warsaw/brand/logo.png)
 
-| You get | How |
-|---|---|
-| The next departure and the three after it | a sensor per stop |
-| What is going on, in words | a *Status* sensor ("No more departures today") |
-| The first and the last departure of the day | attributes of the sensor |
-| Stops and vehicles on the map (vehicles optional) | pins for every pole and for each vehicle of a line, vehicles need a token |
-| The whole day in the calendar (optional) | a calendar entity |
+*Independent Home Assistant integration for Warsaw public transport.*
 
-The integration displays **scheduled** departures. It does not know about delays or disruptions.
+Check the next departure at a glance, compare several lines or get a reminder when it’s time to leave.
 
-## Quick start
+![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
-1. Install **Warsaw Public Transport** through Marketplace (Home Assistant 2026.11+) or HACS (older versions), following [Installation](0.-Installation).
-2. Get a free token at [dane.um.warszawa.pl/pl/key-api](https://dane.um.warszawa.pl/pl/key-api).
-3. **Settings → Devices & Services → Add Integration → Warsaw Public Transport.**
-4. Paste the token, type a part of your stop's name, pick the pole, pick the line. Done.
+**New to 2.0?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
 
-Details: [Installation](0.-Installation) and [Configuration](1.-Configuration).
+**Already using 1.2?** [Back up and upgrade](01-Installation.md#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
 
-## Pages
+## Find your way
 
-| Page | What is in it |
-|---|---|
-| [Installation](0.-Installation) | Marketplace, HACS or manual installation, updating |
-| [Configuration](1.-Configuration) | Token, adding a line and stops, walking time, changing the token, removing things |
-| [Concepts](2.-Concepts) | Stop ID and pole, the service day, what each entity shows |
-| [Examples](3.-Examples) | Dashboard cards, automations and ideas to copy |
-| [Troubleshooting](4.-Troubleshooting) | Questions people ask, states, messages, diagnostics |
-| [Roadmap](5.-Roadmap) | Where plans and changes are written down |
-| [Contributing](6.-Contributing) | Bug reports, pull requests, security reports |
+| I want to… | Start here |
+| --- | --- |
+| 🚏 Find the right platform or direction | [Stops, stations and lines](02-Configuration.md#choose-a-boarding-place) |
+| 🗺️ See supported networks and data sources | [Coverage and connectors](03-Data-Coverage.md) |
+| 🚆 Add SKM, KM or WKD | [Rail services](02-Configuration.md#rail-services) |
+| 📱 Fit a departure into a dashboard row | [Board and tile layouts](05-Examples.md#dashboard-cards) |
+| 🌙 See the last bus and the first one tomorrow | [Night departures](05-Examples.md#night-departures) |
+| 📍 Follow a vehicle or check its distance | [GPS settings](02-Configuration.md#vehicle-gps), [Trip details](05-Examples.md#trip-details) |
+| 🔔 Get a reminder before leaving | [Automations](05-Examples.md#automations) |
+| 🔎 Understand a missing time or pin | [Sensor states](04-Concepts.md#the-status-sensor), [Troubleshooting](06-Troubleshooting.md) |
 
-The front page of the project, with screenshots, is the [README](https://github.com/solarssk/ztm_warsaw#readme). This wiki is published from the repository (`docs/wiki/`); edit the files there, not in the wiki's web interface.
+## What feeds the dashboard?
+
+```mermaid
+flowchart LR
+  T["Transitous"] -->|Timetable| S["Sensor and calendar"]
+  S -->|Scheduled departures| B["Board and tiles"]
+  T -->|Estimates and cancellations| B
+  Z["zbiorkom.live"] -->|Optional positions| G["Vehicle GPS"]
+  G -->|Matched trip| B
+  G --> D["Map and distance"]
+```
+
+A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](04-Concepts.md)
+
+[Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

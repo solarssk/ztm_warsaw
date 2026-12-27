@@ -56,30 +56,25 @@ python scripts/check_mypy_baseline.py
 pytest
 ```
 
-- `pytest` takes about ten seconds. It runs the integration inside a real Home Assistant against a
-  fake City of Warsaw server on your own machine, so it needs no network and no API key. Add
-  `--cov` for a coverage report.
+- `pytest --cov` runs offline with synthetic Transitous and GPS responses. See [the test guide](tests/README.md).
 - `scripts/check_mypy_baseline.py` runs `mypy custom_components/ztm_warsaw` in strict mode (`strict = true` in
   `pyproject.toml`: every function is annotated) and compares its diagnostics with
   `.github/mypy-baseline.txt`, the same way CI does. The list is empty: any diagnostic fails the check,
   so annotate what you add. `python scripts/check_mypy_baseline.py --update` rewrites the entries if a
   diagnostic must be accepted for a while (say why in the pull request).
-- A test against the real API exists (`tests/live/`) but is opt-in. It makes a handful of requests,
-  never prints the key, and never runs in CI:
-
-  ```bash
-  ZTM_LIVE_API_KEY=<your key> pytest -m live tests/live
-  ```
-
 - CI also runs hassfest and the HACS validation, a dependency audit of the pinned tooling,
   gitleaks, and actionlint and zizmor on the workflow files. One repository check is cheap to run
   yourself: `python scripts/release_check.py` (the `manifest.json` version has notes in
   `CHANGELOG.md`). The Documentation impact declaration is checked only in CI, against the
   description of your pull request (see below).
-- A user-visible change gets a `CHANGELOG.md` entry under `[Unreleased]`. The changelog is the release notes that
-  Home Assistant users read, so write it for them: one line with a bold title and one short, friendly sentence about what
-  they get, for example `- **A calendar of departures**: switch it on to see the whole day in Home Assistant's calendar.`
-  Leave the technical details to the pull request; `tests/test_changelog_style.py` checks the form.
+- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Use `### Polski` first and
+  `### English` second. Keep the same order and write one short bullet per change with a bold
+  opening phrase. Use first-person singular for the author (I, usunąłem) or describe the feature directly.
+  Keep each list together without blank lines between bullets.
+- Give every release, including a beta, an exact version heading such as `## [2.0.0b6]`.
+  Summarize just that version in one to five bullets per language, up to 240 characters each.
+  Keep shared 2.0 upgrade steps in `docs/releases/upgrade-2.0.md`. The generator adds them once
+  per language. Check the result with `python3 scripts/release_check.py`.
 
 ## Making a change
 
@@ -159,7 +154,8 @@ CodeRabbit on request) may comment on your pull request; their findings are inpu
 
 - A release is a version in `manifest.json`, its notes in `CHANGELOG.md`, and a tag; the procedure
   is in the header of [`.github/workflows/release.yml`](.github/workflows/release.yml). The
-  workflow prepares a draft GitHub Release, and publishing it by hand is what makes HACS offer it.
+  workflow publishes betas from `release/vX.Y.ZbN` after green push CI, without merging to `main`.
+  Stable versions are prepared as drafts from `main` and only offered by HACS once published by hand.
 - Once a month, run `gh workflow list --all` and check that no workflow shows as
   `disabled_inactivity`. GitHub disables a workflow that has a `schedule:` trigger after 60 days
   without repository activity, and a disabled workflow stops running on pull requests too; this is

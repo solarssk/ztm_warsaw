@@ -18,10 +18,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
-from .client import key_kind
+from . import const
+from .board import Stop
+from .transitous import TransitousError
 from .const import CONF_API_KEY, CONF_DEPARTURES, CONF_LINE, DOMAIN, NEXT_DEPARTURES
 from .coordinator import store_key
-from .entries import LINE_ENTRY_VERSION, SUBENTRY_STOP, StopUnit, entry_api_key, is_line_entry, line_of, stop_units
+from .entries import LINE_ENTRY_VERSION, SUBENTRY_STOP, StopUnit, is_line_entry, line_of, stop_units
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +38,32 @@ _MOVED_FIELDS = frozenset(
 def merged_keys_issue_id(entry_id: str) -> str:
     """The ID of the Repairs notice that says the stops of a line had different keys when they were grouped."""
     return f"merged_keys_{entry_id}"
+
+
+_CREDENTIALS = frozenset({"api_key", "apikey", "apiKey"})
+
+
+def migrate_transitous_line(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Retire city credentials before setup, including disabled lines and spelling aliases.
+
+    Keep the historical empty api_key field for the public entry shape. No request
+    needs a secret even when the boarding place still needs manual confirmation.
+    """
+    data = {k: v for k, v in entry.data.items() if k not in _CREDENTIALS}
+    data.update({CONF_API_KEY: "", "provider": "transitous"})
+    options = {k: v for k, v in entry.options.items() if k not in _CREDENTIALS and k != "provider"}
+    if const.CONF_SHOW_VEHICLES in options:
+        previous = bool(options.pop(const.CONF_SHOW_VEHICLES))
+        options.setdefault(const.CONF_GPS_MAP, previous)
+        options.setdefault(const.CONF_GPS_DISTANCE, previous)
+    for sub in tuple(entry.subentries.values()):
+        if _CREDENTIALS.intersection(sub.data):
+            clean = {k: v for k, v in sub.data.items() if k not in _CREDENTIALS}
+            hass.config_entries.async_update_subentry(entry, sub, data=clean)
+    if entry.data != data or entry.options != options:
+        hass.config_entries.async_update_entry(entry, data=data, options=options)
+        ir.async_delete_issue(hass, DOMAIN, merged_keys_issue_id(entry.entry_id))
+        ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{entry.entry_id}")
 
 
 async def async_migrate_to_lines(hass: HomeAssistant) -> None:
@@ -54,10 +82,17 @@ async def async_migrate_to_lines(hass: HomeAssistant) -> None:
         except Exception:  # noqa: BLE001
             # One line that cannot be grouped must not stop the others, or the setup.
             _LOGGER.exception("The entries of line %s could not be grouped; they keep working as they are", line)
+    await _finish_lines(hass)
+
+
+async def _finish_lines(hass: HomeAssistant) -> None:
+    """Clean up converted entries even when a previous run finished grouping them."""
     # A line whose last 1.1.x entry was converted by an earlier run that was cut short before its clean-up: nothing is left
     # to group, so the clean-up is done here, for every line that is there (it does nothing when there is nothing to clean).
     for entry in hass.config_entries.async_entries(DOMAIN):
         if is_line_entry(entry) and (converted_line := line_of(entry)):
+            if entry.version == LINE_ENTRY_VERSION:
+                migrate_transitous_line(hass, entry)
             await _clean_up(hass, entry, converted_line, [], set())
 
 
@@ -73,11 +108,6 @@ def _stop_title(entry: ConfigEntry, unit: StopUnit) -> str:
     return numbers
 
 
-def _chosen_key(candidates: list[str]) -> str:
-    """The key of the line: a token wins over an old key, otherwise the first one (the parent's)."""
-    return next((key for key in candidates if key_kind(key) == "token"), candidates[0])
-
-
 async def _merge_line(hass: HomeAssistant, line: str, members: list[ConfigEntry], entries: list[ConfigEntry]) -> None:
     """Group the entries of one line into the line: its stops, the entities, devices and stored answers of the stops, then the entry itself.
 
@@ -90,8 +120,6 @@ async def _merge_line(hass: HomeAssistant, line: str, members: list[ConfigEntry]
     parent = existing or members[0]
     siblings = [m for m in members if m is not parent]
 
-    keys = [k for k in ([entry_api_key(existing)] if existing else []) + [entry_api_key(m) for m in members] if k]
-    chosen = _chosen_key(keys)
 
     # 1. a subentry for every stop (the same stop twice, a duplicate of 1.1.x, is one)
     stops, units = _add_stops(hass, parent, members)
@@ -99,13 +127,13 @@ async def _merge_line(hass: HomeAssistant, line: str, members: list[ConfigEntry]
     # 2. the stored answers of every stop, copied under the name of its subentry first: the step that can fail on disk
     #    comes before the registries are touched, and the old ones are removed only at the end
     for member in members:
-        await _copy_store(hass, member.entry_id, stops[member.entry_id], reset_flags=entry_api_key(member) != chosen)
+        await _copy_store(hass, member.entry_id, stops[member.entry_id])
 
     # 3. the entities and the devices of the stops
     old_devices = _move_entities_and_devices(hass, parent, line, members, stops, units)
 
     # 4. the entry of the line
-    _convert_parent(hass, parent, line, chosen, differing_keys=len(set(keys)) > 1)
+    _convert_parent(hass, parent, line)
 
     # 5. the entries that were stops of the line are gone, with their notices
     for sibling in siblings:
@@ -137,29 +165,18 @@ def _add_stops(hass: HomeAssistant, parent: ConfigEntry, members: list[ConfigEnt
     return stops, units
 
 
-def _convert_parent(hass: HomeAssistant, parent: ConfigEntry, line: str, chosen: str, *, differing_keys: bool) -> None:
-    """The entry becomes the line: its key and line only, the stops being subentries (a title the user gave it stays)."""
+def _convert_parent(hass: HomeAssistant, parent: ConfigEntry, line: str) -> None:
+    """The entry becomes the line: with no credentials, the stops being subentries (a title the user gave it stays)."""
     title = parent.title
     if not is_line_entry(parent) and parent.title.startswith(f"Line {line} from "):
         title = f"Line {line}"
     hass.config_entries.async_update_entry(
         parent,
         title=title,
-        data={CONF_API_KEY: chosen, CONF_LINE: line, CONF_DEPARTURES: NEXT_DEPARTURES},
+        data={CONF_API_KEY: "", CONF_LINE: line, CONF_DEPARTURES: NEXT_DEPARTURES},
         options={k: v for k, v in parent.options.items() if k not in _MOVED_FIELDS},
         version=LINE_ENTRY_VERSION,
     )
-    if differing_keys:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            merged_keys_issue_id(parent.entry_id),
-            is_fixable=False,
-            is_persistent=True,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="merged_keys",
-            translation_placeholders={"line": line},
-        )
     ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{parent.entry_id}")  # the notice of the line replaces it
     ir.async_delete_issue(hass, DOMAIN, f"duplicate_{parent.entry_id}")
 
@@ -242,15 +259,58 @@ def _carry_over(device_registry: dr.DeviceRegistry, old_id: str, new_id: str) ->
         device_registry.async_update_device(new_id, **changes)
 
 
-async def _copy_store(hass: HomeAssistant, entry_id: str, subentry_id: str, *, reset_flags: bool) -> None:
-    """The answers saved for the stop of a 1.1.x entry are kept for its stop of the line. A rejection of the old key is
-    not carried over to a stop that now uses another one."""
+async def _copy_store(hass: HomeAssistant, entry_id: str, subentry_id: str) -> None:
+    """Carry stop metadata across entry regrouping without credentials or failure state."""
     old: Store[dict[str, Any]] = Store(hass, 1, store_key(entry_id))
     stored = await old.async_load()
     if stored is None:
         return
     new: Store[dict[str, Any]] = Store(hass, 1, store_key(subentry_id))
     if await new.async_load() is None:
-        if reset_flags:
-            stored = {**stored, "api_error": False, "rejections": 0}
-        await new.async_save(stored)
+        answers = stored.get("answers")
+        if isinstance(answers, list):
+            await new.async_save({"answers": [
+                {"stop_info": item["stop_info"]} for item in answers
+                if isinstance(item, dict) and isinstance(item.get("stop_info"), dict)
+            ]})
+
+
+async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit) -> Stop | None:
+    """Carry the last known public boarding place forward without calling either city host.
+
+    Old numeric IDs have no inverse in Transitous. Keep the IDs for entity continuity
+    and ask for an explicit new match if the old installation saved no usable location.
+    """
+    sub = entry.subentries.get(unit.subentry_id) if unit.subentry_id else None
+    if sub and isinstance(saved := sub.data.get("transitous"), dict):
+        try:
+            return Stop.from_sensor(saved)
+        except TransitousError:
+            return None
+    cached = await Store[dict[str, Any]](hass, 1, store_key(unit.ref)).async_load()
+    return _restore_location(hass, entry, sub, unit, cached)
+
+
+def _restore_location(
+    hass: HomeAssistant, entry: ConfigEntry, sub: ConfigSubentry | None, unit: StopUnit,
+    cached: dict[str, Any] | None,
+) -> Stop | None:
+    """Save only the public location from the newest usable answer, never its departures."""
+    if not isinstance(cached, dict) or not isinstance(cached.get("answers"), list):
+        return None
+    for answer in reversed(cached["answers"]):
+        info = answer.get("stop_info") if isinstance(answer, dict) else None
+        if not isinstance(info, dict):
+            continue
+        attrs = {
+            "Stop, Name": info.get("nazwa_zespolu") or "", "Stop, Number": unit.stop_nr,
+            "Line, Number": unit.line, "Stop, Latitude": info.get("szer_geo"), "Stop, Longitude": info.get("dlug_geo"),
+        }
+        try:
+            stop = Stop.from_sensor(attrs)
+        except TransitousError:
+            continue
+        if sub:
+            hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "transitous": attrs})
+        return stop
+    return None
