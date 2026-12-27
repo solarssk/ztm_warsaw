@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import transitous as api
-from .board import WKD_PREFIX, Stop, in_region
+from .board import WKD_PREFIX, Stop, in_region, shared_boards
 from .entries import line_of
 from .timetable import schedule
 from .vehicles import distance_m
@@ -115,7 +115,10 @@ class Picker:
         """Deduplicate equivalent stop results and ignore other networks."""
         self.choices.clear()
         if query.strip():
-            self._group(await api.async_search(hass, query.strip()))
+            boards = shared_boards(hass)
+            async with boards.lookup_lock:
+                with boards.request():
+                    self._group(await api.async_search(hass, query.strip()))
 
     def _group(self, rows: list[dict[str, Any]]) -> None:
         """Collapse duplicate geocodes but retain distinct places with the same sign."""
@@ -134,7 +137,10 @@ class Picker:
     async def select(self, hass: HomeAssistant, label: str) -> None:
         """Resolve the selected sign and show the actual destinations of its lines."""
         hint = self.choices[label]
-        candidates = await api.async_nearby(hass, hint.lat, hint.lon, area=True)
+        boards = shared_boards(hass)
+        async with boards.lookup_lock:
+            with boards.request():
+                candidates = await api.async_nearby(hass, hint.lat, hint.lon, area=True)
         self.stop = _exact(hint, candidates)
         await self.refresh(hass)
 

@@ -26,10 +26,10 @@
       "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
     },
     "abort": {
-      "reauth_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
+      "reauth_successful": "La chiave API non è più necessaria. Puoi chiudere questo messaggio.",
       "already_configured": "La linea selezionata è già configurata per questo punto di fermata.",
       "stop_added_transitous": "La fermata è stata aggiunta alla linea esistente.",
-      "reconfigure_successful": "Le nuove credenziali sono state salvate e la configurazione è stata ricaricata.",
+      "reconfigure_successful": "La chiave API non è più necessaria. Puoi chiudere questo messaggio.",
       "manage_stops": "Nelle impostazioni della fermata puoi modificare il tempo a piedi o cercare di nuovo la fermata. Non serve una chiave API."
     }
   },
@@ -84,6 +84,10 @@
     }
   },
   "issues": {
+    "missing_location": {
+      "title": "Seleziona di nuovo la fermata {stop} della linea {line}",
+      "description": "La fermata non ha una posizione valida. Apri la linea nell’integrazione e poi le impostazioni della fermata. Seleziona **Cerca di nuovo questa fermata su Transitous** e scegli lo stesso punto di partenza per mantenere le automazioni."
+    },
     "duplicate_entry": {
       "title": "Configurazione duplicata: linea {line}, {stop}",
       "description": "**La linea {line} alla fermata {stop} ha due configurazioni.**\n\nHome Assistant può creare un solo sensore per questa linea e fermata. Non è stato creato alcun sensore per la seconda configurazione.\n\nRimuovi una delle configurazioni duplicate in **Impostazioni > Dispositivi e servizi > Trasporto pubblico di Varsavia**."

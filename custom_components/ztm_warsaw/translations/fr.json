@@ -26,10 +26,10 @@
       "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."
     },
     "abort": {
-      "reauth_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
+      "reauth_successful": "La clé API n’est plus nécessaire. Vous pouvez fermer ce message.",
       "already_configured": "La ligne sélectionnée est déjà configurée pour ce point d’arrêt.",
       "stop_added_transitous": "L’arrêt a été ajouté à la ligne existante.",
-      "reconfigure_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
+      "reconfigure_successful": "La clé API n’est plus nécessaire. Vous pouvez fermer ce message.",
       "manage_stops": "Dans les paramètres de l’arrêt, vous pouvez modifier le temps de marche ou rechercher à nouveau l’arrêt. Aucune clé d’API n’est nécessaire."
     }
   },
@@ -84,6 +84,10 @@
     }
   },
   "issues": {
+    "missing_location": {
+      "title": "Sélectionnez à nouveau l’arrêt {stop} de la ligne {line}",
+      "description": "La position enregistrée pour cet arrêt est manquante ou incorrecte. Ouvrez la ligne dans l’intégration, puis les paramètres de l’arrêt. Cochez **Rechercher à nouveau cet arrêt dans Transitous** et choisissez le même point de départ pour conserver vos automatisations."
+    },
     "duplicate_entry": {
       "title": "Configuration en double : ligne {line}, {stop}",
       "description": "**La ligne {line} à l’arrêt {stop} possède deux configurations.**\n\nHome Assistant ne peut créer qu’un seul capteur pour cette ligne et cet arrêt. Aucun capteur n’a été créé pour la seconde configuration.\n\nSupprimez l’une des configurations en double dans **Paramètres > Appareils et services > Transports publics de Varsovie**."

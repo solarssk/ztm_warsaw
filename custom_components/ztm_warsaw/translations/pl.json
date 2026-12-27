@@ -26,10 +26,10 @@
       "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
     },
     "abort": {
-      "reauth_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
+      "reauth_successful": "Klucz API nie jest już potrzebny. Możesz zamknąć ten komunikat.",
       "already_configured": "Wybrana linia jest już skonfigurowana dla tego słupka przystankowego.",
       "stop_added_transitous": "Dodano przystanek do istniejącej linii.",
-      "reconfigure_successful": "Zapisano nowe dane dostępu i ponownie wczytano konfigurację.",
+      "reconfigure_successful": "Klucz API nie jest już potrzebny. Możesz zamknąć ten komunikat.",
       "manage_stops": "W ustawieniach przystanku możesz zmienić czas dojścia lub ponownie wyszukać przystanek. Klucz API nie jest potrzebny."
     }
   },
@@ -84,6 +84,10 @@
     }
   },
   "issues": {
+    "missing_location": {
+      "title": "Wybierz ponownie przystanek {stop} dla linii {line}",
+      "description": "Brakuje prawidłowej lokalizacji przystanku. Otwórz linię w integracji Warszawski Transport Publiczny. W ustawieniach przystanku zaznacz **Wyszukaj ponownie ten przystanek w Transitous** i wybierz to samo miejsce odjazdu, aby zachować automatyzacje."
+    },
     "duplicate_entry": {
       "title": "Powielona konfiguracja: linia {line}, {stop}",
       "description": "**Linia {line} na przystanku {stop} ma dwie konfiguracje.**\n\nHome Assistant może utworzyć dla tej linii i przystanku tylko jeden sensor. W drugiej konfiguracji sensor nie został utworzony.\n\nUsuń jedną z powielonych konfiguracji w sekcji **Ustawienia > Urządzenia oraz usługi > Warszawski Transport Publiczny**."
