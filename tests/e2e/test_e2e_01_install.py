@@ -330,7 +330,8 @@ async def test_missing_location_repair_and_remap(hass, enable_custom_integration
         manager.async_update_subentry(entry, stop, data=data)
         await hass.async_block_till_done()
         notice = registry.async_get_issue(DOMAIN, issue)
-        assert notice and notice.translation_key == "missing_location"
+        assert notice is not None
+        assert notice.translation_key == "missing_location"
         assert hass.states.get(ident).state == "unavailable"
         assert runtimes(entry)[sid]["coordinator"].update_interval is None
         assert await manager.async_reload(entry.entry_id)
