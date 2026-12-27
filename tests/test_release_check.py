@@ -321,8 +321,9 @@ def test_release_style(release_check: ModuleType, tmp_path: Path, version: str, 
 def test_reject_dry_or_unpaired_notes(release_check: ModuleType, tmp_path: Path, polish: str) -> None:
     """Do not publish the old list-only format or mismatched topics."""
     text = f"## [2.0.1]\n### Polski\n{polish}\n### English\nHello!\n- 📍 **Map** Follow your bus."
+    repo = make_repo(tmp_path, "2.0.1", text)
     with pytest.raises(release_check.ReleaseCheckError):
-        release_check.check(make_repo(tmp_path, "2.0.1", text), None)
+        release_check.check(repo, None)
 
 
 @pytest.mark.parametrize("changes", ["", "### Polski\n- **Test** PL", "### Polski\n### English",
