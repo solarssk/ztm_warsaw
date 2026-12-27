@@ -295,13 +295,34 @@ def test_bilingual_notes_for_each_published_beta(release_check: ModuleType, tmp_
     assert len(bodies) == 6
 
 
-def test_new_releases_compact_lists_and_skip_unreleased(release_check: ModuleType, tmp_path: Path) -> None:
-    """Stable releases also normalize Markdown spacing without leaking draft changes."""
-    pl = "- **Mapa** Nowa opcja."
-    en = "- **Map** New option."
-    section = f"### Polski\n{pl}\n\n{pl}\n### English\n{en}\n  \n{en}"
-    repo = make_repo(tmp_path, "2.1.0", f"{CHANGELOG}\n## [2.1.0]\n{section}")
-    assert release_check.check(repo, None) == f"### Polski\n\n{pl}\n{pl}\n\n### English\n\n{en}\n{en}"
+@pytest.mark.parametrize(("version", "icon"), [("2.0.1", "🚏"), ("2.1.0b1", "🧪"), ("3.0.0", "🎉")])
+def test_release_style(release_check: ModuleType, tmp_path: Path, version: str, icon: str) -> None:
+    """Preview and tag builds share one compact, bilingual announcement."""
+    pl = "Autobus już za rogiem? ☕\n\n- 🗺️ **Mapa** Zobacz, gdzie jest.\n\n- 🔧 **Karta** Poprawiłem zegar."
+    en = "Bus just around the corner? ☕\n\n- 🗺️ **Map** See where it is.\n\n- 🔧 **Card** I fixed the clock."
+    section = f"### Polski\n{pl}\n### English\n{en}"
+    repo = make_repo(tmp_path, version, f"{CHANGELOG}\n## [{version}]\n{section}")
+    body = release_check.check(repo, f"v{version}")
+    assert body == release_check.check(repo, None)
+    assert body.startswith("## 🇵🇱 ")
+    assert body.count(icon) == 2
+    assert "\n\n---\n\n## 🇬🇧 " in body
+    assert pl.replace("\n\n- 🔧", "\n- 🔧") in body
+    assert en.replace("\n\n- 🔧", "\n- 🔧") in body
+    assert f"/blob/v{version}/README.pl.md)" in body
+    assert body.endswith(f"/blob/v{version}/README.md)")
+    assert "Pending fix" not in body
+
+
+@pytest.mark.parametrize("polish", [
+    "- **Mapa** Zmiana.", "Wstęp", "Wstęp\n- **Mapa** Zmiana.", "Wstęp\n- 🚏 **Mapa** Zmiana.",
+    "Dodaliśmy mapę.\n- 📍 **Mapa** Zmiana.", "Wstęp\n- 📍 **Mapa** " + "x" * 240,
+])
+def test_reject_dry_or_unpaired_notes(release_check: ModuleType, tmp_path: Path, polish: str) -> None:
+    """Do not publish the old list-only format or mismatched topics."""
+    text = f"## [2.0.1]\n### Polski\n{polish}\n### English\nHello!\n- 📍 **Map** Follow your bus."
+    with pytest.raises(release_check.ReleaseCheckError):
+        release_check.check(make_repo(tmp_path, "2.0.1", text), None)
 
 
 @pytest.mark.parametrize("changes", ["", "### Polski\n- **Test** PL", "### Polski\n### English",

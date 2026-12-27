@@ -111,18 +111,13 @@ def check(root: Path, tag: str | None) -> str:
     return _with_intro(root, version, notes)
 
 
-def _lists(text: str) -> tuple[list[str], list[str]]:
-    """Read two matching, short lists and discard any spacing between entries."""
+def _languages(text: str) -> tuple[list[str], list[str]]:
+    """Split the message and check the author voice before formatting either language."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if lines[:1] != ["### Polski"] or "### English" not in lines:
         raise ReleaseCheckError("Expected ### Polski followed by ### English.")
     split = lines.index("### English")
     polish, english = lines[1:split], lines[split + 1:]
-    if not 1 <= len(polish) <= 5 or len(polish) != len(english):
-        raise ReleaseCheckError("Provide one to five matching entries in each language.")
-    for line in polish + english:
-        if not line.startswith("- **") or "**" not in line[4:] or len(line) > 240:
-            raise ReleaseCheckError("Use one short bullet with a bold title per change.")
     if re.search(r"(?i)\b(?:my|nasz|nasze|nasza|\w+śmy)\b", " ".join(polish)) or re.search(
         r"(?i)\b(?:we|our|ours|ourselves)\b", " ".join(english)
     ):
@@ -130,17 +125,71 @@ def _lists(text: str) -> tuple[list[str], list[str]]:
     return polish, english
 
 
+def _lists(text: str) -> tuple[list[str], list[str]]:
+    """Read the original 2.0 migration guide and historical beta lists."""
+    polish, english = _languages(text)
+    if not 1 <= len(polish) <= 5 or len(polish) != len(english):
+        raise ReleaseCheckError("Provide one to five matching entries in each language.")
+    for line in polish + english:
+        if not line.startswith("- **") or "**" not in line[4:] or len(line) > 240:
+            raise ReleaseCheckError("Use one short bullet with a bold title per change.")
+    return polish, english
+
+
+CHANGE = re.compile(r"- ([\U0001F300-\U0001FAFF\u2600-\u27BF]\uFE0F?) \*\*[^*]+\*\*.*")
+
+
+def _story(lines: list[str]) -> tuple[str, list[str], list[str]]:
+    """Require a personal opening and a compact list of illustrated benefits."""
+    intro, *items = lines or [""]
+    if not intro or intro.startswith(("-", "#", "* ", "+ ")) or len(intro) > 240:
+        raise ReleaseCheckError("Open each language with a short message for the reader.")
+    if not 1 <= len(items) <= 5:
+        raise ReleaseCheckError("Provide one to five changes after each introduction.")
+    icons = []
+    for item in items:
+        match = CHANGE.fullmatch(item)
+        if not match or len(item) > 240:
+            raise ReleaseCheckError("Use a topic emoji and a bold title for each short change.")
+        icons.append(match[1])
+    return intro, items, icons
+
+
+def _render_stories(version: str, polish: list[str], english: list[str]) -> str:
+    """Build the public body for both GitHub release paths, with links pinned to the tag."""
+    pl_intro, pl_items, pl_icons = _story(polish)
+    en_intro, en_items, en_icons = _story(english)
+    if pl_icons != en_icons:
+        raise ReleaseCheckError("Match each change and its emoji in Polish and English.")
+    base = f"https://github.com/solarssk/ztm_warsaw/blob/v{version}"
+    title = f"ZTM Warsaw {version}"
+    if BETA_VERSION.fullmatch(version):
+        pl_title, en_title = f"{title} do testów 🧪", f"{title} is ready to test 🧪"
+    elif version.endswith(".0.0"):
+        pl_title, en_title = f"Jest już {title}! 🎉", f"{title} is here! 🎉"
+    else:
+        pl_title = en_title = f"{title} 🚏"
+    return "\n".join([
+        f"## 🇵🇱 {pl_title}", "", pl_intro, "", *pl_items, "",
+        f"[📖 Instrukcja]({base}/README.pl.md)", "", "---", "",
+        f"## 🇬🇧 {en_title}", "", en_intro, "", *en_items, "",
+        f"[📖 Setup guide]({base}/README.md)",
+    ])
+
+
 def bilingual_notes(root: Path, changelog: str, version: str) -> str:
     """Format only this tag's changes, keeping shared upgrade advice separate."""
-    polish, english = _lists(extract_section(changelog, version))
-    if version.split("b")[0] == "2.0.0":
-        try:
-            guide = (root / INTRO_DIR / "upgrade-2.0.md").read_text(encoding="utf-8")
-        except OSError as err:
-            raise ReleaseCheckError("Missing 2.0 upgrade instructions.") from err
-        pl_steps, en_steps = _lists(guide)
-        polish.extend(pl_steps)
-        english.extend(en_steps)
+    section = extract_section(changelog, version)
+    if version.split("b")[0] != "2.0.0":
+        return _render_stories(version, *_languages(section))
+    polish, english = _lists(section)
+    try:
+        guide = (root / INTRO_DIR / "upgrade-2.0.md").read_text(encoding="utf-8")
+    except OSError as err:
+        raise ReleaseCheckError("Missing 2.0 upgrade instructions.") from err
+    pl_steps, en_steps = _lists(guide)
+    polish.extend(pl_steps)
+    english.extend(en_steps)
     return "\n".join(["### Polski", "", *polish, "", "### English", "", *english])
 
 
