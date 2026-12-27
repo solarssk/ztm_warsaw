@@ -24,7 +24,7 @@ rules:
     comment: The flows are tested end to end in a real Home Assistant (tests/e2e), with the paths that refuse, abort and repeat.
   dependency-transparency:
     status: done
-    comment: There are no requirements; Home Assistant provides aiohttp.
+    comment: "No additional packages. Both clients ship here and use the aiohttp session provided by Home Assistant."
   docs-actions:
     status: exempt
     comment: There are no actions.
@@ -34,7 +34,7 @@ rules:
     status: done
   docs-removal-instructions:
     status: done
-    comment: The Configuration page of the wiki says how to remove a stop, a line and the integration.
+    comment: "Wiki Configuration covers stops and lines. Installation covers HACS and manual removal."
   docs-conditions:
     status: exempt
     comment: There are no conditions.
@@ -45,10 +45,11 @@ rules:
     status: done
     comment: The listeners are registered with async_on_unload or removed when the entity goes.
   entity-unique-id:
-    status: done
+    status: todo
+    comment: "PoleMarker lacks a stable ID when a shared pole changes host. See #198."
   has-entity-name:
-    status: done
-    comment: The entities are named after the device of their line ("Line 151") plus a translated name, which gives the same names and entity IDs as before.
+    status: todo
+    comment: "Stop sensors use device context but PoleMarker lacks has_entity_name. See #198."
   runtime-data:
     status: done
   test-before-configure:
@@ -85,7 +86,7 @@ rules:
     comment: Transitous does not require credentials.
   test-coverage:
     status: done
-    comment: The active provider has offline tests on minimum and current Core.
+    comment: "The offline suite covers provider failures, migration and the HA lifecycle. Current Core has a separate smoke test."
   # Gold
   devices:
     status: done
@@ -128,21 +129,25 @@ rules:
     status: done
     comment: The names of all entities and the states of the Status sensor are translated. The entity ID is made from the English name, so it does not depend on the language.
   exception-translations:
-    status: done
+    status: todo
+    comment: "Check setup errors in the HA UI, including timeouts and missing stop locations. See #194."
   icon-translations:
     status: done
     comment: The icons of the Status, Next, Last update and calendar entities are in icons.json; the main sensor's icon follows the kind of line, so it is dynamic.
   reconfiguration-flow:
     status: done
   repair-issues:
-    status: done
+    status: todo
+    comment: "Duplicate entries have a notice. Verify missing locations, remapping and cleanup against #194."
   stale-devices:
     status: done
   # Platinum
   async-dependency:
-    status: done
+    status: exempt
+    comment: "The bundled Transitous and GPS clients use async I/O. There is no separate client dependency."
   inject-websession:
-    status: done
+    status: exempt
+    comment: "Both bundled clients call async_get_clientsession directly. There is no external client to inject it into."
   strict-typing:
     status: done
     comment: mypy --strict with an empty list of known errors; the runtime data is typed (runtime.py) and the entry points, the platforms and the diagnostics use ZtmConfigEntry.

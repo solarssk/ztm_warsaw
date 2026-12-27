@@ -69,6 +69,7 @@ Still seeing an old card? Remove any standalone copy from dashboard resources an
 
 - [Install or update](docs/wiki/01-Installation.md)
 - [Add a stop or train](docs/wiki/02-Configuration.md)
+- [Remove a stop, a line or the integration](docs/wiki/02-Configuration.md#removal)
 - [Understand sensors](docs/wiki/04-Concepts.md)
 - [Set up cards and alerts](docs/wiki/05-Examples.md)
 - [Check GPS and missing data](docs/wiki/06-Troubleshooting.md)

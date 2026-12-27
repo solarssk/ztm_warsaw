@@ -69,6 +69,7 @@ L’ancienne carte s’affiche toujours ? Retirez la version installée séparé
 
 - [Installation et mise à jour](docs/wiki/01-Installation.md)
 - [Ajouter un arrêt ou une gare](docs/wiki/02-Configuration.md)
+- [Supprimer un arrêt, une ligne ou l’intégration](docs/wiki/02-Configuration.md#removal)
 - [Comprendre les capteurs](docs/wiki/04-Concepts.md)
 - [Configurer les cartes et les alertes](docs/wiki/05-Examples.md)
 - [Vérifier le GPS et les données manquantes](docs/wiki/06-Troubleshooting.md)
