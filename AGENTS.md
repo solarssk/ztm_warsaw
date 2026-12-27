@@ -156,6 +156,8 @@ For automated reviewers. Treat these as the highest priority:
 - A user-visible change without a `CHANGELOG.md` entry, or an entry written for developers. The changelog is the release
   notes of a Home Assistant integration, so it is for the people who use it: one line with a bold title and one short,
   friendly sentence about what the user gets (not how it was built, no pull request numbers).
+  Use impersonal wording in both Polish and English, including the opening, titles and beta notes.
+  Describe the change from the passenger’s perspective. Avoid first-person verbs and pronouns in both languages.
   `tests/test_changelog_style.py` checks the newest section.
 
 Do not suggest Tier 3 tooling, widening the ruff rule set outside a change that fixes what it

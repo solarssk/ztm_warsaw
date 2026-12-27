@@ -298,8 +298,8 @@ def test_bilingual_notes_for_each_published_beta(release_check: ModuleType, tmp_
 @pytest.mark.parametrize(("version", "icon"), [("2.0.1", "🚏"), ("2.1.0b1", "🧪"), ("3.0.0", "🎉")])
 def test_release_style(release_check: ModuleType, tmp_path: Path, version: str, icon: str) -> None:
     """Preview and tag builds share one compact, bilingual announcement."""
-    pl = "Autobus już za rogiem? ☕\n\n- 🗺️ **Mapa** Zobacz, gdzie jest.\n\n- 🔧 **Karta** Poprawiłem zegar."
-    en = "Bus just around the corner? ☕\n\n- 🗺️ **Map** See where it is.\n\n- 🔧 **Card** I fixed the clock."
+    pl = "Autobus już za rogiem? ☕\n\n- 🗺️ **Mapa** Zobacz, gdzie jest.\n\n- 🔧 **Karta** Zegar pokazuje poprawną godzinę."
+    en = "Bus just around the corner? ☕\n\n- 🗺️ **Map** See where it is.\n\n- 🔧 **Card** The clock shows the correct time."
     section = f"### Polski\n{pl}\n### English\n{en}"
     repo = make_repo(tmp_path, version, f"{CHANGELOG}\n## [{version}]\n{section}")
     body = release_check.check(repo, f"v{version}")
@@ -343,10 +343,22 @@ def test_missing_upgrade_instructions_block_release(release_check: ModuleType, t
         release_check.check(repo, None)
 
 
-@pytest.mark.parametrize(("pl", "en"), [("Usunęliśmy", "I removed"), ("Usunąłem", "We removed")])
-def test_release_has_one_author(release_check: ModuleType, tmp_path: Path, pl: str, en: str) -> None:
-    """Reject the editorial plural in either language."""
-    text = f"## [2.1.0]\n### Polski\n- **{pl}** błąd.\n### English\n- **{en}** a bug."
+@pytest.mark.parametrize(("pl", "en"), [
+    ("Pomagam przywrócić odjazdy.", "Departures are back."),
+    ("Poprawiłem zegar.", "The clock works again."),
+    ("Dodajemy mapę.", "The map is available."),
+    ("Dodałam mapę.", "The map is available."),
+    ("Usunęliśmy błąd.", "The issue is resolved."),
+    ("Mapa jest dostępna.", "I added a map."),
+    ("Mapa jest dostępna.", "We’ve added a map."),
+    ("Mapa jest dostępna.", "Our map is available."),
+])
+def test_release_rejects_first_person(release_check: ModuleType, tmp_path: Path, pl: str, en: str) -> None:
+    """Check each language independently with otherwise valid notes."""
+    text = (
+        f"## [2.1.0]\n### Polski\n{pl}\n- 📍 **Mapa.** Widać pozycję autobusu.\n"
+        f"### English\nBus locations are available.\n- 📍 **Map.** {en}"
+    )
     repo = make_repo(tmp_path, "2.1.0", text)
-    with pytest.raises(release_check.ReleaseCheckError, match="singular"):
+    with pytest.raises(release_check.ReleaseCheckError, match="first person"):
         release_check.check(repo, None)

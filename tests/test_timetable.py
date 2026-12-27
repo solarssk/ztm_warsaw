@@ -498,3 +498,14 @@ def test_mixed_identities_share_a_station_pin_and_editor_key(scheduled):
     add.assert_called_once()
     (pin,) = add.call_args.args[0]
     assert pin.name == "Test (R1, S1)"
+
+
+def test_timetable_span_uses_only_the_current_warsaw_day(scheduled, monkeypatch):
+    """At 23:59 keep the morning departure but exclude tomorrow's midnight service."""
+    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: NOW)
+    rows = [timetable.ZTMDepartureDataReading(dt=NOW + timedelta(minutes=m)) for m in (1, -5, -1439, -1440)]
+    scheduled.data = timetable.ZTMDepartureData(rows, {}, NOW.date())
+    entity = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    attrs = entity.extra_state_attributes
+    assert attrs["Timetable, First Departure"] == "00:00"
+    assert attrs["Timetable, Last Departure"] == "23:54"
