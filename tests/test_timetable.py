@@ -347,17 +347,17 @@ async def test_same_line_from_multiple_operators_is_never_merged(monkeypatch):
 @pytest.mark.parametrize(("subentry_id", "location", "expected"), [
     ("original", STOP, "id:a"), ("original", None, ""), (None, STOP, ""),
 ])
-async def test_runtime_keeps_operator_on_reload(monkeypatch, subentry_id, location, expected):
+async def test_runtime_keeps_operator_on_reload(hass, monkeypatch, subentry_id, location, expected):
     import custom_components.ztm_warsaw as integration
     from custom_components.ztm_warsaw.entries import StopUnit
 
     monkeypatch.setattr(integration, "async_stop_location", AsyncMock(return_value=location))
-    monkeypatch.setattr(integration, "ZTMStopCoordinator", MagicMock())
     unit = StopUnit("test", subentry_id, "1234", "01", "151")
     entry = SimpleNamespace(subentries={"original": SimpleNamespace(data={
         "transitous": {"operator": "id:a"},
     })})
-    runtime = await integration._build_stops(None, entry, [unit])
+    runtime = await integration._build_stops(hass, entry, [unit])
+    await runtime[subentry_id]["coordinator"].async_shutdown()
     assert runtime[subentry_id]["client"].operator == expected
 
 
@@ -440,7 +440,7 @@ async def test_same_sign_in_separate_towns(monkeypatch):
     town = {"adminLevel": 8, "name": "Town"}
     other = dict(HINT, lat=52.4, areas=[{}, town])
     monkeypatch.setattr(api, "async_search", AsyncMock(return_value=[HINT, HINT, other]))
-    await search.search(None, "Test")
+    await search.search(SimpleNamespace(data={}), "Test")
     assert len(search.choices) == 2
     far = search.choices["Test 01 (Town)"]
     assert picker.stop_data(far, "1")["busstop_id"] != picker.stop_data(STOP, "1")["busstop_id"]

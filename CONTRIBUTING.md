@@ -203,3 +203,7 @@ CodeRabbit on request) may comment on your pull request; their findings are inpu
 ## Questions
 
 Open a [discussion](https://github.com/solarssk/ztm_warsaw/discussions), or reach [@solarssk](https://github.com/solarssk).
+
+## Transitous request budget
+
+Follow the [Transitous usage policy](https://transitous.org/api/). Coordinate automated requests and expected load with the maintainers before expanding polling. No approval is recorded here. Keep the identifying User-Agent, source links, per-stop sharing and provider-wide backoff. Test with offline fixtures.

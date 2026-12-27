@@ -312,3 +312,66 @@ async def test_diagnostics_scrub_misplaced_stop_credentials(hass, enable_custom_
     report = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
     assert "syntheticSignature" not in json.dumps(report)
     assert report["stops"][0]["data"]["apiKey"] == diagnostics.REDACTED
+
+
+async def test_missing_location_repair_and_remap(hass, enable_custom_integrations):
+    from homeassistant.helpers import issue_registry as ir
+
+    entry, ident = await install(hass)
+    manager = hass.config_entries
+    (stop,) = entry.subentries.values()
+    sid = stop.subentry_id
+    issue = f"missing_location_{sid}"
+    registry = ir.async_get(hass)
+    original = er.async_get(hass).async_get(ident)
+    data = dict(stop.data, walking_time=6)
+    del data["transitous"]
+    with patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond) as fetch:
+        manager.async_update_subentry(entry, stop, data=data)
+        await hass.async_block_till_done()
+        notice = registry.async_get_issue(DOMAIN, issue)
+        assert notice is not None
+        assert notice.translation_key == "missing_location"
+        assert hass.states.get(ident).state == "unavailable"
+        assert runtimes(entry)[sid]["coordinator"].update_interval is None
+        assert await manager.async_reload(entry.entry_id)
+        fetch.assert_not_awaited()
+        flows = manager.subentries
+        result = await flows.async_init((entry.entry_id, "stop"), context={"source": "reconfigure", "subentry_id": sid})
+        assert result["step_id"] == "reconfigure"
+        for inputs in ({"remap": True, "walking_time": 6}, {"query": "Test"}, {"stop": "Test 01"}):
+            result = await flows.async_configure(result["flow_id"], inputs)
+        assert result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        assert registry.async_get_issue(DOMAIN, issue) is None
+        assert entry.subentries[sid].data["walking_time"] == 6
+        assert hass.states.get(ident).attributes["Upcoming, Headsign"] == "Test destination"
+        restored = er.async_get(hass).async_get(ident)
+        assert (restored.unique_id, restored.device_id) == (original.unique_id, original.device_id)
+        await manager.async_remove(entry.entry_id)
+
+
+@pytest.mark.parametrize("remove_line", [True, False])
+async def test_missing_location_does_not_block_sibling(hass, enable_custom_integrations, remove_line):
+    from homeassistant.config_entries import ConfigSubentry
+    from homeassistant.helpers import issue_registry as ir
+    from types import MappingProxyType
+
+    entry, ident = await install(hass)
+    stop = ConfigSubentry(subentry_type="stop", title="Lost 02", unique_id="7009_02",
+                          data=MappingProxyType({"busstop_id": "7009", "busstop_nr": "02"}))
+    manager = hass.config_entries
+    registry = ir.async_get(hass)
+    issue = f"missing_location_{stop.subentry_id}"
+    with patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond):
+        manager.async_add_subentry(entry, stop)
+        await hass.async_block_till_done()
+        assert registry.async_get_issue(DOMAIN, issue)
+        assert hass.states.get(ident).attributes["Upcoming, Headsign"] == "Test destination"
+        if remove_line:
+            await manager.async_remove(entry.entry_id)
+        else:
+            manager.async_remove_subentry(entry, stop.subentry_id)
+            await hass.async_block_till_done()
+            assert await manager.async_unload(entry.entry_id)
+        assert registry.async_get_issue(DOMAIN, issue) is None

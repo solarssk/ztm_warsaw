@@ -74,6 +74,20 @@ async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
             coordinator.start_without_timetable()
 
 
+def _sync_location_issue(hass: HomeAssistant, unit: StopUnit, coordinator: ZTMStopCoordinator) -> None:
+    """Keep a migrated stop editable even when there is no location to poll."""
+    issue_id = f"missing_location_{unit.ref}"
+    if coordinator.client.stop is not None:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    coordinator.update_interval = None
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING,
+        translation_key="missing_location",
+        translation_placeholders={"line": unit.line, "stop": _stop_text(unit.stop_id, unit.stop_nr, None)},
+    )
+
+
 async def _build_stops(
     hass: HomeAssistant, entry: ZtmConfigEntry, units: list[StopUnit],
 ) -> dict[str | None, StopRuntime]:
@@ -94,6 +108,8 @@ async def _build_stops(
         )
         coordinator.device_per_stop = unit.subentry_id is not None  # a line's stops are devices of their own
         coordinator.walking_minutes = unit.walking_minutes
+        if sub:
+            _sync_location_issue(hass, unit, coordinator)
         built[unit.subentry_id] = {"coordinator": coordinator, "client": client}
     return built
 
@@ -105,7 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool:
     units = stop_units(entry)
 
     built = await _build_stops(hass, entry, units)
-    await _first_refresh([rt["coordinator"] for rt in built.values()])
+    await _first_refresh([rt["coordinator"] for rt in built.values() if rt["coordinator"].update_interval is not None])
 
     # A version 1 entry keeps the shape it always had; a line has its stops by subentry.
     runtime: RuntimeData = {"units": built} if is_line_entry(entry) else built[None]
@@ -153,6 +169,7 @@ def _watch_entry(entry: ZtmConfigEntry, seen_refs: set[str]) -> None:
             for gone in seen_refs - {unit.ref for unit in stop_units(changed)}:  # a stop that was removed
                 await Store(hass, 1, store_key(gone)).async_remove()
                 ir.async_delete_issue(hass, DOMAIN, silent_issue_id(gone))
+                ir.async_delete_issue(hass, DOMAIN, f"missing_location_{gone}")
 
     entry.async_on_unload(entry.add_update_listener(_reload_if_changed))
 
@@ -291,6 +308,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for ref in (entry.entry_id, *entry.subentries):
         await Store(hass, 1, store_key(ref)).async_remove()
         ir.async_delete_issue(hass, DOMAIN, silent_issue_id(ref))
+        ir.async_delete_issue(hass, DOMAIN, f"missing_location_{ref}")
     ir.async_delete_issue(hass, DOMAIN, _duplicate_issue_id(entry))
     ir.async_delete_issue(hass, DOMAIN, f"legacy_key_{entry.entry_id}")
     ir.async_delete_issue(hass, DOMAIN, merged_keys_issue_id(entry.entry_id))

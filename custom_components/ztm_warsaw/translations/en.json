@@ -26,10 +26,10 @@
       "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
     },
     "abort": {
-      "reauth_successful": "The new credentials have been saved and the configuration reloaded.",
+      "reauth_successful": "No API key is needed. You can close this message.",
       "already_configured": "The selected line is already configured for this stop point.",
       "stop_added_transitous": "The stop was added to the existing line.",
-      "reconfigure_successful": "The new credentials have been saved and the configuration reloaded.",
+      "reconfigure_successful": "No API key is needed. You can close this message.",
       "manage_stops": "Open the stop’s settings to change the walking time or find the stop again. No API key is needed."
     }
   },
@@ -84,6 +84,10 @@
     }
   },
   "issues": {
+    "missing_location": {
+      "title": "Select stop {stop} again for line {line}",
+      "description": "The saved stop has no usable location. Open the line in Warsaw Public Transport, open the settings for this stop and select **Find this stop again in Transitous**. Choose the same boarding place to keep your automations."
+    },
     "duplicate_entry": {
       "title": "Duplicate configuration: line {line}, {stop}",
       "description": "**Line {line} at {stop} has two configurations.**\n\nHome Assistant can create only one sensor for this line and stop. No sensor was created for the second configuration.\n\nRemove one of the duplicate configurations under **Settings > Devices & services > Warsaw Public Transport**."

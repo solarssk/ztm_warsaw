@@ -254,3 +254,87 @@ def test_access_requires_a_readable_matching_vehicle(client, flag, expected):
     registry.async_get_entity_id.return_value = "geo_location.test"
     hass.states.get.return_value = MagicMock(attributes={"Trip ID": "run"})
     assert card._pin(hass, connection, trip).get("wheelchair") is expected
+
+
+@pytest.mark.parametrize("source", ["lookup", "nearby", "live", "schedule"])
+async def test_cooldown_shared_with_setup_and_other_stops(monkeypatch, source):
+    from custom_components.ztm_warsaw.picker import Picker
+
+    hass = MagicMock(data={})
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    fetch = AsyncMock(side_effect=api.RateLimited("120"))
+    monkeypatch.setattr(api, "_request", fetch)
+    cache = board.shared_boards(hass)
+    picker = Picker()
+    picker.choices["test"] = POLE
+    start, end = timetable.window(datetime(2026, 12, 24, tzinfo=UTC))
+    calls = {
+        "lookup": lambda: Picker().search(hass, "Test"),
+        "nearby": lambda: picker.select(hass, "test"),
+        "live": lambda: cache.get(hass, POLE),
+        "schedule": lambda: cache.timetable(hass, POLE, start, end),
+    }
+    with pytest.raises(api.RateLimited):
+        await calls[source]()
+    clock[0] = 119
+    for call in calls.values():
+        with pytest.raises(api.TransitousError, match="cooling"):
+            await call()
+    fetch.assert_awaited_once()
+    clock[0] = 120
+    fetch.side_effect = None
+    fetch.return_value = []
+    await calls["lookup"]()
+    assert fetch.await_count == 2
+
+
+async def test_parallel_setup_rechecks_limit_after_waiting(monkeypatch):
+    from custom_components.ztm_warsaw.picker import Picker
+
+    hass = MagicMock(data={})
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def limited(*args):
+        """Hold the first lookup until a second flow is waiting."""
+        entered.set()
+        await release.wait()
+        raise api.RateLimited("120")
+
+    fetch = AsyncMock(side_effect=limited)
+    monkeypatch.setattr(api, "async_search", fetch)
+    first = asyncio.create_task(Picker().search(hass, "A"))
+    await entered.wait()
+    second = asyncio.create_task(Picker().search(hass, "B"))
+    await asyncio.sleep(0)
+    release.set()
+    with pytest.raises(api.RateLimited):
+        await first
+    with pytest.raises(api.TransitousError, match="cooling"):
+        await second
+    fetch.assert_awaited_once()
+
+
+async def test_rate_limit_during_resolution_prevents_followup(monkeypatch):
+    cache = board.Boards()
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def resolve(*args):
+        """Pause just before an in-flight lookup returns its boarding place."""
+        started.set()
+        await release.wait()
+        return [MATCH]
+
+    monkeypatch.setattr(api, "async_nearby", resolve)
+    fetch = AsyncMock()
+    monkeypatch.setattr(api, "async_board", fetch)
+    job = asyncio.create_task(cache.get(None, POLE))
+    await started.wait()
+    with pytest.raises(api.RateLimited), cache.request():
+        raise api.RateLimited("120")
+    release.set()
+    with pytest.raises(api.TransitousError, match="cooling"):
+        await job
+    fetch.assert_not_awaited()
