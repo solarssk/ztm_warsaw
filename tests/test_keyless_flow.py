@@ -204,3 +204,13 @@ async def test_operator_change_requires_new_selection(flow, monkeypatch):
     await flow.async_step_user()
     await _select(flow)
     assert (await flow.async_step_route({"line": "151"}))["errors"] == {"base": "no_match"}
+
+
+async def test_walking_time_edit_keeps_boarding_identity(subflow, line):
+    stop = line.subentries["original"]
+    stop.title = "Test 01"
+    subflow.async_show_form = MagicMock(side_effect=lambda **kwargs: kwargs)
+    form = await subflow.async_step_reconfigure()
+    assert form["data_schema"]({}) == {"walking_time": 8, "remap": False}
+    await subflow.async_step_reconfigure({"walking_time": 4})
+    subflow.async_update_and_abort.assert_called_once_with(line, stop, data={**stop.data, "walking_time": 4})

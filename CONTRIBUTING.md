@@ -56,21 +56,12 @@ python scripts/check_mypy_baseline.py
 pytest
 ```
 
-- `pytest` takes about ten seconds. It runs the integration inside a real Home Assistant against a
-  fake City of Warsaw server on your own machine, so it needs no network and no API key. Add
-  `--cov` for a coverage report.
+- `pytest --cov` runs offline with synthetic Transitous and GPS responses. See [the test guide](tests/README.md).
 - `scripts/check_mypy_baseline.py` runs `mypy custom_components/ztm_warsaw` in strict mode (`strict = true` in
   `pyproject.toml`: every function is annotated) and compares its diagnostics with
   `.github/mypy-baseline.txt`, the same way CI does. The list is empty: any diagnostic fails the check,
   so annotate what you add. `python scripts/check_mypy_baseline.py --update` rewrites the entries if a
   diagnostic must be accepted for a while (say why in the pull request).
-- A test against the real API exists (`tests/live/`) but is opt-in. It makes a handful of requests,
-  never prints the key, and never runs in CI:
-
-  ```bash
-  ZTM_LIVE_API_KEY=<your key> pytest -m live tests/live
-  ```
-
 - CI also runs hassfest and the HACS validation, a dependency audit of the pinned tooling,
   gitleaks, and actionlint and zizmor on the workflow files. One repository check is cheap to run
   yourself: `python scripts/release_check.py` (the `manifest.json` version has notes in

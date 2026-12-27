@@ -40,14 +40,13 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
-addopts = "-ra -m 'not live' --strict-markers"
+addopts = "-ra --strict-markers"
 xfail_strict = true
 timeout = 90  # a real asyncio.sleep under the frozen clock would hang forever: fail fast instead
 markers = [
-    "e2e: end-to-end scenario against the in-process fake city (real Home Assistant, real aiohttp traffic)",
+    "e2e: end-to-end scenario in Home Assistant with offline data",
     "start(when): start the frozen clock at this Warsaw wall-clock instant before Home Assistant is created",
     "city(**options): FakeCity constructor options for this test",
-    "live: validates the REAL City of Warsaw API; needs ZTM_LIVE_API_KEY; never run in PR CI",
     "migrate: runs the real conversion of 1.1.x entries into lines at startup (the other e2e tests keep their 1.1.x entries as they are)",
     "compat: smoke test that must run on the oldest and the newest supported Home Assistant (tests/compat)",
 ]

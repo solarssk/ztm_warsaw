@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+### Polski
+
+- **Przeniosłem rozkłady do Transitous.** Integracja działa bez klucza miejskiego API i pobierania plików GTFS. Obejmuje też połączenia KM i WKD w aglomeracji warszawskiej.
+- **Zachowałem identyfikatory encji z 1.2.1.** Jeśli nie uda się dopasować przystanku, wybierz go ponownie w ustawieniach linii.
+- **Dodałem tablicę odjazdów i kafelki** z edytorem w Home Assistant. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
+- **Dodałem pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
+
+### English
+
+- **I moved timetables to Transitous.** The integration works without a city API key or GTFS downloads. It also covers KM and WKD services in the Warsaw area.
+- **I kept entity IDs from 1.2.1.** If a stop cannot be matched, select it again in the line settings.
+- **I added a departure board and tiles** with a visual editor in Home Assistant. Trip details show later departures, predictions and confirmed wheelchair access.
+- **I added GPS positions from zbiorkom.live.** You can enable the map and vehicle distance separately for each line.
+
 ## [2.0.0b6] - 2026-12-26
 
 ### Polski

@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.ztm_warsaw import board, coordinator, entity as entities, geo_location, picker, sensor, timetable, transitous as api
-from custom_components.ztm_warsaw.client import ZTMApiError, ZTMStopClient
 from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
 
@@ -42,7 +41,7 @@ async def test_shared_schedule_over_midnight_filters_neighbors_and_other_lines(m
     (dep,) = first.departures
     assert dep.moment == datetime(2026, 12, 23, 23, 3, tzinfo=UTC)
     assert dep.czas == "00:03:00"
-    assert dep.brygada == "Not available"
+    assert not hasattr(dep, "brygada")
     assert (dep.route_id, dep.agency_name, dep.mode, dep.wheelchair_confirmed) == ("test_route", "Test operator", "BUS", True)
     params = fetch.await_args.args[2]
     assert params["window"] == "172800"
@@ -113,14 +112,6 @@ def test_prevent_duplicate_after_upgrading_a_numeric_identifier():
     assert picker.configured(entry, STOP)
     assert not picker.configured(entry, STOP, "existing")
     assert not picker.configured(entry, board.Stop(STOP.lat, STOP.lon, "Test", "02", False))
-
-
-async def test_city_transport_is_disabled_even_for_an_old_client():
-    session = MagicMock()
-    client = ZTMStopClient(session, "", "1234", "01", "000")
-    with pytest.raises(ZTMApiError):
-        await client._attempt("unused", None, True, "GET", None, None, False, 1, 1)
-    session.request.assert_not_called()
 
 
 async def test_picker_groups_all_directions_and_persists_pole_kind(monkeypatch):
@@ -362,11 +353,11 @@ async def test_runtime_keeps_operator_on_reload(monkeypatch, subentry_id, locati
 
     monkeypatch.setattr(integration, "async_stop_location", AsyncMock(return_value=location))
     monkeypatch.setattr(integration, "ZTMStopCoordinator", MagicMock())
-    unit = StopUnit("test", subentry_id, "", "1234", "01", "151")
+    unit = StopUnit("test", subentry_id, "1234", "01", "151")
     entry = SimpleNamespace(subentries={"original": SimpleNamespace(data={
         "transitous": {"operator": "id:a"},
     })})
-    runtime = await integration._build_stops(None, entry, [unit], None)
+    runtime = await integration._build_stops(None, entry, [unit])
     assert runtime[subentry_id]["client"].operator == expected
 
 

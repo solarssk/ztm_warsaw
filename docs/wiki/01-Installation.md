@@ -15,7 +15,7 @@ Restart Home Assistant, then open **Settings → Devices & services → Add inte
 
 ## Upgrading from 1.2
 
-1. **Create and save a Home Assistant backup** before installing 2.0. Check the release notes for any **Adopter action**.
+1. **Create and save a Home Assistant backup** before installing 2.0. Read the [upgrade instructions](https://github.com/solarssk/ztm_warsaw/blob/main/docs/releases/upgrade-2.0.md#english) first.
 2. Update through Marketplace or HACS and restart Home Assistant. Reloading a single entry leaves the old integration code in memory.
 3. Check one familiar departure. Your lines, stops, walking times and entity IDs carry over. If a stop needs attention, open its settings and match the original boarding place again.
 4. Remove any older standalone `ztm-warsaw-card` resource from dashboard resources. Reload your dashboard and check the card editor.

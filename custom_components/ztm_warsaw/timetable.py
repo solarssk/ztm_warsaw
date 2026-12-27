@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import Any, ClassVar
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -70,7 +70,7 @@ def readings(page: BoardPage, line: str, operator: str = "") -> list[ZTMDepartur
         seen.add(key)
         rows.append(ZTMDepartureDataReading(
             kierunek=dep.headsign, czas=dep.scheduled.astimezone(WARSAW).strftime("%H:%M:%S"),
-            dt=dep.scheduled, trip_id=dep.trip_id, trasa="Not available", brygada="Not available",
+            dt=dep.scheduled, trip_id=dep.trip_id,
             route_id=dep.route_id, agency_name=dep.agency_name, mode=dep.mode,
             wheelchair_confirmed=dep.wheelchair_confirmed,
         ))
@@ -85,8 +85,6 @@ class TransitousSource:
     stop: Stop | None
     line: str
     operator: str = ""
-    retired: ClassVar[bool] = False
-    uses_token: ClassVar[bool] = False
 
     async def get(self) -> ZTMDepartureData:
         """Use scheduled departures for existing automations and leave predictions to the card."""

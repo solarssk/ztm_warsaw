@@ -2,118 +2,6 @@
   "title": "Transporte público de Varsovia",
   "config": {
     "step": {
-      "user": {
-        "description": "Introduce tu clave API o token. Después elegirás la parada, la dirección en la que viajas y la línea.",
-        "data": {
-          "api_key": "Clave API o token del portal de datos abiertos de la ciudad de Varsovia",
-          "manual": "Conozco los números: los introduciré yo"
-        }
-      },
-      "user_existing": {
-        "description": "Ya hay una línea configurada con un token ({tokens}). Úsalo o pega otro. Después elegirás la parada, la dirección en la que viajas y la línea.",
-        "menu_options": {
-          "use_token": "Usar el token que ya se usa",
-          "paste_token": "Pegar otro token"
-        }
-      },
-      "use_token": {
-        "title": "¿Qué token?",
-        "description": "Hay más de un token en uso. Elige uno: cada uno se muestra por sus últimos cuatro caracteres y las líneas que lo usan.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "stop": {
-        "title": "¿Qué parada?",
-        "description": "Escribe parte del nombre de la parada (o su ID).",
-        "data": {
-          "query": "Nombre o ID de la parada (p. ej. Rondo Daszyńskiego o 3044)",
-          "manual": "Conozco los números: los introduciré yo"
-        }
-      },
-      "pick": {
-        "title": "¿Qué parada?",
-        "description": "Estas paradas coinciden con «{query}».",
-        "data": {
-          "stop": "Parada"
-        }
-      },
-      "pole": {
-        "title": "¿En qué dirección?",
-        "description": "La parada {stop} tiene más de un poste con líneas. Cada poste muestra hacia dónde va, y su número también está en el cartel.",
-        "data": {
-          "pole": "Poste"
-        }
-      },
-      "line": {
-        "title": "¿Qué línea?",
-        "description": "Las líneas que hoy paran en {stop}.",
-        "data": {
-          "line": "Línea",
-          "show_vehicles": "Mostrar en el mapa los vehículos de esta línea"
-        }
-      },
-      "reauth_confirm": {
-        "description": "La API de la ciudad de Varsovia está rechazando la clave API o el token guardado. Introduce una nueva clave o un nuevo token del portal de datos abiertos. Se conservarán los ajustes de la línea y de las paradas.",
-        "data": {
-          "api_key": "Clave API o token del portal de datos abiertos de la ciudad de Varsovia",
-          "all_lines": "Usarlo para cada línea que aún tiene una clave antigua"
-        }
-      },
-      "reconfigure": {
-        "title": "Transporte público de Varsovia",
-        "description": "**Esta configuración utiliza la API antigua de la ciudad de Varsovia ({current}).**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nPara cambiar a la nueva API:\n\n1. Obtén un token en [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Pégalo en el campo de abajo.\n\nSe conservarán los ajustes de la línea y de las paradas.",
-        "data": {
-          "api_key": "Clave API o token",
-          "all_lines": "Usarlo para cada línea que aún tiene una clave antigua"
-        }
-      },
-      "reconfigure_token": {
-        "title": "Transporte público de Varsovia",
-        "description": "**Cambia el token de acceso a la API.**\n\nSi el token actual ha caducado o quieres sustituirlo, pega un nuevo token de [dane.um.warszawa.pl/pl/key‑api]({portal}).\n\nSe conservarán los ajustes de la línea y de las paradas.",
-        "data": {
-          "api_key": "Token"
-        }
-      },
-      "manual": {
-        "description": "Indica la línea y la parada cuyas salidas quieres mostrar. Encontrarás instrucciones detalladas en la documentación de GitHub.",
-        "data": {
-          "api_key": "Clave API o token del portal de datos abiertos de la ciudad de Varsovia",
-          "busstop_id": "ID de la parada (p. ej. 3044)",
-          "busstop_nr": "Número del punto de parada (p. ej. 02)",
-          "line": "Número de línea (p. ej. N31)"
-        }
-      },
-      "reauth_menu": {
-        "title": "Clave API antigua",
-        "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia, que ya no funciona.**\n\nElige cómo sustituirla por un token. Puedes conseguir uno en [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reauth_confirm": "Pegar un token",
-          "reauth_reuse": "Usar el token ya introducido para otra línea"
-        }
-      },
-      "reconfigure_menu": {
-        "title": "Clave API antigua",
-        "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia, que ya no funciona.**\n\nElige cómo sustituirla por un token. Puedes conseguir uno en [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reconfigure_form": "Pegar un token",
-          "reconfigure_reuse": "Usar el token ya introducido para otra línea"
-        }
-      },
-      "reauth_reuse": {
-        "title": "Usar el token de otra línea",
-        "description": "Hay varios tokens en uso. Elige el que usará la línea {line}: cada uno se muestra con sus últimos cuatro caracteres y las líneas que lo usan.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "reconfigure_reuse": {
-        "title": "Usar el token de otra línea",
-        "description": "Hay varios tokens en uso. Elige el que usará la línea {line}: cada uno se muestra con sus últimos cuatro caracteres y las líneas que lo usan.",
-        "data": {
-          "token": "Token"
-        }
-      },
       "search": {
         "title": "Buscar una parada o estación",
         "description": "Busca por nombre y elige el punto de salida y la línea. Para los trenes, busca SKM, Koleje Mazowieckie (R o RE) o WKD. No necesitas una clave de API.",
@@ -133,32 +21,15 @@
       }
     },
     "error": {
-      "invalid_stop_number": "El número del punto de parada debe tener dos dígitos (p. ej. «01»).",
-      "invalid_api_key": "La clave API o el token no es válido. Comprueba que lo hayas copiado completo del portal de datos abiertos de la ciudad de Varsovia.",
-      "api_connection_error": "Error de conexión con la API de la ciudad de Varsovia.",
-      "line_not_found": "No se ha encontrado la línea indicada en este punto de parada.",
-      "no_departures": "Hoy no hay salidas programadas de esta línea en la parada seleccionada.",
-      "no_valid_times": "La API no devolvió ninguna hora de salida válida.",
-      "unknown": "Se ha producido un error desconocido.",
-      "invalid_token_or_unavailable": "La API de la ciudad de Varsovia no aceptó el token o no está disponible en este momento. Comprueba el token e inténtalo de nuevo más tarde.",
-      "invalid_stop_id": "El ID de la parada solo puede contener dígitos (p. ej. «3044»).",
-      "cannot_load_stops": "No se pudo cargar la lista de paradas, así que introduce los números tú mismo (y revisa tu clave o token si sigue fallando).",
-      "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua.",
-      "no_lines": "Hoy no para ninguna línea en esa parada. Elige otra.",
-      "cannot_load_lines": "No se pudieron cargar las líneas de esa parada. Inténtalo de nuevo o vuelve y escribe los números tú mismo.",
       "no_stop_found": "No se encontraron paradas. Prueba con otra parte del nombre.",
-      "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre.",
       "no_match": "No hay salidas que coincidan. Comprueba el nombre y el número de la parada o elige otra.",
       "transitous_unavailable": "No se ha podido confirmar la parada en Transitous. Inténtalo más tarde."
     },
     "abort": {
       "reauth_successful": "Se han guardado las nuevas credenciales y se ha vuelto a cargar la configuración.",
-      "unknown": "Se ha producido un error desconocido.",
       "already_configured": "La línea seleccionada ya está configurada para este punto de parada.",
       "stop_added_transitous": "Se ha añadido la parada a la línea existente.",
-      "stop_added": "La parada se ha añadido a la configuración existente de la línea. Utilizará las credenciales guardadas para esa línea. Para cambiarlas, selecciona **Configurar**.",
       "reconfigure_successful": "Se han guardado las nuevas credenciales y se ha vuelto a cargar la configuración.",
-      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar.",
       "manage_stops": "En los ajustes de la parada puedes cambiar el tiempo a pie o volver a buscarla. No necesitas una clave de API."
     }
   },
@@ -171,53 +42,7 @@
           "gps_map": "Mostrar los vehículos de esta línea en el mapa",
           "gps_distance": "Mostrar la distancia del vehículo a la parada"
         }
-      },
-      "init": {
-        "title": "Transporte público de Varsovia",
-        "description": "**Esta configuración utiliza la API antigua de la ciudad de Varsovia ({current}).**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nPara cambiar a la nueva API:\n\n1. Obtén un token en [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Pégalo en el campo de abajo.\n\nSe conservarán los ajustes de la línea y de las paradas.",
-        "data": {
-          "api_key": "Clave API o token",
-          "all_lines": "Usarlo para cada línea que aún tiene una clave antigua"
-        }
-      },
-      "token": {
-        "title": "Transporte público de Varsovia",
-        "description": "**Cambia tu token de acceso a la API o elige qué muestra la línea en el mapa.**\n\nPara sustituir el token, pega uno nuevo de [dane.um.warszawa.pl/pl/key‑api]({portal}). Deja el campo vacío para conservar el token actual.\n\nSe conservarán los ajustes de la línea y de las paradas.",
-        "data": {
-          "api_key": "Token (déjalo vacío para conservar el actual)",
-          "show_vehicles": "Mostrar en el mapa los vehículos de esta línea"
-        }
-      },
-      "menu": {
-        "title": "Clave API antigua",
-        "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia, que ya no funciona.**\n\nElige cómo sustituirla por un token. Puedes conseguir uno en [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "paste": "Pegar un token",
-          "reuse": "Usar el token ya introducido para otra línea"
-        }
-      },
-      "reuse": {
-        "title": "Usar el token de otra línea",
-        "description": "Hay varios tokens en uso. Elige el que usará la línea {line}: cada uno se muestra con sus últimos cuatro caracteres y las líneas que lo usan.",
-        "data": {
-          "token": "Token"
-        }
       }
-    },
-    "error": {
-      "invalid_stop_number": "El número del punto de parada debe tener dos dígitos (p. ej. «01»).",
-      "invalid_api_key": "La clave API o el token no es válido. Comprueba que lo hayas copiado completo del portal de datos abiertos de la ciudad de Varsovia.",
-      "api_connection_error": "Error de conexión con la API de la ciudad de Varsovia.",
-      "line_not_found": "No se ha encontrado la línea indicada en este punto de parada.",
-      "no_departures": "Hoy no hay salidas programadas de esta línea en la parada seleccionada.",
-      "no_valid_times": "La API no devolvió ninguna hora de salida válida.",
-      "unknown": "Se ha producido un error desconocido.",
-      "invalid_token_or_unavailable": "La API de la ciudad de Varsovia no aceptó el token o no está disponible en este momento. Comprueba el token e inténtalo de nuevo más tarde."
-    },
-    "abort": {
-      "unknown": "Se ha producido un error desconocido.",
-      "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar.",
-      "manage_stops": "En los ajustes de la parada puedes cambiar el tiempo a pie o volver a buscarla. No necesitas una clave de API."
     }
   },
   "entity": {
@@ -229,10 +54,8 @@
           "cannot_catch": "No llegas a tiempo",
           "after_last_departure": "Hoy ya no hay más salidas",
           "no_service_today": "Hoy no circula",
-          "city_updating": "Se están actualizando los horarios (hacia las 02:10–03:05)",
           "waiting": "Esperando el horario",
-          "city_error": "No se pudo obtener el horario",
-          "old_api": "La API antigua ya no funciona: sustituye la clave por un token"
+          "city_error": "No se pudo obtener el horario"
         }
       },
       "vehicle_distance": {
@@ -264,108 +87,6 @@
     "duplicate_entry": {
       "title": "Configuración duplicada: línea {line}, {stop}",
       "description": "**La línea {line} en {stop} tiene dos configuraciones.**\n\nHome Assistant solo puede crear un sensor para esta línea y parada. No se ha creado ningún sensor para la segunda configuración.\n\nElimina una de las configuraciones duplicadas en **Configuración > Dispositivos y servicios > Transporte público de Varsovia**."
-    },
-    "legacy_key": {
-      "title": "Clave API antigua: línea {line}, {stop}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Sustituir la clave antigua por un token",
-            "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia.**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nPega abajo un token de [dane.um.warszawa.pl/pl/key‑api]({portal}). Sustituirá la clave antigua y se conservarán los ajustes de las paradas.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Usarlo para cada línea que aún tiene una clave antigua"
-            }
-          },
-          "init": {
-            "title": "Clave API antigua",
-            "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia.**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nObtén un token en [dane.um.warszawa.pl/pl/key‑api]({portal}) y selecciona «Pegar un token» para sustituir la clave antigua. Se conservarán los ajustes de las paradas. También puedes seguir usando la clave antigua e ignorar este aviso.",
-            "menu_options": {
-              "token": "Pegar un token",
-              "ignore": "Conservar la clave antigua e ignorar este aviso",
-              "reuse": "Usar el token ya introducido para otra línea"
-            }
-          },
-          "reuse": {
-            "title": "Usar el token de otra línea",
-            "description": "Hay varios tokens en uso. Elige el que usará la línea {line}: cada uno se muestra con sus últimos cuatro caracteres y las líneas que lo usan.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "El número del punto de parada debe tener dos dígitos (p. ej. «01»).",
-          "invalid_api_key": "La clave API o el token no es válido. Comprueba que lo hayas copiado completo del portal de datos abiertos de la ciudad de Varsovia.",
-          "api_connection_error": "Error de conexión con la API de la ciudad de Varsovia.",
-          "line_not_found": "No se ha encontrado la línea indicada en este punto de parada.",
-          "no_departures": "Hoy no hay salidas programadas de esta línea en la parada seleccionada.",
-          "no_valid_times": "La API no devolvió ninguna hora de salida válida.",
-          "unknown": "Se ha producido un error desconocido.",
-          "invalid_token_or_unavailable": "La API de la ciudad de Varsovia no aceptó el token o no está disponible en este momento. Comprueba el token e inténtalo de nuevo más tarde.",
-          "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua."
-        },
-        "abort": {
-          "unknown": "La configuración asociada a este aviso se ha eliminado o no se puede modificar.",
-          "ignored": "Se ha ignorado este aviso. Para volver a él, abre **Reparaciones**, selecciona **Mostrar reparaciones ignoradas**, abre este aviso y selecciona **Dejar de ignorar**.",
-          "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar."
-        }
-      }
-    },
-    "legacy_key_line": {
-      "title": "Clave API antigua: línea {line}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Sustituir la clave antigua por un token",
-            "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia.**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nPega abajo un token de [dane.um.warszawa.pl/pl/key‑api]({portal}). Sustituirá la clave antigua y se conservarán los ajustes de las paradas.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Usarlo para cada línea que aún tiene una clave antigua"
-            }
-          },
-          "init": {
-            "title": "Clave API antigua",
-            "description": "**La línea {line} utiliza una clave de la API antigua de la ciudad de Varsovia.**\n\nLa API antigua de la ciudad ha dejado de responder, así que esta línea no recibe horarios hasta que sustituyas la clave por un token. Recomendamos cambiar a la nueva API, que requiere un token.\n\nObtén un token en [dane.um.warszawa.pl/pl/key‑api]({portal}) y selecciona «Pegar un token» para sustituir la clave antigua. Se conservarán los ajustes de las paradas. También puedes seguir usando la clave antigua e ignorar este aviso.",
-            "menu_options": {
-              "token": "Pegar un token",
-              "ignore": "Conservar la clave antigua e ignorar este aviso",
-              "reuse": "Usar el token ya introducido para otra línea"
-            }
-          },
-          "reuse": {
-            "title": "Usar el token de otra línea",
-            "description": "Hay varios tokens en uso. Elige el que usará la línea {line}: cada uno se muestra con sus últimos cuatro caracteres y las líneas que lo usan.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "El número del punto de parada debe tener dos dígitos (p. ej. «01»).",
-          "invalid_api_key": "La clave API o el token no es válido. Comprueba que lo hayas copiado completo del portal de datos abiertos de la ciudad de Varsovia.",
-          "api_connection_error": "Error de conexión con la API de la ciudad de Varsovia.",
-          "line_not_found": "No se ha encontrado la línea indicada en este punto de parada.",
-          "no_departures": "Hoy no hay salidas programadas de esta línea en la parada seleccionada.",
-          "no_valid_times": "La API no devolvió ninguna hora de salida válida.",
-          "unknown": "Se ha producido un error desconocido.",
-          "invalid_token_or_unavailable": "La API de la ciudad de Varsovia no aceptó el token o no está disponible en este momento. Comprueba el token e inténtalo de nuevo más tarde.",
-          "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua."
-        },
-        "abort": {
-          "unknown": "La configuración asociada a este aviso se ha eliminado o no se puede modificar.",
-          "ignored": "Se ha ignorado este aviso. Para volver a él, abre **Reparaciones**, selecciona **Mostrar reparaciones ignoradas**, abre este aviso y selecciona **Dejar de ignorar**.",
-          "reuse_rejected": "La ciudad no aceptó ese token para esta línea. Pega un token en su lugar."
-        }
-      }
-    },
-    "merged_keys": {
-      "title": "Línea {line}: credenciales compartidas",
-      "description": "**Las paradas de la línea {line} utilizaban distintas claves API o tokens.**\n\nLas paradas se han agrupado en una sola configuración y ahora toda la línea comparte las mismas credenciales. Si alguna parada tenía un token guardado, se ha elegido ese token. En caso contrario, se ha conservado la clave de la configuración más antigua.\n\nSi una parada deja de funcionar, abre la integración y selecciona **Configurar** en esta línea para introducir la clave API o el token correcto.\n\nPuedes cerrar este aviso."
-    },
-    "silent_city": {
-      "title": "Sin respuesta de la ciudad desde hace horas: línea {line}",
-      "description": "**La ciudad de Varsovia no da el horario de la línea {line} en la parada {stop} desde hace varias horas.**\n\nLos sensores conservan el horario de hoy, pero no llegarán cambios ni vehículos. Lo habitual es que la ciudad esté caída y todo se recupere solo. Si no, es posible que su token haya sido revocado o haya caducado: abra **Ajustes > Dispositivos y servicios > Transporte público de Varsovia**, elija **Configurar** en la línea e introduzca un token nuevo.\n\nEste aviso desaparece cuando la ciudad vuelva a responder."
     }
   },
   "config_subentries": {
@@ -383,42 +104,12 @@
       },
       "entry_type": "Parada",
       "step": {
-        "user": {
-          "title": "Añadir una parada de la línea {line}",
-          "description": "Otra parada de la línea {line}. Escribe parte de su nombre o su ID.",
-          "data": {
-            "query": "Nombre o ID de la parada (p. ej. Rondo Daszyńskiego o 3044)",
-            "manual": "Conozco los números: los introduciré yo"
-          }
-        },
         "reconfigure": {
           "title": "Tiempo a pie hasta {stop}",
           "description": "Indica cuántos minutos tardas en llegar a pie a la parada. El sensor omitirá las salidas a las que no puedas llegar en ese tiempo. Introduce 0 para no tener en cuenta el tiempo a pie.",
           "data": {
             "walking_time": "Tiempo a pie (minutos)",
             "remap": "Volver a buscar esta parada en Transitous"
-          }
-        },
-        "manual": {
-          "title": "Añadir una parada de la línea {line}",
-          "description": "Indica el ID de la parada y el número del punto de parada para la línea {line}. La nueva parada utilizará las credenciales guardadas para esta línea.",
-          "data": {
-            "busstop_id": "ID de la parada (p. ej. 3044)",
-            "busstop_nr": "Número del punto de parada (p. ej. 02)"
-          }
-        },
-        "pole": {
-          "title": "¿En qué dirección?",
-          "description": "La línea {line} para en {stop} en más de un poste. Cada poste muestra la dirección en la que la línea sale de él; su número también está en el cartel.",
-          "data": {
-            "pole": "Poste"
-          }
-        },
-        "pick": {
-          "title": "¿Qué parada?",
-          "description": "Estas paradas coinciden con «{query}».",
-          "data": {
-            "stop": "Parada"
           }
         },
         "search": {
@@ -440,48 +131,14 @@
         }
       },
       "error": {
-        "invalid_stop_number": "El número del punto de parada debe tener dos dígitos (p. ej. «01»).",
-        "invalid_api_key": "La clave API o el token no es válido. Comprueba que lo hayas copiado completo del portal de datos abiertos de la ciudad de Varsovia.",
-        "api_connection_error": "Error de conexión con la API de la ciudad de Varsovia.",
-        "line_not_found": "No se ha encontrado la línea indicada en este punto de parada.",
-        "no_departures": "Hoy no hay salidas programadas de esta línea en la parada seleccionada.",
-        "no_valid_times": "La API no devolvió ninguna hora de salida válida.",
-        "unknown": "Se ha producido un error desconocido.",
-        "invalid_token_or_unavailable": "La API de la ciudad de Varsovia no aceptó el token o no está disponible en este momento. Comprueba el token e inténtalo de nuevo más tarde.",
-        "invalid_stop_id": "El ID de la parada solo puede contener dígitos (p. ej. «3044»).",
-        "cannot_load_stops": "No se pudo cargar la lista de paradas, así que introduce los números tú mismo (y revisa tu clave o token si sigue fallando).",
-        "old_api_retired": "La API antigua de la ciudad de Varsovia ya no funciona. Consigue un token en dane.um.warszawa.pl/pl/key-api e introdúcelo en lugar de la clave antigua.",
-        "choose_a_stop": "Elige una parada o marca «Conozco los números».",
         "no_stop_found": "No se encontraron paradas. Prueba con otra parte del nombre.",
-        "too_many_matches": "Coinciden demasiadas paradas. Escribe un poco más del nombre.",
         "no_match": "No hay salidas que coincidan. Comprueba el nombre y el número de la parada o elige otra.",
         "transitous_unavailable": "No se ha podido confirmar la parada en Transitous. Inténtalo más tarde."
       },
       "abort": {
         "already_configured": "La línea seleccionada ya está configurada para este punto de parada.",
-        "unknown": "Se ha producido un error desconocido.",
         "reconfigure_successful": "Se han guardado los ajustes de la parada."
       }
-    }
-  },
-  "exceptions": {
-    "city_timeout": {
-      "message": "El servicio de datos abiertos del Ayuntamiento de Varsovia no respondió a tiempo. Home Assistant lo intentará de nuevo."
-    },
-    "city_not_ready": {
-      "message": "El servicio de datos abiertos del Ayuntamiento de Varsovia no responde correctamente en este momento: {error}. Home Assistant lo intentará de nuevo."
-    },
-    "city_rejected": {
-      "message": "El servicio de datos abiertos del Ayuntamiento de Varsovia rechazó la solicitud: {error}. Si se trata de la clave, revisa tu clave API o token."
-    },
-    "city_swapping": {
-      "message": "El servicio de datos abiertos del Ayuntamiento de Varsovia está cambiando sus horarios al nuevo día (hacia las 02:10–03:05). La integración volverá a preguntar después de las 03:05."
-    },
-    "no_cached_timetable": {
-      "message": "No se pudo descargar el horario y no hay otro guardado anterior al que recurrir."
-    },
-    "fetch_failed": {
-      "message": "Algo salió mal al descargar el horario: {error}"
     }
   }
 }

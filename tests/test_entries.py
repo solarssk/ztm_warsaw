@@ -10,7 +10,6 @@ from custom_components.ztm_warsaw.entries import (
     StopUnit,
     _entry_values,
     _first_nonempty,
-    entry_api_key,
     is_line_entry,
     line_of,
     runtimes,
@@ -54,7 +53,7 @@ def test_the_first_spelling_with_a_value_wins_and_is_trimmed(merged, expected):
 def test_a_1_1_x_entry_is_one_stop_with_the_options_overriding_the_data():
     entry = _entry(data=V1, options={"line": "N25"})
     assert _entry_values(entry) == (KEY, "7009", "01", "N25")
-    assert stop_units(entry) == [StopUnit("entry-1", None, KEY, "7009", "01", "N25")]
+    assert stop_units(entry) == [StopUnit("entry-1", None, "7009", "01", "N25")]
     assert stop_units(entry)[0].ref == "entry-1"
     assert stop_keys(entry) == {("7009", "01", "N25")}
     assert not is_line_entry(entry)
@@ -97,7 +96,6 @@ def test_a_line_entry_lists_the_stops_that_are_complete_and_only_stops():
     )
     assert is_line_entry(entry)
     assert line_of(entry) == "525"
-    assert entry_api_key(entry) == KEY
     assert [(u.subentry_id, u.stop_id, u.stop_nr, u.line, u.ref) for u in stop_units(entry)] == [
         ("s1", "7009", "01", "525", "s1"),
         ("s2", "7013", "01", "525", "s2"),
@@ -105,17 +103,17 @@ def test_a_line_entry_lists_the_stops_that_are_complete_and_only_stops():
     assert stop_keys(entry) == {("7009", "01", "525"), ("7013", "01", "525")}
 
 
-@pytest.mark.parametrize("data", [{"line": "525"}, {"api_key": KEY}, {}])
-def test_a_line_entry_without_its_key_or_its_line_runs_nothing(data):
+@pytest.mark.parametrize("data", [{"api_key": KEY}, {}])
+def test_a_line_entry_without_its_line_runs_nothing(data):
     entry = _entry(version=2, data=data, subentries={"s1": _stop(busstop_id=7009, busstop_nr="01")})
     assert stop_units(entry) == []
     assert stop_keys(entry) == set()
 
 
-def test_a_line_entry_with_no_stop_left_runs_nothing_but_keeps_its_key_and_line():
+def test_a_line_entry_with_no_stop_left_runs_nothing_but_keeps_its_line():
     entry = _entry(version=2, data={"api_key": KEY, "line": "525"})
     assert stop_units(entry) == []
-    assert (entry_api_key(entry), line_of(entry)) == (KEY, "525")
+    assert line_of(entry) == "525"
 
 
 @pytest.mark.parametrize(
@@ -140,7 +138,6 @@ def test_the_running_stops_of_an_entry_whatever_shape_they_are_kept_in(stored, e
 def test_an_entry_whose_data_and_options_are_not_mappings_is_read_as_empty_not_a_crash(version, data):
     entry = SimpleNamespace(entry_id="entry-1", version=version, data=data, options=data, subentries={})
     assert stop_units(entry) == []
-    assert entry_api_key(entry) is None
     assert line_of(entry) is None
     assert _entry_values(entry, log=False) is None
 

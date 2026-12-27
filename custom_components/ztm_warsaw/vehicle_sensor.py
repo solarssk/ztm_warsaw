@@ -1,7 +1,6 @@
 """How far the vehicle of the next departure is from the stop, in metres: a sensor, for automations ("the bus is 500 m away").
 
 Transitous uses the exact trip instance from the timetable and zbiorkom.live.
-The legacy adapter uses a city brigade. The sensor never reports coordinates.
 """
 
 from __future__ import annotations
@@ -18,15 +17,13 @@ from .const import GPS_ATTRIBUTION
 from .gps import GPSFeed
 from .coordinator import ZTMStopCoordinator
 from .entity import ZtmStopEntity, stop_place
-from .vehicles import MAX_AGE, WANTED_WITHIN, Vehicle, VehicleFeed, distance_m
+from .vehicles import MAX_AGE, WANTED_WITHIN, Vehicle, distance_m
 
 # What ``Status`` can say (the attribute is for a card or a template, in English like the other attributes).
 TRACKING = "tracking"
-NO_BRIGADE = "no_brigade"  # the departure does not say which brigade makes it, so no vehicle can be found
-NO_VEHICLE = "no_vehicle"  # the vehicle has not started the line yet, or the City does not report it
+NO_VEHICLE = "no_vehicle"  # the vehicle has not started the line yet, or the feed does not report it
 OLD_POSITION = "old_position"
 TOO_EARLY = "too_early"  # the next departure is not near yet, so nothing is asked
-CITY_UNAVAILABLE = "city_unavailable"
 NO_TIMETABLE = "no_timetable"
 
 
@@ -39,13 +36,12 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
     # keep long-term statistics for it (and list them under Statistics when the sensor is removed or excluded from the recorder).
     _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: ZTMStopCoordinator, feed: VehicleFeed | GPSFeed):
+    def __init__(self, coordinator: ZTMStopCoordinator, feed: GPSFeed):
         """Name the sensor after its stop and put it on the device of that stop."""
         line, stop_id, stop_nr = coordinator.line, coordinator.stop_id, coordinator.stop_nr
         super().__init__(coordinator, line, stop_nr)
         self._feed = feed
-        if isinstance(feed, GPSFeed):
-            self._attr_attribution = GPS_ATTRIBUTION
+        self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"line_{line}_from_{stop_id}_{stop_nr}_vehicle_distance"
         self._attr_translation_key = "vehicle_distance"  # its icon is in icons.json
 
@@ -79,12 +75,12 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
 
     def _key(self, departure: Any) -> str | None:
         """A missing trip identifier must never fall back to a placeholder brigade."""
-        key: str | None = departure.trip_id if isinstance(self._feed, GPSFeed) else departure.brygada
+        key: str | None = departure.trip_id
         return key
 
     def _wanted_line(self) -> str | None:
         """The line to look for while the next departure is near (counted from when the user has to leave), else None
-        (then nothing is asked of the City)."""
+        (then nothing is asked of the feed)."""
         departure = self._next_departure()
         if departure is None or not self._key(departure) or departure.moment - dt_util.utcnow() > WANTED_WITHIN + self._walk():
             return None
@@ -108,13 +104,13 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
         if departure is None:
             return NO_TIMETABLE
         if not self._key(departure):
-            return "no_trip" if isinstance(self._feed, GPSFeed) else NO_BRIGADE
+            return "no_trip"
         if self._wanted_line() is None:
             return TOO_EARLY
         if self._shown() is not None:
             return TRACKING
         if self._feed.failed:
-            return "gps_unavailable" if isinstance(self._feed, GPSFeed) else CITY_UNAVAILABLE
+            return "gps_unavailable"
         return OLD_POSITION if self._vehicle() is not None else NO_VEHICLE
 
     @property

@@ -32,7 +32,6 @@ async def install(hass):
     flow = hass.config_entries.flow
     with (
         patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond) as requests,
-        patch("custom_components.ztm_warsaw.ZTMStopClient") as old,
     ):
         result = await flow.async_init("ztm_warsaw", context={"source": "user"})
         assert result["step_id"] == "search", result
@@ -44,7 +43,6 @@ async def install(hass):
         await hass.async_block_till_done()
         assert result["type"] == "create_entry", result
         assert requests.await_count == 4
-        old.assert_not_called()
         entry = result["result"]
         assert entry.data["api_key"] == ""
         (stop,) = entry.subentries.values()

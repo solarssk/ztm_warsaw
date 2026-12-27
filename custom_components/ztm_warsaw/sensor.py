@@ -8,7 +8,6 @@ state only when it changed. The names of the attributes are part of the public c
 import logging
 from typing import Any
 from datetime import datetime, timedelta
-from urllib.parse import quote
 from homeassistant.util import dt as dt_util
 from homeassistant.util.dt import as_local
 
@@ -24,18 +23,15 @@ from homeassistant.const import ATTR_ATTRIBUTION
 from homeassistant.const import EntityCategory
 
 from . import const
-from .timetable import TransitousSource
-from .const import CONF_ATTRIBUTION, CONF_SHOW_VEHICLES, DOMAIN, NEXT_DEPARTURES
+from .const import DOMAIN, NEXT_DEPARTURES
 from .coordinator import ZTMStopCoordinator
 from .entries import runtimes
-from .entity import ZtmStopEntity, timetable_url as _timetable_url
+from .entity import ZtmStopEntity
 from .runtime import ZtmConfigEntry
 from .vehicle_sensor import ZTMVehicleDistanceSensor
 from .gps import gps_feed
-from .vehicles import feed_for
-from .models import ZTMDepartureDataReading, WARSAW, in_swap_window, next_swap_boundary, next_warsaw_midnight
+from .models import ZTMDepartureDataReading, WARSAW, next_warsaw_midnight
 
-FULL_TIMETABLE = "Line, Full Timetable"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,7 +39,7 @@ PARALLEL_UPDATES = 0  # the entities only read what their coordinator fetched: n
 
 def _attribution() -> str:
     """Credit the provider responsible for the displayed departures."""
-    return const.TRANSITOUS_ATTRIBUTION if const.TRANSITOUS_ONLY else CONF_ATTRIBUTION
+    return const.TRANSITOUS_ATTRIBUTION
 
 
 def _friendly_day(dt: datetime, now: datetime) -> str:
@@ -63,10 +59,9 @@ def _friendly_day(dt: datetime, now: datetime) -> str:
 
 NOT_AVAILABLE = "Not available"
 TIMEZONE = "Europe/Warsaw"
-# Attribute name -> key of the stop's record in the stops catalogue
+# Attribute name -> key of the stop metadata
 _STOP_ATTRIBUTES = {
     "Stop, Name": "nazwa_zespolu",
-    "Stop, Street ID": "id_ulicy",
     "Stop, Latitude": "szer_geo",
     "Stop, Longitude": "dlug_geo",
 }
@@ -78,19 +73,15 @@ def _stop_attributes(stop_info: dict[str, Any]) -> dict[str, Any]:
     return {name: stop_info.get(key, NOT_AVAILABLE) for name, key in _STOP_ATTRIBUTES.items()}
 
 
-def _departure_attrs(label: str, dep: ZTMDepartureDataReading, day: str, time_str: str | None = None, *, transitous: bool = False) -> dict[str, Any]:
+def _departure_attrs(label: str, dep: ZTMDepartureDataReading, day: str, time_str: str | None = None) -> dict[str, Any]:
     """The attributes of one departure under ``label`` ("Upcoming" or "Next 1" ...)."""
     attrs = {f"{label}, Headsign": getattr(dep, "kierunek", NOT_AVAILABLE), f"{label}, Departure Day": day}
     if time_str is not None:
         attrs[f"{label}, Departure Time"] = time_str
-    if transitous:
-        if dep.route_id:
-            attrs[f"{label}, Transitous Route ID"] = dep.route_id
-        if dep.wheelchair_confirmed:
-            attrs[f"{label}, Wheelchair Accessible"] = True
-    else:
-        attrs[f"{label}, Route ID"] = getattr(dep, "trasa", NOT_AVAILABLE)
-        attrs[f"{label}, Brigade"] = getattr(dep, "brygada", NOT_AVAILABLE)
+    if dep.route_id:
+        attrs[f"{label}, Transitous Route ID"] = dep.route_id
+    if dep.wheelchair_confirmed:
+        attrs[f"{label}, Wheelchair Accessible"] = True
     return attrs
 
 
@@ -112,7 +103,6 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
             "Line, Number": self._line,
             "Line, Type": get_line_type(self._line),
             "Line, Timezone": TIMEZONE,
-            FULL_TIMETABLE: f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(self._line))}",
             "Stop, ID": self._stop_id,
             "Stop, Number": self._stop_number,
         }
@@ -121,8 +111,6 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._no_service_attrs = {
             "Upcoming, Headsign": "No service",
             "Upcoming, Departure Day": NOT_AVAILABLE,
-            "Upcoming, Route ID": NOT_AVAILABLE,
-            "Upcoming, Brigade": NOT_AVAILABLE,
         }
         
         # Initialize attributes and state
@@ -135,11 +123,6 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
 
     def _source_attributes(self, current: ZTMDepartureDataReading | None = None) -> None:
         """Suppress retired city-only fields without changing the legacy stop identity."""
-        if not isinstance(self.coordinator.client, TransitousSource):
-            return
-        for key in ("Stop, Street ID", "Stop, Direction", "Stop, Effective From",
-                    "Upcoming, Route ID", "Upcoming, Brigade", FULL_TIMETABLE, "Note"):
-            self._attributes.pop(key, None)
         self._attributes["Timetable, Provider"] = "Transitous"
         if ident := self._get_stop_info().get("boarding_id"):
             self._attributes["Stop, Transitous ID"] = ident
@@ -177,13 +160,12 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         return {k: v for k, v in attributes.items() if v is not None}
 
     def _timetable_span(self) -> dict[str, str]:
-        """The first and the last departure of the timetable the City gave (the whole service day, the past ones too), as Warsaw
+        """The first and the last departure of the timetable Transitous gave (the whole service day, the past ones too), as Warsaw
         times (as the timetable and the other times of the sensor are, whatever zone Home Assistant has): with them a card can say "the last bus left at 23:41" when the sensor has no next departure. Nothing without a timetable."""
         data = self.coordinator.data if self.coordinator else None
         times = [d.dt for d in getattr(data, "departures", None) or [] if getattr(d, "dt", None)]
-        if self.coordinator and isinstance(self.coordinator.client, TransitousSource):
-            today = dt_util.utcnow().astimezone(WARSAW).date()
-            times = [stamp for stamp in times if stamp.astimezone(WARSAW).date() == today]
+        today = dt_util.utcnow().astimezone(WARSAW).date()
+        times = [stamp for stamp in times if stamp.astimezone(WARSAW).date() == today]
         if not times:
             return {}
         return {
@@ -271,17 +253,16 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._attributes["Stop, Timezone"] = TIMEZONE
         self._attributes[ATTR_ATTRIBUTION] = _attribution()
         self._add_walking_time()
-        self._attributes.update(_departure_attrs("Upcoming", current, _friendly_day(current.moment, now), transitous=isinstance(self.coordinator.client, TransitousSource)))
+        self._attributes.update(_departure_attrs("Upcoming", current, _friendly_day(current.moment, now)))
         self._source_attributes(current)
 
         # Add information about next departures
         for seq, dep in enumerate(future_departures[1:self._max_departures + 1], start=1):
             try:
-                if isinstance(self.coordinator.client, TransitousSource):
-                    self._attributes[f"Next {seq}, Departure Timestamp"] = dep.moment.isoformat()
+                self._attributes[f"Next {seq}, Departure Timestamp"] = dep.moment.isoformat()
                 local_dt = dep.moment.astimezone(WARSAW)
                 self._attributes.update(
-                    _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"), transitous=isinstance(self.coordinator.client, TransitousSource))
+                    _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"))
                 )
             except Exception as e:
                 _LOGGER.warning("Failed to process departure %d for %s: %s", seq, self.entity_id, e)
@@ -297,18 +278,13 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         self._cancel_scheduled_update()
 
         self._attributes = dict(self._base_attrs)
-        self._attributes[FULL_TIMETABLE] = _timetable_url(self._line)
 
         stop_info = self._get_stop_info()
         self._attributes.update(_stop_attributes(stop_info))
-        if not stop_info:
-            self._attributes["Stop, Direction"] = NOT_AVAILABLE
-            self._attributes["Stop, Effective From"] = NOT_AVAILABLE
         self._attributes["Stop, Timezone"] = TIMEZONE
 
         # Only set no service attributes (do not set Upcoming..., Next..., etc.)
         self._attributes.update(self._no_service_attrs)
-        self._attributes["Note"] = "No upcoming schedule available. Please verify on wtp.waw.pl or call 19115."
         self._attributes[ATTR_ATTRIBUTION] = _attribution()
         self._add_walking_time()  # also when every departure left is sooner than the walking time
         self._source_attributes()
@@ -415,7 +391,7 @@ class ZTMNextDepartureSensor(ZtmStopEntity, SensorEntity):
         """The headsign, the day, the route and the brigade of the departure (nothing without one)."""
         if self._departure is None:
             return {ATTR_ATTRIBUTION: _attribution()}
-        attrs = _departure_attrs("", self._departure, _friendly_day(self._departure.moment, dt_util.utcnow()), transitous=isinstance(self.coordinator.client, TransitousSource))
+        attrs = _departure_attrs("", self._departure, _friendly_day(self._departure.moment, dt_util.utcnow()))
         attrs = {name.removeprefix(", "): value for name, value in attrs.items()}  # "Headsign", "Departure Day" ...
         attrs[ATTR_ATTRIBUTION] = _attribution()
         return attrs
@@ -462,20 +438,18 @@ class ZTMNextDepartureSensor(ZtmStopEntity, SensorEntity):
 
 
 STATUSES = [
-    "old_api",  # the key is one of the City's old API, which is gone: it has to be replaced with a token
     "running",  # there is a departure to catch
     "cannot_catch",  # departures are left, but all are sooner than the walking time
     "after_last_departure",  # the last departure of the day has gone
-    "no_service_today",  # the City says the line does not run today
-    "city_updating",  # the City swaps its timetables (about 02:10 to 03:05)
+    "no_service_today",  # Transitous says the line does not run today
     "waiting",  # no timetable of today yet
-    "city_error",  # the City answered, but not with a timetable (a rejected key, an unknown stop or line)
+    "city_error",  # keep the public status used by existing automations
 ]
 
 
 class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
     """What is going on with a stop, in words (translated): the state of the main sensor says only "unknown" after the last
-    departure, and a person needs to know whether the bus has gone, the line does not run today or the City did not answer.
+    departure, and a person needs to know whether the bus has gone, the line does not run today or Transitous did not answer.
     It is available also when the timetable is not, because explaining that is its job."""
 
     _attr_device_class = SensorDeviceClass.ENUM
@@ -519,39 +493,20 @@ class ZTMStatusSensor(ZtmStopEntity, SensorEntity):
     def _compute(self, now: datetime) -> str:
         """The status at ``now`` from what the coordinator holds."""
         coordinator = self.coordinator
-        if coordinator.client.retired:
-            return "old_api"
         if coordinator.api_error:
             return "city_error"
         walk = timedelta(minutes=coordinator.walking_minutes)
-        if isinstance(coordinator.client, TransitousSource):
-            return self._today(now, walk)
-        if coordinator.upcoming(now + walk):
-            return "running"
-        if coordinator.upcoming(now):
-            return "cannot_catch"
-        if in_swap_window(now):
-            return "city_updating"
-        data = coordinator.data
-        if data is None or not coordinator.is_fresh(now):
-            return "waiting"
-        if not [d for d in data.departures if d.dt]:
-            return "no_service_today"
-        return "after_last_departure"
+        return self._today(now, walk)
 
     def _refresh(self) -> None:
-        """Work out the status and wake up at the next moment it can change: a departure that can no longer be caught, or one that
-        leaves, or the start or the end of the City's update of its timetables (when *the City is updating* is shown)."""
+        """Recompute at boarding cutoffs, departures and midnight."""
         now = dt_util.utcnow()
         self._status = self._compute(now)
         self._cancel_wakeup()
         walk = timedelta(minutes=self.coordinator.walking_minutes)
         moments = [d.moment - walk for d in self.coordinator.upcoming(now + walk)] + [d.moment for d in self.coordinator.upcoming(now)]
         moments = [m for m in moments if m > now]
-        if isinstance(self.coordinator.client, TransitousSource):
-            moments.append(next_warsaw_midnight(now))
-        else:
-            moments.append(next_swap_boundary(now))
+        moments.append(next_warsaw_midnight(now))
         self._scheduled_unsub = async_track_point_in_time(self.hass, self._wake_up, min(moments))
 
     def _cancel_wakeup(self) -> None:
@@ -615,9 +570,8 @@ def _retire_distance_sensors(hass: HomeAssistant, config_entry: ZtmConfigEntry) 
 
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
-    """Set up the ZTM sensors of a config entry: those of every stop it runs, and with a token and *Show the vehicles of this line on the
-    map* ticked, the distance of the vehicle of the next departure of each stop (a line that does not show its vehicles has none)."""
-    option = const.CONF_GPS_DISTANCE if const.TRANSITOUS_ONLY else CONF_SHOW_VEHICLES
+    """Create stop sensors and optionally a separate distance sensor."""
+    option = const.CONF_GPS_DISTANCE
     shows_vehicles = bool(config_entry.options.get(option, False))
     if shows_vehicles:
         _enable_distance_sensors(hass, config_entry)
@@ -647,10 +601,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
                 for position in range(1, NEXT_DEPARTURES + 1)
             ]
             status = ZTMStatusSensor(coordinator, line, stop_id, stop_number)
-            client = runtime["client"]
             distance = []
-            if shows_vehicles and (isinstance(client, TransitousSource) or client.uses_token):
-                feed = gps_feed(hass) if isinstance(client, TransitousSource) else feed_for(hass, client)
+            if shows_vehicles:
+                feed = gps_feed(hass)
                 distance.append(ZTMVehicleDistanceSensor(coordinator, feed))
             async_add_entities([entity, status, diag_sensor, *following, *distance], config_subentry_id=subentry_id)
 

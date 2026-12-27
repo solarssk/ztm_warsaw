@@ -352,7 +352,7 @@ def test_map_must_drop_the_trip_link_when_a_second_vehicle_claims_it(runtime):
     hass, feed, _ = runtime
     vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
     vehicle = replace(vehicle, brigade="01A")
-    plan = geo_location.Planned("Test", None, None, None, None)
+    plan = geo_location.Planned("Test", None, None)
     pins = geo_location.LineVehicles(hass, "151", feed, MagicMock(), lambda _: plan)
     feed._positions = (vehicle,)
     pins._update()
@@ -414,11 +414,11 @@ def test_exact_trip_keeps_direction_on_long_routes_and_changes_at_turnaround(mon
     assert geo_location._nearest_departure(coordinator, TRIP, NOW) == (timedelta(minutes=55), reading)
     assert geo_location._nearest_departure(coordinator, "other", NOW) is None
     vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
-    assert distant == geo_location.Planned("Test A", None, None, None, None)
+    assert distant == geo_location.Planned("Test A", None, None)
     pin = geo_location.VehiclePin(None, "151", vehicle, distant)
     assert pin.extra_state_attributes["Direction"] == "Test A"
     assert {"Scheduled at", "Scheduled departure"}.isdisjoint(pin.extra_state_attributes)
-    plan = geo_location.Planned("Test A", None, None, "Test", "12:55")
+    plan = geo_location.Planned("Test A", "Test", "12:55")
     assert pin._full_name == "Vehicle TEST → Test A"
     pin.move(replace(vehicle, brigade="012"), plan)
     assert pin._full_name == "Brigade 012 → Test A"
@@ -472,3 +472,28 @@ def test_fleet_group_scopes_device_lookup_to_the_line_entry(monkeypatch):
     lookup.return_value = [stop]
     assert geo_location._fleet_group(None, entry, "151") == "fleet"
     devices.async_update_device.assert_not_called()
+
+
+def test_closest_stop_and_motion_across_observations(monkeypatch):
+    first = MagicMock(stop_nr="01", stop_id="1234")
+    first.data.stop_info = {"nazwa_zespolu": "Test"}
+    row = ZTMDepartureDataReading(kierunek="East", trip_id=TRIP, dt=NOW)
+    first.known.return_value = [row, replace(row, dt=NOW + timedelta(minutes=3))]
+    other = MagicMock()
+    other.known.return_value = []
+    monkeypatch.setattr(geo_location.dt_util, "utcnow", lambda: NOW)
+    entry = SimpleNamespace(runtime_data={"units": {"a": {"coordinator": first}, "b": {"coordinator": other}}})
+    assert geo_location.planned_of(entry, "absent") is None
+    plan = geo_location.planned_of(entry, TRIP)
+    assert plan.stop == "Test 01"
+    vehicle = wire.parse(_header() + _event(), {"151"}, STAMP).positions[0]
+    pin = geo_location.VehiclePin(None, "151", vehicle, plan)
+    pin.move(replace(vehicle, moment=NOW + timedelta(seconds=1)))
+    assert pin._speed is None
+    pin.move(replace(vehicle, moment=NOW + timedelta(seconds=31), latitude=vehicle.latitude + 0.001))
+    assert pin._course == 0 and pin._speed == 13
+    pin.move(replace(vehicle, moment=NOW + timedelta(seconds=32), latitude=vehicle.latitude + 1))
+    assert pin._speed == 13
+    pins = geo_location.LineVehicles(MagicMock(), "151", MagicMock(), MagicMock())
+    pins.stop()
+    pins.stop()

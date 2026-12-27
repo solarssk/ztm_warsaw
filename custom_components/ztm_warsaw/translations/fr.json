@@ -2,118 +2,6 @@
   "title": "Transports publics de Varsovie",
   "config": {
     "step": {
-      "user": {
-        "description": "Saisissez votre clé API ou jeton. Vous choisirez ensuite l’arrêt, la direction dans laquelle vous voyagez et la ligne.",
-        "data": {
-          "api_key": "Clé API ou jeton du portail de données ouvertes de la ville de Varsovie",
-          "manual": "Je connais les numéros : je les saisis moi-même"
-        }
-      },
-      "user_existing": {
-        "description": "Une ligne est déjà configurée avec un jeton ({tokens}). Utilisez-le ou collez-en un autre. Vous choisirez ensuite l’arrêt, la direction dans laquelle vous voyagez et la ligne.",
-        "menu_options": {
-          "use_token": "Utiliser le jeton déjà utilisé",
-          "paste_token": "Coller un autre jeton"
-        }
-      },
-      "use_token": {
-        "title": "Quel jeton ?",
-        "description": "Plus d’un jeton est utilisé. Choisissez-en un : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-        "data": {
-          "token": "Jeton"
-        }
-      },
-      "stop": {
-        "title": "Quel arrêt ?",
-        "description": "Saisissez une partie du nom de l’arrêt (ou son ID).",
-        "data": {
-          "query": "Nom ou ID de l’arrêt (p. ex. Rondo Daszyńskiego ou 3044)",
-          "manual": "Je connais les numéros : je les saisis moi-même"
-        }
-      },
-      "pick": {
-        "title": "Quel arrêt ?",
-        "description": "Ces arrêts correspondent à « {query} ».",
-        "data": {
-          "stop": "Arrêt"
-        }
-      },
-      "pole": {
-        "title": "Dans quelle direction ?",
-        "description": "L’arrêt {stop} a plus d’un poteau avec des lignes. Chaque poteau indique où l’on va, et son numéro est aussi sur la plaque.",
-        "data": {
-          "pole": "Poteau"
-        }
-      },
-      "line": {
-        "title": "Quelle ligne ?",
-        "description": "Les lignes qui s’arrêtent aujourd’hui à {stop}.",
-        "data": {
-          "line": "Ligne",
-          "show_vehicles": "Afficher les véhicules de cette ligne sur la carte"
-        }
-      },
-      "reauth_confirm": {
-        "description": "L’API de la ville de Varsovie rejette la clé API ou le jeton enregistré. Saisissez une nouvelle clé ou un nouveau jeton provenant du portail de données ouvertes. Les réglages de la ligne et des arrêts seront conservés.",
-        "data": {
-          "api_key": "Clé API ou jeton du portail de données ouvertes de la ville de Varsovie",
-          "all_lines": "L’utiliser pour chaque ligne qui a encore une ancienne clé"
-        }
-      },
-      "reconfigure": {
-        "title": "Transports publics de Varsovie",
-        "description": "**Cette configuration utilise l’ancienne API de la ville de Varsovie ({current}).**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nPour passer à la nouvelle API :\n\n1. Obtenez un jeton sur [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Collez-le dans le champ ci-dessous.\n\nLes réglages de la ligne et des arrêts seront conservés.",
-        "data": {
-          "api_key": "Clé API ou jeton",
-          "all_lines": "L’utiliser pour chaque ligne qui a encore une ancienne clé"
-        }
-      },
-      "reconfigure_token": {
-        "title": "Transports publics de Varsovie",
-        "description": "**Modifiez votre jeton d’accès à l’API.**\n\nSi votre jeton actuel a expiré ou si vous souhaitez le remplacer, collez un nouveau jeton provenant de [dane.um.warszawa.pl/pl/key‑api]({portal}).\n\nLes réglages de la ligne et des arrêts seront conservés.",
-        "data": {
-          "api_key": "Jeton"
-        }
-      },
-      "manual": {
-        "description": "Indiquez la ligne et l’arrêt dont vous souhaitez afficher les départs. Vous trouverez des instructions détaillées dans la documentation sur GitHub.",
-        "data": {
-          "api_key": "Clé API ou jeton du portail de données ouvertes de la ville de Varsovie",
-          "busstop_id": "ID de l’arrêt (p. ex. 3044)",
-          "busstop_nr": "Numéro du point d’arrêt (p. ex. 02)",
-          "line": "Numéro de la ligne (p. ex. N31)"
-        }
-      },
-      "reauth_menu": {
-        "title": "Ancienne clé API",
-        "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie, qui ne fonctionne plus.**\n\nChoisissez comment la remplacer par un jeton. Vous en obtenez un sur [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reauth_confirm": "Coller un jeton",
-          "reauth_reuse": "Utiliser le jeton déjà saisi pour une autre ligne"
-        }
-      },
-      "reconfigure_menu": {
-        "title": "Ancienne clé API",
-        "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie, qui ne fonctionne plus.**\n\nChoisissez comment la remplacer par un jeton. Vous en obtenez un sur [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reconfigure_form": "Coller un jeton",
-          "reconfigure_reuse": "Utiliser le jeton déjà saisi pour une autre ligne"
-        }
-      },
-      "reauth_reuse": {
-        "title": "Utiliser le jeton d’une autre ligne",
-        "description": "Plusieurs jetons sont utilisés. Choisissez celui que la ligne {line} doit utiliser : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-        "data": {
-          "token": "Jeton"
-        }
-      },
-      "reconfigure_reuse": {
-        "title": "Utiliser le jeton d’une autre ligne",
-        "description": "Plusieurs jetons sont utilisés. Choisissez celui que la ligne {line} doit utiliser : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-        "data": {
-          "token": "Jeton"
-        }
-      },
       "search": {
         "title": "Rechercher un arrêt ou une gare",
         "description": "Recherchez un nom, puis choisissez le point de départ et la ligne. Pour le train, recherchez SKM, Koleje Mazowieckie (R ou RE) ou WKD. Aucune clé API n’est requise.",
@@ -133,32 +21,15 @@
       }
     },
     "error": {
-      "invalid_stop_number": "Le numéro du point d’arrêt doit comporter deux chiffres (p. ex. « 01 »).",
-      "invalid_api_key": "La clé API ou le jeton n’est pas valide. Vérifiez que vous avez copié l’intégralité de la clé ou du jeton depuis le portail de données ouvertes de la ville de Varsovie.",
-      "api_connection_error": "Erreur de connexion avec l’API de la ville de Varsovie.",
-      "line_not_found": "La ligne indiquée est introuvable à ce point d’arrêt.",
-      "no_departures": "Aucun départ n’est prévu aujourd’hui pour cette ligne à l’arrêt sélectionné.",
-      "no_valid_times": "L’API n’a renvoyé aucune heure de départ valide.",
-      "unknown": "Une erreur inconnue s’est produite.",
-      "invalid_token_or_unavailable": "L’API de la ville de Varsovie n’a pas accepté le jeton, ou elle est indisponible pour le moment. Vérifiez le jeton et réessayez plus tard.",
-      "invalid_stop_id": "L’identifiant de l’arrêt ne doit contenir que des chiffres (p. ex. « 3044 »).",
-      "cannot_load_stops": "La liste des arrêts n’a pas pu être chargée, saisissez donc les numéros vous-même (et vérifiez votre clé ou jeton si cela persiste).",
-      "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé.",
-      "no_lines": "Aucune ligne ne s’arrête aujourd’hui à cet arrêt. Choisissez-en un autre.",
-      "cannot_load_lines": "Les lignes de cet arrêt n’ont pas pu être chargées. Réessayez ou revenez en arrière et saisissez les numéros vous-même.",
       "no_stop_found": "Aucun arrêt trouvé. Essayez une autre partie du nom.",
-      "too_many_matches": "Trop d’arrêts correspondent. Tapez un peu plus du nom.",
       "no_match": "Aucun départ ne correspond à votre recherche. Vérifiez le nom et le numéro de l’arrêt ou choisissez-en un autre.",
       "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."
     },
     "abort": {
       "reauth_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
-      "unknown": "Une erreur inconnue s’est produite.",
       "already_configured": "La ligne sélectionnée est déjà configurée pour ce point d’arrêt.",
       "stop_added_transitous": "L’arrêt a été ajouté à la ligne existante.",
-      "stop_added": "L’arrêt a été ajouté à la configuration existante de la ligne. Il utilisera les identifiants d’accès enregistrés pour cette ligne. Pour les modifier, choisissez **Configurer**.",
       "reconfigure_successful": "Les nouveaux identifiants d’accès ont été enregistrés et la configuration a été rechargée.",
-      "reuse_rejected": "La ville n’a pas accepté ce jeton pour cette ligne. Collez plutôt un jeton.",
       "manage_stops": "Dans les paramètres de l’arrêt, vous pouvez modifier le temps de marche ou rechercher à nouveau l’arrêt. Aucune clé d’API n’est nécessaire."
     }
   },
@@ -171,53 +42,7 @@
           "gps_map": "Afficher les véhicules de cette ligne sur la carte",
           "gps_distance": "Afficher la distance entre le véhicule et l’arrêt"
         }
-      },
-      "init": {
-        "title": "Transports publics de Varsovie",
-        "description": "**Cette configuration utilise l’ancienne API de la ville de Varsovie ({current}).**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nPour passer à la nouvelle API :\n\n1. Obtenez un jeton sur [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Collez-le dans le champ ci-dessous.\n\nLes réglages de la ligne et des arrêts seront conservés.",
-        "data": {
-          "api_key": "Clé API ou jeton",
-          "all_lines": "L’utiliser pour chaque ligne qui a encore une ancienne clé"
-        }
-      },
-      "token": {
-        "title": "Transports publics de Varsovie",
-        "description": "**Changez votre jeton d’accès à l’API ou choisissez ce que la ligne affiche sur la carte.**\n\nPour remplacer le jeton, collez-en un nouveau depuis [dane.um.warszawa.pl/pl/key‑api]({portal}). Laissez le champ vide pour garder le jeton actuel.\n\nLes réglages de la ligne et des arrêts sont conservés.",
-        "data": {
-          "api_key": "Jeton (laissez vide pour garder l’actuel)",
-          "show_vehicles": "Afficher les véhicules de cette ligne sur la carte"
-        }
-      },
-      "menu": {
-        "title": "Ancienne clé API",
-        "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie, qui ne fonctionne plus.**\n\nChoisissez comment la remplacer par un jeton. Vous en obtenez un sur [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "paste": "Coller un jeton",
-          "reuse": "Utiliser le jeton déjà saisi pour une autre ligne"
-        }
-      },
-      "reuse": {
-        "title": "Utiliser le jeton d’une autre ligne",
-        "description": "Plusieurs jetons sont utilisés. Choisissez celui que la ligne {line} doit utiliser : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-        "data": {
-          "token": "Jeton"
-        }
       }
-    },
-    "error": {
-      "invalid_stop_number": "Le numéro du point d’arrêt doit comporter deux chiffres (p. ex. « 01 »).",
-      "invalid_api_key": "La clé API ou le jeton n’est pas valide. Vérifiez que vous avez copié l’intégralité de la clé ou du jeton depuis le portail de données ouvertes de la ville de Varsovie.",
-      "api_connection_error": "Erreur de connexion avec l’API de la ville de Varsovie.",
-      "line_not_found": "La ligne indiquée est introuvable à ce point d’arrêt.",
-      "no_departures": "Aucun départ n’est prévu aujourd’hui pour cette ligne à l’arrêt sélectionné.",
-      "no_valid_times": "L’API n’a renvoyé aucune heure de départ valide.",
-      "unknown": "Une erreur inconnue s’est produite.",
-      "invalid_token_or_unavailable": "L’API de la ville de Varsovie n’a pas accepté le jeton, ou elle est indisponible pour le moment. Vérifiez le jeton et réessayez plus tard."
-    },
-    "abort": {
-      "unknown": "Une erreur inconnue s’est produite.",
-      "reuse_rejected": "La ville n’a pas accepté ce jeton pour cette ligne. Collez plutôt un jeton.",
-      "manage_stops": "Dans les paramètres de l’arrêt, vous pouvez modifier le temps de marche ou rechercher à nouveau l’arrêt. Aucune clé d’API n’est nécessaire."
     }
   },
   "entity": {
@@ -229,10 +54,8 @@
           "cannot_catch": "Impossible de l’attraper",
           "after_last_departure": "Plus de départs aujourd’hui",
           "no_service_today": "Ne circule pas aujourd’hui",
-          "city_updating": "Mise à jour des horaires en cours (vers 02:10–03:05)",
           "waiting": "En attente de l’horaire",
-          "city_error": "Impossible d’obtenir l’horaire",
-          "old_api": "L’ancienne API ne fonctionne plus : remplacez la clé par un jeton"
+          "city_error": "Impossible d’obtenir l’horaire"
         }
       },
       "vehicle_distance": {
@@ -264,108 +87,6 @@
     "duplicate_entry": {
       "title": "Configuration en double : ligne {line}, {stop}",
       "description": "**La ligne {line} à l’arrêt {stop} possède deux configurations.**\n\nHome Assistant ne peut créer qu’un seul capteur pour cette ligne et cet arrêt. Aucun capteur n’a été créé pour la seconde configuration.\n\nSupprimez l’une des configurations en double dans **Paramètres > Appareils et services > Transports publics de Varsovie**."
-    },
-    "legacy_key": {
-      "title": "Ancienne clé API : ligne {line}, {stop}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Remplacer l’ancienne clé par un jeton",
-            "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie.**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nCollez ci-dessous un jeton provenant de [dane.um.warszawa.pl/pl/key‑api]({portal}). Il remplacera l’ancienne clé. Les réglages des arrêts seront conservés.",
-            "data": {
-              "api_key": "Jeton",
-              "all_lines": "L’utiliser pour chaque ligne qui a encore une ancienne clé"
-            }
-          },
-          "init": {
-            "title": "Ancienne clé API",
-            "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie.**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nObtenez un jeton sur [dane.um.warszawa.pl/pl/key‑api]({portal}), puis choisissez « Coller un jeton » pour remplacer l’ancienne clé. Les réglages des arrêts seront conservés. Vous pouvez aussi continuer à utiliser l’ancienne clé et ignorer cet avis.",
-            "menu_options": {
-              "token": "Coller un jeton",
-              "ignore": "Garder l’ancienne clé et ignorer cet avis",
-              "reuse": "Utiliser le jeton déjà saisi pour une autre ligne"
-            }
-          },
-          "reuse": {
-            "title": "Utiliser le jeton d’une autre ligne",
-            "description": "Plusieurs jetons sont utilisés. Choisissez celui que la ligne {line} doit utiliser : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-            "data": {
-              "token": "Jeton"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Le numéro du point d’arrêt doit comporter deux chiffres (p. ex. « 01 »).",
-          "invalid_api_key": "La clé API ou le jeton n’est pas valide. Vérifiez que vous avez copié l’intégralité de la clé ou du jeton depuis le portail de données ouvertes de la ville de Varsovie.",
-          "api_connection_error": "Erreur de connexion avec l’API de la ville de Varsovie.",
-          "line_not_found": "La ligne indiquée est introuvable à ce point d’arrêt.",
-          "no_departures": "Aucun départ n’est prévu aujourd’hui pour cette ligne à l’arrêt sélectionné.",
-          "no_valid_times": "L’API n’a renvoyé aucune heure de départ valide.",
-          "unknown": "Une erreur inconnue s’est produite.",
-          "invalid_token_or_unavailable": "L’API de la ville de Varsovie n’a pas accepté le jeton, ou elle est indisponible pour le moment. Vérifiez le jeton et réessayez plus tard.",
-          "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé."
-        },
-        "abort": {
-          "unknown": "La configuration associée à cet avis a été supprimée ou ne peut pas être modifiée.",
-          "ignored": "Cet avis a été ignoré. Pour le retrouver, ouvrez **Corrections**, choisissez **Afficher les corrections ignorées**, ouvrez cet avis et choisissez **Ne plus ignorer**.",
-          "reuse_rejected": "La ville n’a pas accepté ce jeton pour cette ligne. Collez plutôt un jeton."
-        }
-      }
-    },
-    "legacy_key_line": {
-      "title": "Ancienne clé API : ligne {line}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Remplacer l’ancienne clé par un jeton",
-            "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie.**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nCollez ci-dessous un jeton provenant de [dane.um.warszawa.pl/pl/key‑api]({portal}). Il remplacera l’ancienne clé. Les réglages des arrêts seront conservés.",
-            "data": {
-              "api_key": "Jeton",
-              "all_lines": "L’utiliser pour chaque ligne qui a encore une ancienne clé"
-            }
-          },
-          "init": {
-            "title": "Ancienne clé API",
-            "description": "**La ligne {line} utilise une clé de l’ancienne API de la ville de Varsovie.**\n\nL’ancienne API de la ville ne répond plus, donc cette ligne ne reçoit plus d’horaires tant que vous n’avez pas remplacé la clé par un jeton. Nous recommandons de passer à la nouvelle API, qui nécessite un jeton.\n\nObtenez un jeton sur [dane.um.warszawa.pl/pl/key‑api]({portal}), puis choisissez « Coller un jeton » pour remplacer l’ancienne clé. Les réglages des arrêts seront conservés. Vous pouvez aussi continuer à utiliser l’ancienne clé et ignorer cet avis.",
-            "menu_options": {
-              "token": "Coller un jeton",
-              "ignore": "Garder l’ancienne clé et ignorer cet avis",
-              "reuse": "Utiliser le jeton déjà saisi pour une autre ligne"
-            }
-          },
-          "reuse": {
-            "title": "Utiliser le jeton d’une autre ligne",
-            "description": "Plusieurs jetons sont utilisés. Choisissez celui que la ligne {line} doit utiliser : chacun est indiqué par ses quatre derniers caractères et les lignes qui l’utilisent.",
-            "data": {
-              "token": "Jeton"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "Le numéro du point d’arrêt doit comporter deux chiffres (p. ex. « 01 »).",
-          "invalid_api_key": "La clé API ou le jeton n’est pas valide. Vérifiez que vous avez copié l’intégralité de la clé ou du jeton depuis le portail de données ouvertes de la ville de Varsovie.",
-          "api_connection_error": "Erreur de connexion avec l’API de la ville de Varsovie.",
-          "line_not_found": "La ligne indiquée est introuvable à ce point d’arrêt.",
-          "no_departures": "Aucun départ n’est prévu aujourd’hui pour cette ligne à l’arrêt sélectionné.",
-          "no_valid_times": "L’API n’a renvoyé aucune heure de départ valide.",
-          "unknown": "Une erreur inconnue s’est produite.",
-          "invalid_token_or_unavailable": "L’API de la ville de Varsovie n’a pas accepté le jeton, ou elle est indisponible pour le moment. Vérifiez le jeton et réessayez plus tard.",
-          "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé."
-        },
-        "abort": {
-          "unknown": "La configuration associée à cet avis a été supprimée ou ne peut pas être modifiée.",
-          "ignored": "Cet avis a été ignoré. Pour le retrouver, ouvrez **Corrections**, choisissez **Afficher les corrections ignorées**, ouvrez cet avis et choisissez **Ne plus ignorer**.",
-          "reuse_rejected": "La ville n’a pas accepté ce jeton pour cette ligne. Collez plutôt un jeton."
-        }
-      }
-    },
-    "merged_keys": {
-      "title": "Ligne {line} : identifiants d’accès communs",
-      "description": "**Les arrêts de la ligne {line} utilisaient des clés API ou des jetons différents.**\n\nLes arrêts ont été regroupés dans une seule configuration. Toute la ligne utilise désormais les mêmes identifiants d’accès. Si un arrêt disposait d’un jeton enregistré, celui-ci a été retenu. Sinon, la clé de la configuration la plus ancienne a été conservée.\n\nSi un arrêt ne fonctionne plus, ouvrez l’intégration et choisissez **Configurer** pour cette ligne afin de saisir la bonne clé API ou le bon jeton.\n\nVous pouvez fermer cet avis."
-    },
-    "silent_city": {
-      "title": "Pas de réponse de la ville depuis des heures : ligne {line}",
-      "description": "**La ville de Varsovie ne fournit plus l’horaire de la ligne {line} à l’arrêt {stop} depuis plusieurs heures.**\n\nLes capteurs gardent l’horaire du jour, mais les changements et les véhicules n’arriveront pas. Le plus souvent, la ville a simplement une panne et tout revient seul. Sinon, votre jeton a peut-être été révoqué ou a expiré : ouvrez **Paramètres > Appareils et services > Transports publics de Varsovie**, choisissez **Configurer** sur la ligne et saisissez un nouveau jeton.\n\nCet avis disparaît dès que la ville répond de nouveau."
     }
   },
   "config_subentries": {
@@ -383,42 +104,12 @@
       },
       "entry_type": "Arrêt",
       "step": {
-        "user": {
-          "title": "Ajouter un arrêt de la ligne {line}",
-          "description": "Un autre arrêt de la ligne {line}. Tapez une partie de son nom ou son ID.",
-          "data": {
-            "query": "Nom ou ID de l’arrêt (p. ex. Rondo Daszyńskiego ou 3044)",
-            "manual": "Je connais les numéros : je les saisis moi-même"
-          }
-        },
         "reconfigure": {
           "title": "Temps de marche jusqu’à {stop}",
           "description": "Indiquez le nombre de minutes nécessaires pour rejoindre l’arrêt à pied. Le capteur ignorera les départs que vous ne pourrez pas prendre dans ce délai. Saisissez 0 pour ne pas tenir compte du temps de marche.",
           "data": {
             "walking_time": "Temps de marche (minutes)",
             "remap": "Rechercher à nouveau cet arrêt dans Transitous"
-          }
-        },
-        "manual": {
-          "title": "Ajouter un arrêt de la ligne {line}",
-          "description": "Indiquez l’identifiant de l’arrêt et le numéro du point d’arrêt pour la ligne {line}. Le nouvel arrêt utilisera les identifiants d’accès enregistrés pour cette ligne.",
-          "data": {
-            "busstop_id": "ID de l’arrêt (p. ex. 3044)",
-            "busstop_nr": "Numéro du point d’arrêt (p. ex. 02)"
-          }
-        },
-        "pole": {
-          "title": "Dans quelle direction ?",
-          "description": "La ligne {line} s’arrête à {stop} à plus d’un poteau. Chaque poteau indique la direction dans laquelle la ligne en part ; son numéro est aussi sur la plaque.",
-          "data": {
-            "pole": "Poteau"
-          }
-        },
-        "pick": {
-          "title": "Quel arrêt ?",
-          "description": "Ces arrêts correspondent à « {query} ».",
-          "data": {
-            "stop": "Arrêt"
           }
         },
         "search": {
@@ -440,48 +131,14 @@
         }
       },
       "error": {
-        "invalid_stop_number": "Le numéro du point d’arrêt doit comporter deux chiffres (p. ex. « 01 »).",
-        "invalid_api_key": "La clé API ou le jeton n’est pas valide. Vérifiez que vous avez copié l’intégralité de la clé ou du jeton depuis le portail de données ouvertes de la ville de Varsovie.",
-        "api_connection_error": "Erreur de connexion avec l’API de la ville de Varsovie.",
-        "line_not_found": "La ligne indiquée est introuvable à ce point d’arrêt.",
-        "no_departures": "Aucun départ n’est prévu aujourd’hui pour cette ligne à l’arrêt sélectionné.",
-        "no_valid_times": "L’API n’a renvoyé aucune heure de départ valide.",
-        "unknown": "Une erreur inconnue s’est produite.",
-        "invalid_token_or_unavailable": "L’API de la ville de Varsovie n’a pas accepté le jeton, ou elle est indisponible pour le moment. Vérifiez le jeton et réessayez plus tard.",
-        "invalid_stop_id": "L’identifiant de l’arrêt ne doit contenir que des chiffres (p. ex. « 3044 »).",
-        "cannot_load_stops": "La liste des arrêts n’a pas pu être chargée, saisissez donc les numéros vous-même (et vérifiez votre clé ou jeton si cela persiste).",
-        "old_api_retired": "L’ancienne API de la ville de Varsovie ne fonctionne plus. Obtenez un jeton sur dane.um.warszawa.pl/pl/key-api et saisissez-le à la place de l’ancienne clé.",
-        "choose_a_stop": "Choisissez un arrêt ou cochez « Je connais les numéros ».",
         "no_stop_found": "Aucun arrêt trouvé. Essayez une autre partie du nom.",
-        "too_many_matches": "Trop d’arrêts correspondent. Tapez un peu plus du nom.",
         "no_match": "Aucun départ ne correspond à votre recherche. Vérifiez le nom et le numéro de l’arrêt ou choisissez-en un autre.",
         "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."
       },
       "abort": {
         "already_configured": "La ligne sélectionnée est déjà configurée pour ce point d’arrêt.",
-        "unknown": "Une erreur inconnue s’est produite.",
         "reconfigure_successful": "Les paramètres de l’arrêt ont été enregistrés."
       }
-    }
-  },
-  "exceptions": {
-    "city_timeout": {
-      "message": "Le service de données ouvertes de la mairie de Varsovie n’a pas répondu à temps. Home Assistant va réessayer."
-    },
-    "city_not_ready": {
-      "message": "Le service de données ouvertes de la mairie de Varsovie ne répond pas correctement pour le moment : {error}. Home Assistant va réessayer."
-    },
-    "city_rejected": {
-      "message": "Le service de données ouvertes de la mairie de Varsovie a refusé la requête : {error}. S’il s’agit de la clé, vérifiez votre clé API ou votre jeton."
-    },
-    "city_swapping": {
-      "message": "Le service de données ouvertes de la mairie de Varsovie remplace ses horaires pour le nouveau jour (vers 02:10–03:05). L’intégration redemandera après 03:05."
-    },
-    "no_cached_timetable": {
-      "message": "L’horaire n’a pas pu être téléchargé et aucun horaire précédent n’est enregistré sur lequel se rabattre."
-    },
-    "fetch_failed": {
-      "message": "Un problème est survenu lors du téléchargement de l’horaire : {error}"
     }
   }
 }

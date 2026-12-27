@@ -93,11 +93,10 @@ def _merged(entry: ConfigEntry) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class StopUnit:
-    """One line at one pole with the key that asks for it: what a coordinator and its sensors are made for."""
+    """One line at one pole: what a coordinator and its sensors are made for."""
 
     entry_id: str
     subentry_id: str | None  # None for a version 1 entry, where the entry itself is the stop
-    api_key: str
     stop_id: str
     stop_nr: str
     line: str
@@ -121,13 +120,10 @@ def stop_units(entry: ConfigEntry) -> list[StopUnit]:
     """The stops of the entry that can be run (an incomplete one is left out)."""
     if not is_line_entry(entry):
         values = _entry_values(entry, log=False)
-        return [] if values is None else [StopUnit(entry.entry_id, None, *values)]
+        return [] if values is None else [StopUnit(entry.entry_id, None, *values[1:])]
     merged = _merged(entry)
-    api_key = _first_nonempty(merged, "api_key", "apikey", "apiKey")
     line = _first_nonempty(merged, "line", "linia")
-    if merged.get("provider") == "transitous":
-        api_key = ""
-    if api_key is None or line is None:
+    if line is None:
         return []
     units = []
     for subentry_id, subentry in entry.subentries.items():
@@ -136,18 +132,13 @@ def stop_units(entry: ConfigEntry) -> list[StopUnit]:
         stop_id = _first_nonempty(subentry.data, "busstop_id", "stop_id")
         stop_nr = _first_nonempty(subentry.data, "busstop_nr", "stop_nr")
         if stop_id is not None and stop_nr is not None:
-            units.append(StopUnit(entry.entry_id, subentry_id, api_key, stop_id, stop_nr, line, walking_minutes_of(subentry.data)))
+            units.append(StopUnit(entry.entry_id, subentry_id, stop_id, stop_nr, line, walking_minutes_of(subentry.data)))
     return units
 
 
 def stop_keys(entry: ConfigEntry) -> set[tuple[str, str, str]]:
     """What makes two stops the same sensor: the stop, the pole and the line, as the sensor's unique ID is built from them."""
     return {(unit.stop_id, unit.stop_nr, unit.line) for unit in stop_units(entry)}
-
-
-def entry_api_key(entry: ConfigEntry) -> str | None:
-    """The key or token of the entry, whichever way it is stored (a version 2 entry may have no stop yet)."""
-    return _first_nonempty(_merged(entry), "api_key", "apikey", "apiKey")
 
 
 def line_of(entry: ConfigEntry) -> str | None:

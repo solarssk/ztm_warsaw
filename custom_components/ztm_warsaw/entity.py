@@ -1,14 +1,12 @@
 """What the entities of a stop have in common: the device they are on, the stop's record, the timetable link, and the base class.
 
 Every entity of a stop (the sensor, its status, its diagnostic sensor, the next departures and the calendar) is on the device of
-that stop, reads the stop's record from the same coordinator and takes the stop's name into its own name once the City has given
+that stop, reads the stop's record from the same coordinator and takes the stop's name into its own name once Transitous has given
 it. Those are here, once, instead of in each platform.
 """
 
 import math
-from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import quote
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -16,8 +14,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import ZTMStopCoordinator
-from .models import WARSAW
-from .timetable import TransitousSource
 from .utils import get_line_type
 
 
@@ -43,15 +39,6 @@ def stop_place(info: dict[str, Any]) -> tuple[float, float] | None:
     return None
 
 
-def timetable_url(line: str) -> str:
-    """The timetable page of the line for today."""
-    try:
-        today_str = datetime.now(tz=timezone.utc).astimezone(WARSAW).strftime("%Y-%m-%d")
-        return f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_dt={today_str}&wtp_md=3&wtp_ln={quote(str(line))}"
-    except Exception:
-        return f"https://www.wtp.waw.pl/rozklady-jazdy/?wtp_md=3&wtp_ln={quote(str(line))}"
-
-
 def device_info(line: str, coordinator: ZTMStopCoordinator | None = None) -> DeviceInfo:
     """The device of a stop's entities. A stop of a 1.1.x entry (one entry per stop) is the line's device, shared by the
     entries of that line; the stops of a line entry each have their own device, because a device belongs to one subentry."""
@@ -60,21 +47,16 @@ def device_info(line: str, coordinator: ZTMStopCoordinator | None = None) -> Dev
         # Named like the line's device: the entities' names ("from <stop>") follow the device's name, which gives the same
         # names and entity IDs as before. The devices of the stops are told apart by the subentry they are listed under.
         identifier = f"line_{line}_{coordinator.stop_id}_{coordinator.stop_nr}"
-    manufacturer = "Zarząd Transportu Miejskiego"
-    model = get_line_type(line)
-    url: str | None = timetable_url(line)
-    if coordinator is not None and isinstance(coordinator.client, TransitousSource):
-        departure = next(iter(coordinator.data.departures), None) if coordinator.data else None
-        manufacturer = departure.agency_name if departure and departure.agency_name else "Transitous"
-        model = get_line_type(line, departure.mode if departure else None)
-        url = None
+    departure = next(iter(coordinator.data.departures), None) if coordinator and coordinator.data else None
+    manufacturer = departure.agency_name if departure and departure.agency_name else "Transitous"
+    model = get_line_type(line, departure.mode if departure else None)
     return DeviceInfo(
         identifiers={(DOMAIN, identifier)},
         name=name,
         manufacturer=manufacturer,
         entry_type=DeviceEntryType.SERVICE,
         model=model,
-        configuration_url=url,
+        configuration_url=None,
     )
 
 
@@ -98,7 +80,7 @@ class ZtmStopEntity(CoordinatorEntity[ZTMStopCoordinator]):
         return device_info(self._line, self.coordinator)
 
     def _stop_info(self) -> dict[str, Any]:
-        """The stop's record from the coordinator (its name, position, street ...); an empty dict until the City has given it."""
+        """The stop's record from the coordinator (its name, position, street ...); an empty dict until Transitous has given it."""
         return stop_info_of(self.coordinator)
 
     async def async_added_to_hass(self) -> None:
@@ -110,7 +92,7 @@ class ZtmStopEntity(CoordinatorEntity[ZTMStopCoordinator]):
 
     @callback
     def _renew_name(self) -> None:
-        """Put the stop's name into the entity's name once the City has given it. Home Assistant keeps the name it worked out
+        """Put the stop's name into the entity's name once Transitous has given it. Home Assistant keeps the name it worked out
         once, so the cached name is dropped when the placeholder changes (only the friendly name changes, the entity ID stays)."""
         stop_name = self._stop_info().get("nazwa_zespolu")
         if stop_name:

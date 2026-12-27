@@ -2,118 +2,6 @@
   "title": "Warsaw Public Transport",
   "config": {
     "step": {
-      "user": {
-        "description": "Enter your API key or token. Next you pick the stop, the direction you travel in, and the line.",
-        "data": {
-          "api_key": "API key or token from the City of Warsaw open data portal",
-          "manual": "I know the numbers: let me enter them myself"
-        }
-      },
-      "user_existing": {
-        "description": "A line is already set up with a token ({tokens}). Use it, or paste another one. Next you pick the stop, the direction you travel in, and the line.",
-        "menu_options": {
-          "use_token": "Use the token already in use",
-          "paste_token": "Paste another token"
-        }
-      },
-      "use_token": {
-        "title": "Which token?",
-        "description": "More than one token is in use. Pick one: each is shown by its last four characters and the lines that use it.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "stop": {
-        "title": "Which stop?",
-        "description": "Type part of the stop's name (or its ID).",
-        "data": {
-          "query": "Stop name or ID (e.g. Rondo Daszyńskiego or 3044)",
-          "manual": "I know the numbers: let me enter them myself"
-        }
-      },
-      "pick": {
-        "title": "Which stop?",
-        "description": "These stops match “{query}”.",
-        "data": {
-          "stop": "Stop"
-        }
-      },
-      "pole": {
-        "title": "Which direction?",
-        "description": "{stop} has more than one pole with lines. Each is shown with where it goes, and its number is also on the sign.",
-        "data": {
-          "pole": "Pole"
-        }
-      },
-      "line": {
-        "title": "Which line?",
-        "description": "The lines that stop at {stop} today.",
-        "data": {
-          "line": "Line",
-          "show_vehicles": "Show the vehicles of this line on the map"
-        }
-      },
-      "reauth_confirm": {
-        "description": "The City of Warsaw API is rejecting the saved API key or token. Enter a new key or token from the open data portal. Your line and stop settings will be preserved.",
-        "data": {
-          "api_key": "API key or token from the City of Warsaw open data portal",
-          "all_lines": "Use it for every line that still has an old key"
-        }
-      },
-      "reconfigure": {
-        "title": "Warsaw Public Transport",
-        "description": "**This configuration uses the City of Warsaw’s old API ({current}).**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nTo switch to the new API:\n\n1. Get a token from [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Paste it into the field below.\n\nYour line and stop settings will be preserved.",
-        "data": {
-          "api_key": "API key or token",
-          "all_lines": "Use it for every line that still has an old key"
-        }
-      },
-      "reconfigure_token": {
-        "title": "Warsaw Public Transport",
-        "description": "**Change your API access token.**\n\nIf your current token has expired or you want to replace it, paste a new token from [dane.um.warszawa.pl/pl/key‑api]({portal}).\n\nYour line and stop settings will be preserved.",
-        "data": {
-          "api_key": "Token"
-        }
-      },
-      "manual": {
-        "description": "Enter the line and stop whose departures you want to display. For detailed instructions, see the documentation on GitHub.",
-        "data": {
-          "api_key": "API key or token from the City of Warsaw open data portal",
-          "busstop_id": "Stop ID (e.g. 3044)",
-          "busstop_nr": "Stop point number (e.g. 02)",
-          "line": "Line number (e.g. N31)"
-        }
-      },
-      "reauth_menu": {
-        "title": "Old API key",
-        "description": "**Line {line} uses a key for the City of Warsaw’s old API, which no longer works.**\n\nChoose how to replace it with a token. You get one at [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reauth_confirm": "Paste a token",
-          "reauth_reuse": "Use the token already entered for another line"
-        }
-      },
-      "reconfigure_menu": {
-        "title": "Old API key",
-        "description": "**Line {line} uses a key for the City of Warsaw’s old API, which no longer works.**\n\nChoose how to replace it with a token. You get one at [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "reconfigure_form": "Paste a token",
-          "reconfigure_reuse": "Use the token already entered for another line"
-        }
-      },
-      "reauth_reuse": {
-        "title": "Use the token of another line",
-        "description": "More than one token is in use. Pick the one line {line} should use: each is shown by its last four characters and the lines that use it.",
-        "data": {
-          "token": "Token"
-        }
-      },
-      "reconfigure_reuse": {
-        "title": "Use the token of another line",
-        "description": "More than one token is in use. Pick the one line {line} should use: each is shown by its last four characters and the lines that use it.",
-        "data": {
-          "token": "Token"
-        }
-      },
       "search": {
         "title": "Find a stop or station",
         "description": "Search by name, then choose a stop or station and a line. For trains, look for SKM, Koleje Mazowieckie (R or RE) or WKD. No API key is needed.",
@@ -133,32 +21,15 @@
       }
     },
     "error": {
-      "invalid_stop_number": "The stop point number must contain two digits (e.g. “01”).",
-      "invalid_api_key": "Invalid API key or token. Check that you copied the complete key or token from the City of Warsaw open data portal.",
-      "api_connection_error": "Connection error with the City of Warsaw API.",
-      "line_not_found": "The selected line was not found at this stop point.",
-      "no_departures": "There are no departures scheduled for this line at the selected stop today.",
-      "no_valid_times": "No valid departure times returned by the API.",
-      "unknown": "An unknown error occurred.",
-      "invalid_token_or_unavailable": "The City of Warsaw API did not accept the token, or it is not available right now. Please check the token and try again later.",
-      "invalid_stop_id": "The stop ID must contain only digits (e.g. “3044”).",
-      "cannot_load_stops": "The list of stops could not be loaded, so please enter the numbers yourself (and check your key or token if it keeps failing).",
-      "old_api_retired": "The City of Warsaw's old API no longer works. Get a token at dane.um.warszawa.pl/pl/key-api and enter it instead of the old key.",
-      "no_lines": "No line stops at that stop today. Pick another stop.",
-      "cannot_load_lines": "The lines at that stop could not be loaded. Try again, or go back and enter the numbers yourself.",
       "no_stop_found": "No stops found. Try another part of the name.",
-      "too_many_matches": "Too many stops match that. Type a bit more of the name.",
       "no_match": "No matching departures. Check the stop name and number or try another stop.",
       "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
     },
     "abort": {
       "reauth_successful": "The new credentials have been saved and the configuration reloaded.",
-      "unknown": "An unknown error occurred.",
       "already_configured": "The selected line is already configured for this stop point.",
       "stop_added_transitous": "The stop was added to the existing line.",
-      "stop_added": "The stop has been added to the existing line configuration. It will use the credentials saved for that line. To change them, choose **Configure**.",
       "reconfigure_successful": "The new credentials have been saved and the configuration reloaded.",
-      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead.",
       "manage_stops": "Open the stop’s settings to change the walking time or find the stop again. No API key is needed."
     }
   },
@@ -171,53 +42,7 @@
           "gps_map": "Show this line’s vehicles on the map",
           "gps_distance": "Show vehicle distance from the stop"
         }
-      },
-      "init": {
-        "title": "Warsaw Public Transport",
-        "description": "**This configuration uses the City of Warsaw’s old API ({current}).**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nTo switch to the new API:\n\n1. Get a token from [dane.um.warszawa.pl/pl/key‑api]({portal}).\n2. Paste it into the field below.\n\nYour line and stop settings will be preserved.",
-        "data": {
-          "api_key": "API key or token",
-          "all_lines": "Use it for every line that still has an old key"
-        }
-      },
-      "token": {
-        "title": "Warsaw Public Transport",
-        "description": "**Change your API access token, or choose what the line shows on the map.**\n\nTo replace the token, paste a new one from [dane.um.warszawa.pl/pl/key‑api]({portal}). Leave the field empty to keep the current token.\n\nYour line and stop settings will be preserved.",
-        "data": {
-          "api_key": "Token (leave empty to keep the current one)",
-          "show_vehicles": "Show the vehicles of this line on the map"
-        }
-      },
-      "menu": {
-        "title": "Old API key",
-        "description": "**Line {line} uses a key for the City of Warsaw’s old API, which no longer works.**\n\nChoose how to replace it with a token. You get one at [dane.um.warszawa.pl/pl/key‑api]({portal}).",
-        "menu_options": {
-          "paste": "Paste a token",
-          "reuse": "Use the token already entered for another line"
-        }
-      },
-      "reuse": {
-        "title": "Use the token of another line",
-        "description": "More than one token is in use. Pick the one line {line} should use: each is shown by its last four characters and the lines that use it.",
-        "data": {
-          "token": "Token"
-        }
       }
-    },
-    "error": {
-      "invalid_stop_number": "The stop point number must contain two digits (e.g. “01”).",
-      "invalid_api_key": "Invalid API key or token. Check that you copied the complete key or token from the City of Warsaw open data portal.",
-      "api_connection_error": "Connection error with the City of Warsaw API.",
-      "line_not_found": "The selected line was not found at this stop point.",
-      "no_departures": "There are no departures scheduled for this line at the selected stop today.",
-      "no_valid_times": "No valid departure times returned by the API.",
-      "unknown": "An unknown error occurred.",
-      "invalid_token_or_unavailable": "The City of Warsaw API did not accept the token, or it is not available right now. Please check the token and try again later."
-    },
-    "abort": {
-      "unknown": "An unknown error occurred.",
-      "reuse_rejected": "The City did not accept that token for this line. Paste a token instead.",
-      "manage_stops": "Open the stop’s settings to change the walking time or find the stop again. No API key is needed."
     }
   },
   "entity": {
@@ -229,10 +54,8 @@
           "cannot_catch": "You cannot make it in time",
           "after_last_departure": "No more departures today",
           "no_service_today": "Does not run today",
-          "city_updating": "Timetables are being updated (about 02:10–03:05)",
           "waiting": "Waiting for the timetable",
-          "city_error": "Could not get the timetable",
-          "old_api": "The old API no longer works: replace the key with a token"
+          "city_error": "Could not get the timetable"
         }
       },
       "vehicle_distance": {
@@ -264,108 +87,6 @@
     "duplicate_entry": {
       "title": "Duplicate configuration: line {line}, {stop}",
       "description": "**Line {line} at {stop} has two configurations.**\n\nHome Assistant can create only one sensor for this line and stop. No sensor was created for the second configuration.\n\nRemove one of the duplicate configurations under **Settings > Devices & services > Warsaw Public Transport**."
-    },
-    "legacy_key": {
-      "title": "Old API key: line {line}, {stop}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Replace the old key with a token",
-            "description": "**Line {line} uses a key for the City of Warsaw’s old API.**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nPaste a token from [dane.um.warszawa.pl/pl/key‑api]({portal}) below. It will replace the old key. Your stop settings will be preserved.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Use it for every line that still has an old key"
-            }
-          },
-          "init": {
-            "title": "Old API key",
-            "description": "**Line {line} uses a key for the City of Warsaw’s old API.**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nGet a token from [dane.um.warszawa.pl/pl/key‑api]({portal}), then choose “Paste a token” to replace the old key. Your stop settings will be preserved. You can also keep using the old key and ignore this notice.",
-            "menu_options": {
-              "token": "Paste a token",
-              "ignore": "Keep the old key and ignore this notice",
-              "reuse": "Use the token already entered for another line"
-            }
-          },
-          "reuse": {
-            "title": "Use the token of another line",
-            "description": "More than one token is in use. Pick the one line {line} should use: each is shown by its last four characters and the lines that use it.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "The stop point number must contain two digits (e.g. “01”).",
-          "invalid_api_key": "Invalid API key or token. Check that you copied the complete key or token from the City of Warsaw open data portal.",
-          "api_connection_error": "Connection error with the City of Warsaw API.",
-          "line_not_found": "The selected line was not found at this stop point.",
-          "no_departures": "There are no departures scheduled for this line at the selected stop today.",
-          "no_valid_times": "No valid departure times returned by the API.",
-          "unknown": "An unknown error occurred.",
-          "invalid_token_or_unavailable": "The City of Warsaw API did not accept the token, or it is not available right now. Please check the token and try again later.",
-          "old_api_retired": "The City of Warsaw's old API no longer works. Get a token at dane.um.warszawa.pl/pl/key-api and enter it instead of the old key."
-        },
-        "abort": {
-          "unknown": "The configuration associated with this notice has been removed or cannot be changed.",
-          "ignored": "This notice has been ignored. To return to it, open **Repairs**, choose **Show ignored repairs**, open this notice and choose **Unignore**.",
-          "reuse_rejected": "The City did not accept that token for this line. Paste a token instead."
-        }
-      }
-    },
-    "legacy_key_line": {
-      "title": "Old API key: line {line}",
-      "fix_flow": {
-        "step": {
-          "token": {
-            "title": "Replace the old key with a token",
-            "description": "**Line {line} uses a key for the City of Warsaw’s old API.**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nPaste a token from [dane.um.warszawa.pl/pl/key‑api]({portal}) below. It will replace the old key. Your stop settings will be preserved.",
-            "data": {
-              "api_key": "Token",
-              "all_lines": "Use it for every line that still has an old key"
-            }
-          },
-          "init": {
-            "title": "Old API key",
-            "description": "**Line {line} uses a key for the City of Warsaw’s old API.**\n\nThe City's old API has stopped answering, so this line gets no timetables until you replace the key with a token. We recommend switching to the new API, which requires a token.\n\nGet a token from [dane.um.warszawa.pl/pl/key‑api]({portal}), then choose “Paste a token” to replace the old key. Your stop settings will be preserved. You can also keep using the old key and ignore this notice.",
-            "menu_options": {
-              "token": "Paste a token",
-              "ignore": "Keep the old key and ignore this notice",
-              "reuse": "Use the token already entered for another line"
-            }
-          },
-          "reuse": {
-            "title": "Use the token of another line",
-            "description": "More than one token is in use. Pick the one line {line} should use: each is shown by its last four characters and the lines that use it.",
-            "data": {
-              "token": "Token"
-            }
-          }
-        },
-        "error": {
-          "invalid_stop_number": "The stop point number must contain two digits (e.g. “01”).",
-          "invalid_api_key": "Invalid API key or token. Check that you copied the complete key or token from the City of Warsaw open data portal.",
-          "api_connection_error": "Connection error with the City of Warsaw API.",
-          "line_not_found": "The selected line was not found at this stop point.",
-          "no_departures": "There are no departures scheduled for this line at the selected stop today.",
-          "no_valid_times": "No valid departure times returned by the API.",
-          "unknown": "An unknown error occurred.",
-          "invalid_token_or_unavailable": "The City of Warsaw API did not accept the token, or it is not available right now. Please check the token and try again later.",
-          "old_api_retired": "The City of Warsaw's old API no longer works. Get a token at dane.um.warszawa.pl/pl/key-api and enter it instead of the old key."
-        },
-        "abort": {
-          "unknown": "The configuration associated with this notice has been removed or cannot be changed.",
-          "ignored": "This notice has been ignored. To return to it, open **Repairs**, choose **Show ignored repairs**, open this notice and choose **Unignore**.",
-          "reuse_rejected": "The City did not accept that token for this line. Paste a token instead."
-        }
-      }
-    },
-    "merged_keys": {
-      "title": "Line {line}: shared credentials selected",
-      "description": "**The stops on line {line} used different API keys or tokens.**\n\nThe stops have been grouped into one configuration, so the whole line now shares one set of credentials. If a stop had a saved token, that token was selected. Otherwise, the key from the oldest configuration was kept.\n\nIf data are no longer available for a stop, open the integration and choose **Configure** for this line to enter the correct API key or token.\n\nYou can dismiss this notice."
-    },
-    "silent_city": {
-      "title": "No answer from the City for hours: line {line}",
-      "description": "**The City of Warsaw has not given the timetable of line {line} at stop {stop} for several hours.**\n\nThe sensors keep today's timetable, but changes and vehicles will not arrive. Usually the City is simply down and everything recovers by itself. If it does not, your token may have been revoked or may have expired: open **Settings > Devices & services > Warsaw Public Transport**, choose **Configure** on the line and enter a new token.\n\nThis notice disappears when the City answers again."
     }
   },
   "config_subentries": {
@@ -383,42 +104,12 @@
       },
       "entry_type": "Stop",
       "step": {
-        "user": {
-          "title": "Add a stop for line {line}",
-          "description": "Another stop of line {line}. Type part of its name or its ID.",
-          "data": {
-            "query": "Stop name or ID (e.g. Rondo Daszyńskiego or 3044)",
-            "manual": "I know the numbers: let me enter them myself"
-          }
-        },
         "reconfigure": {
           "title": "Walking time to {stop}",
           "description": "Enter how many minutes it takes you to walk to the stop. The sensor will skip departures that leave before you can reach the stop. Enter 0 to ignore walking time.",
           "data": {
             "walking_time": "Walking time (minutes)",
             "remap": "Find this stop again in Transitous"
-          }
-        },
-        "manual": {
-          "title": "Add a stop for line {line}",
-          "description": "Enter the stop ID and stop point number for line {line}. The new stop will use the credentials saved for this line.",
-          "data": {
-            "busstop_id": "Stop ID (e.g. 3044)",
-            "busstop_nr": "Stop point number (e.g. 02)"
-          }
-        },
-        "pole": {
-          "title": "Which direction?",
-          "description": "Line {line} stops at {stop} at more than one pole. Each pole is shown with the direction the line takes from it; its number is also on the sign.",
-          "data": {
-            "pole": "Pole"
-          }
-        },
-        "pick": {
-          "title": "Which stop?",
-          "description": "These stops match “{query}”.",
-          "data": {
-            "stop": "Stop"
           }
         },
         "search": {
@@ -440,48 +131,14 @@
         }
       },
       "error": {
-        "invalid_stop_number": "The stop point number must contain two digits (e.g. “01”).",
-        "invalid_api_key": "Invalid API key or token. Check that you copied the complete key or token from the City of Warsaw open data portal.",
-        "api_connection_error": "Connection error with the City of Warsaw API.",
-        "line_not_found": "The selected line was not found at this stop point.",
-        "no_departures": "There are no departures scheduled for this line at the selected stop today.",
-        "no_valid_times": "No valid departure times returned by the API.",
-        "unknown": "An unknown error occurred.",
-        "invalid_token_or_unavailable": "The City of Warsaw API did not accept the token, or it is not available right now. Please check the token and try again later.",
-        "invalid_stop_id": "The stop ID must contain only digits (e.g. “3044”).",
-        "cannot_load_stops": "The list of stops could not be loaded, so please enter the numbers yourself (and check your key or token if it keeps failing).",
-        "old_api_retired": "The City of Warsaw's old API no longer works. Get a token at dane.um.warszawa.pl/pl/key-api and enter it instead of the old key.",
-        "choose_a_stop": "Pick a stop, or tick “I know the numbers”.",
         "no_stop_found": "No stops found. Try another part of the name.",
-        "too_many_matches": "Too many stops match that. Type a bit more of the name.",
         "no_match": "No matching departures. Check the stop name and number or try another stop.",
         "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
       },
       "abort": {
         "already_configured": "The selected line is already configured for this stop point.",
-        "unknown": "An unknown error occurred.",
         "reconfigure_successful": "The stop settings have been saved."
       }
-    }
-  },
-  "exceptions": {
-    "city_timeout": {
-      "message": "Warsaw City Hall's open data service did not respond in time. Home Assistant will try again."
-    },
-    "city_not_ready": {
-      "message": "Warsaw City Hall's open data service is not responding properly right now: {error}. Home Assistant will try again."
-    },
-    "city_rejected": {
-      "message": "Warsaw City Hall's open data service refused the request: {error}. If it is about the key, check your API key or token."
-    },
-    "city_swapping": {
-      "message": "Warsaw City Hall's open data service is replacing its timetables for the new day (about 02:10–03:05). The integration will ask again after 03:05."
-    },
-    "no_cached_timetable": {
-      "message": "The timetable could not be downloaded, and there is no earlier one saved to fall back on."
-    },
-    "fetch_failed": {
-      "message": "Something went wrong while downloading the timetable: {error}"
     }
   }
 }

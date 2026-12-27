@@ -30,19 +30,18 @@ from homeassistant.components.geo_location import GeolocationEvent
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util, slugify
 
-from .const import CONF_SHOW_VEHICLES, CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
+from .const import CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
 from .gps import GPSFeed, gps_feed
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
 from .entries import SUBENTRY_VEHICLES, runtimes, vehicles_id
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
-from .vehicles import FLEET_RETRY, Vehicle, VehicleFeed, bearing_deg, brigade_key, distance_m, feed_for
+from .vehicles import Vehicle, bearing_deg, distance_m
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,41 +62,34 @@ MAX_SPEED = 120  # km/h: more is a jump of the position, not a bus
 
 @dataclass(frozen=True)
 class Planned:
-    """What the timetable says about the vehicle of a brigade: where it goes, by which route, with which notes, and at which of the
-    user's stops and when it is due there."""
+    """Destination and nearby stop of an exact trip match."""
 
     direction: str
-    route: str | None
-    notes: str | None
     stop: str | None
     departure: str | None  # the local time, ISO 8601
 
 
-def _nearest_departure(coordinator: ZTMStopCoordinator, brigade: str, now: Any) -> tuple[timedelta, Any] | None:
+def _nearest_departure(coordinator: ZTMStopCoordinator, trip_id: str, now: Any) -> tuple[timedelta, Any] | None:
     """Use the exact service instance even on long journeys.
-
-    Only legacy brigade numbers need a time window because they repeat across trips.
     """
     best: tuple[timedelta, Any] | None = None
     for reading in coordinator.known():
-        key = reading.trip_id or (brigade_key(reading.brygada) if reading.brygada else None)
-        if reading.dt is None or key != brigade or reading.kierunek in ("", "unknown"):
+        key = reading.trip_id
+        if reading.dt is None or key != trip_id or reading.kierunek in ("", "unknown"):
             continue
         gap = abs(reading.dt - now)
-        if (reading.trip_id or gap <= HEADING_WITHIN) and (best is None or gap < best[0]):
+        if best is None or gap < best[0]:
             best = (gap, reading)
     return best
 
 
-def planned_of(entry: ZtmConfigEntry, brigade: str) -> Planned | None:
-    """The departure of this brigade that is nearest to now among the stops of the line that are set up: its destination ("kierunek"),
-    route ("trasa"), notes ("symbol_1/2"), the stop and the time. The City's positions say none of it, but the timetable of every stop
-    names the brigade of each departure. None when no stop of the line has such a departure near now."""
+def planned_of(entry: ZtmConfigEntry, trip_id: str) -> Planned | None:
+    """Find the nearest stop on the exact service instance."""
     now = dt_util.utcnow()
     best: tuple[timedelta, Any, ZTMStopCoordinator] | None = None
     for runtime in runtimes(entry).values():
         coordinator: ZTMStopCoordinator = runtime["coordinator"]
-        found = _nearest_departure(coordinator, brigade, now)
+        found = _nearest_departure(coordinator, trip_id, now)
         if found is not None and (best is None or found[0] < best[0]):
             best = (found[0], found[1], coordinator)
     if best is None:
@@ -105,32 +97,16 @@ def planned_of(entry: ZtmConfigEntry, brigade: str) -> Planned | None:
     gap, reading, coordinator = best
     if gap > HEADING_WITHIN:
         # A long trip confirms the headsign, not a reason to disclose a configured stop.
-        return Planned(reading.kierunek, None, None, None, None)
+        return Planned(reading.kierunek, None, None)
     name = stop_info_of(coordinator).get("nazwa_zespolu")
     stop = f"{name} {coordinator.stop_nr}" if name else f"{coordinator.stop_id}/{coordinator.stop_nr}"
-    notes = ", ".join(str(n) for n in (reading.symbol_1, reading.symbol_2) if n)
-    return Planned(reading.kierunek, reading.trasa or None, notes or None, stop, dt_util.as_local(reading.dt).isoformat())
+    return Planned(reading.kierunek, stop, dt_util.as_local(reading.dt).isoformat())
 
 
 async def _withdraw(pin: "_Pin") -> None:
     """Hide a missing GPS marker without deleting its identity or its settings."""
     if pin.hass is not None and pin.entity_id:
         await pin.async_remove(force_remove=True)
-
-
-async def _retire(hass: HomeAssistant, pin: "_Pin") -> None:
-    """Take a pin away for good: out of the state machine and, when it has a registry entry, out of the entity registry and, when
-    nothing else is on its device, off the integration's page too (as the documentation asks for an entity created with a unique ID: a
-    registry entry left behind would show as an unavailable entity for ever)."""
-    entity_id = pin.entity_id
-    await _withdraw(pin)
-    registry = er.async_get(hass)
-    entry = registry.async_get(entity_id) if entity_id else None
-    if entry is None:
-        return
-    registry.async_remove(entity_id)
-    if entry.device_id and not er.async_entries_for_device(registry, entry.device_id):
-        dr.async_get(hass).async_remove_device(entry.device_id)
 
 
 class _Pin(GeolocationEvent):
@@ -192,13 +168,12 @@ class VehiclePin(_Pin):
     _attr_has_entity_name = True
 
     def __init__(self, hass: HomeAssistant, line: str, vehicle: Vehicle, planned: Planned | None = None, details: dict[str, Any] | None = None) -> None:
-        """A pin for a vehicle of ``line`` at the place the City last reported it, with what the timetable and the City's fleet say about it."""
+        """A pin for a vehicle of ``line`` at the place the GPS feed last reported it, with what the timetable and the City's fleet say about it."""
         self.hass = hass
         self._line = line
         self._speed: int | None = None
         self._course: int | None = None
-        if vehicle.trip_id:
-            self._attr_attribution = GPS_ATTRIBUTION
+        self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"vehicle_{line}_{vehicle.number}"
         self._attr_entity_picture = get_line_badge(line)
         self._attr_name = vehicle.number  # HA prefixes the device name when generating the entity ID
@@ -243,17 +218,13 @@ class VehiclePin(_Pin):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """What the City says: the line, the brigade, the vehicle's number and when it was seen there; from the timetable where it goes
-        (the planned destination, not a live one), the route, notes, and the stop and time it is due; from the fleet the operator, depot,
-        registration, year and type; and the speed and course worked out from the last two positions."""
+        """Expose current GPS, motion and confirmed timetable details."""
         vehicle = self._vehicle
         assert vehicle is not None, "a pin always has a position"
         planned = self._planned
         return {
             "Line": self._line,
             **({"Direction": planned.direction} if planned else {}),
-            **({"Route": planned.route} if planned and planned.route else {}),
-            **({"Notes": planned.notes} if planned and planned.notes else {}),
             **({"Scheduled at": planned.stop, "Scheduled departure": planned.departure} if planned and planned.stop else {}),
             **({"Brigade": vehicle.brigade} if vehicle.brigade else {}),
             "Vehicle number": vehicle.number,
@@ -338,59 +309,38 @@ class MapLayers:
 
 
 class LineVehicles:
-    """The vehicles of one line on the map (a line with ``show_vehicles`` on): a pin for each, added when it appears, moved when the City
+    """The vehicles of one line on the map (a line with ``gps_map`` on): a pin for each, added when it appears, moved when the City
     reports it again, and taken away when it is not reported any more or its position is too old."""
 
     def __init__(
-        self, hass: HomeAssistant, line: str, feed: VehicleFeed | GPSFeed, adder: AddConfigEntryEntitiesCallback, planned: Callable[[str], Planned | None] | None = None,
+        self, hass: HomeAssistant, line: str, feed: GPSFeed, adder: AddConfigEntryEntitiesCallback, planned: Callable[[str], Planned | None] | None = None,
         reconcile: Callable[[set[str]], None] | None = None,
     ) -> None:
-        """Follow ``feed`` for the vehicles of ``line``; the pins are added through ``adder``, each with what the timetable says about its
-        brigade (``planned``) and what the City's fleet says about the vehicle."""
+        """Subscribe to one line and reconcile exact trip matches with the registry."""
         self._hass, self._line, self._feed, self._adder = hass, line, feed, adder
-        self._planned = planned or (lambda _brigade: None)
+        self._planned = planned or (lambda _trip_id: None)
         self._reconcile = reconcile
         self._registered: set[str] | None = None
         self._previous: tuple[int, set[str]] | None = None
         self._pins: dict[str, VehiclePin] = {}
         self._unsub: Callable[[], None] | None = None
-        self._fleet_unsub: Callable[[], None] | None = None
 
     def start(self) -> None:
         """Ask the feed for this line (it polls while any line wants vehicles) and show what it has."""
         self._unsub = self._feed.subscribe(lambda: self._line, self._update)
         self._update()
-        if isinstance(self._feed, GPSFeed):
-            return
-        self._hass.async_create_background_task(self._read_fleet(), f"{DOMAIN} fleet")  # the facts about the vehicles come when they come
-        # Every hour the feed is asked whether the fleet is due (it reads it when it is a day old, or an hour after a failed read).
-        self._fleet_unsub = async_track_time_interval(self._hass, self._fleet_tick, FLEET_RETRY)
-
-    async def _fleet_tick(self, _now: Any) -> None:
-        """The hourly question: is the fleet due?"""
-        await self._read_fleet()
-
-    async def _read_fleet(self) -> None:
-        """Read the City's fleet (when it is not read, or is a day old) and show what it says on the pins."""
-        if not isinstance(self._feed, GPSFeed) and await self._feed.ensure_fleet() and self._unsub is not None:
-            self._update()
 
     def stop(self) -> None:
         """Stop following; Home Assistant takes the pins away with the platform."""
         if self._unsub is not None:
             self._unsub()
             self._unsub = None
-        if self._fleet_unsub is not None:
-            self._fleet_unsub()
-            self._fleet_unsub = None
         self._pins.clear()
         self._registered = None
         self._previous = None
 
     def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
         """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
-        if not isinstance(self._feed, GPSFeed):
-            return self._feed.details_of(self._line, vehicle.number)
         if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id):
             return {"Trip ID": vehicle.trip_id}
         return {}
@@ -401,7 +351,7 @@ class LineVehicles:
         now = {vehicle.number: vehicle for vehicle in self._feed.vehicles_of(self._line)}
         for number in [n for n in self._pins if n not in now]:
             missing = self._pins.pop(number)
-            task = _withdraw(missing) if isinstance(self._feed, GPSFeed) else _retire(self._hass, missing)
+            task = _withdraw(missing)
             self._hass.async_create_task(task)
         fresh = []
         for number, vehicle in now.items():
@@ -411,7 +361,7 @@ class LineVehicles:
                 vehicle = replace(vehicle, brigade="")
                 planned = None
             else:
-                planned = self._planned(vehicle.trip_id or vehicle.brigade)
+                planned = self._planned(vehicle.trip_id) if vehicle.trip_id else None
             if number in self._pins:
                 self._pins[number].move(vehicle, planned, details)
             else:
@@ -424,10 +374,6 @@ class LineVehicles:
     def _sync_registry(self) -> None:
         """Retire a default registration only after two distinct full GPS snapshots omit it."""
         if self._reconcile is None or not self._feed.has_polled(self._line):
-            return
-        if not isinstance(self._feed, GPSFeed):
-            self._reconcile({f"vehicle_{self._line}_{number}" for number in self._pins})
-            self._reconcile = None
             return
         stamp, numbers = self._feed.registry_snapshot(self._line)
         previous = self._previous
@@ -466,7 +412,7 @@ def _custom_pin(entity: er.RegistryEntry) -> bool:
 
 
 def _forget_vehicles(hass: HomeAssistant, config_entry: ZtmConfigEntry, keep: set[str]) -> None:
-    """Take the registry entries of the vehicle pins of this line out, except those whose unique ID is in ``keep`` (vehicles the City
+    """Take the registry entries of the vehicle pins of this line out, except those whose unique ID is in ``keep`` (vehicles the feed
     still reports, whose settings the user may have changed), and the devices that are left with nothing on them."""
     registry = er.async_get(hass)
     devices = dr.async_get(hass)
@@ -514,39 +460,22 @@ def _fleet_group(hass: HomeAssistant, entry: ZtmConfigEntry, line: str) -> str:
     return sid
 
 
-def shows_vehicles(entry: ZtmConfigEntry) -> bool:
-    """Whether the line shows its vehicles on the map (its option; off by default)."""
-    return bool(entry.options.get(CONF_SHOW_VEHICLES, False))
-
-
 # Home Assistant awaits the platform's setup function, so it has to be a coroutine function although it awaits nothing.
 async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
-    """Put the poles of the line on the map, and its vehicles when the line shows them and has a token."""
+    """Show stops and optionally the live vehicle layer."""
     layers: MapLayers = hass.data.setdefault(LAYERS_KEY, MapLayers(hass))
     layers.add_entry(config_entry, async_add_entities)
     config_entry.async_on_unload(lambda: layers.drop_entry(config_entry.entry_id))
-    from .timetable import TransitousSource
-
-    clients = [r["client"] for r in runtimes(config_entry).values()]
-    feed: VehicleFeed | GPSFeed | None = None
-    if any(isinstance(c, TransitousSource) for c in clients):
-        if config_entry.options.get(CONF_GPS_MAP):
-            feed = gps_feed(hass)
-    elif shows_vehicles(config_entry):
-        stops = [c for c in clients if not isinstance(c, TransitousSource) and c.uses_token]
-        if stops:
-            feed = feed_for(hass, stops[0])
-    if feed is None:
-        _forget_vehicles(hass, config_entry, set())  # the vehicles are off, or need a token: nothing of them stays in the registry
+    if not config_entry.options.get(CONF_GPS_MAP) or not runtimes(config_entry):
+        _forget_vehicles(hass, config_entry, set())
         if (sid := vehicles_id(config_entry)) and not config_entry.options.get(CONF_GPS_MAP):
             hass.config_entries.async_remove_subentry(config_entry, sid)
         return
     line = next(iter(runtimes(config_entry).values()))["coordinator"].line
-    add_pins = async_add_entities
-    if isinstance(feed, GPSFeed):
-        add_pins = partial(async_add_entities, config_subentry_id=_fleet_group(hass, config_entry, line))
+    feed = gps_feed(hass)
+    add_pins = partial(async_add_entities, config_subentry_id=_fleet_group(hass, config_entry, line))
     pins = LineVehicles(
-        hass, line, feed, add_pins, lambda brigade: planned_of(config_entry, brigade),
+        hass, line, feed, add_pins, lambda trip_id: planned_of(config_entry, trip_id),
         lambda keep: _forget_vehicles(hass, config_entry, keep),
     )
     pins.start()

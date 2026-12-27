@@ -17,8 +17,7 @@ from homeassistant.components.marketplace.utils.validate import (
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntryState
 from tests.compat.transitous_fixture import exercise_gps, install
-from types import SimpleNamespace
-from tests.e2e.fake_city import route_to_fake_city
+from unittest.mock import patch
 
 
 async def main() -> None:
@@ -44,9 +43,8 @@ async def main() -> None:
         hass.config.skip_pip_packages = []
         loader.async_setup(hass)
         # No loopback listeners are needed. Deny all real requests.
-        fake = SimpleNamespace(legacy_port=0, new_port=0, blocked=[])
         try:
-            with route_to_fake_city(fake):
+            with patch("aiohttp.ClientSession._request", side_effect=AssertionError("Unexpected HTTP request")) as network:
                 assert await bootstrap.async_from_config_dict(
                     {
                         "homeassistant": {
@@ -70,7 +68,7 @@ async def main() -> None:
                 assert await hass.config_entries.async_unload(entry.entry_id)
                 await hass.async_block_till_done()
                 assert entry.state is ConfigEntryState.NOT_LOADED
-                assert not fake.blocked, fake.blocked
+                network.assert_not_called()
                 print(
                     "Core 2026.11.0 native smoke passed: config flow, loaded entry, timetable sensor, GPS options, distance, map, unload."
                 )

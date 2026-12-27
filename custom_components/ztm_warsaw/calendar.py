@@ -3,7 +3,7 @@
 A calendar entity shows the whole day in Home Assistant's calendar view and works with its calendar trigger,
 which starts an automation at an event or at an offset from it: "eight minutes before a departure" needs no
 template. The events are the departures the coordinator already holds (the current service day and the late
-departures of the previous one); nothing more is asked of the City.
+departures of the previous one); nothing more is asked of Transitous.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ class ZTMCalendar(ZtmStopEntity, CalendarEntity):
         self._attr_translation_key = "timetable"  # its icon is in icons.json
 
     def _event_of(self, departure: ZTMDepartureDataReading) -> CalendarEvent:
-        """One departure as a calendar event of ``EVENT_LENGTH``: ``<line> → <headsign>``, the brigade as the description, the stop's name as the place."""
+        """One departure as a calendar event of ``EVENT_LENGTH``: ``<line> → <headsign>``, the stop's name as the place."""
         headsign = departure.kierunek if departure.kierunek not in (None, "", "unknown") else None
         stop_name = _stop_info_of(self.coordinator).get("nazwa_zespolu")
         start = departure.dt
@@ -58,7 +58,6 @@ class ZTMCalendar(ZtmStopEntity, CalendarEntity):
             start=start,
             end=start + EVENT_LENGTH,
             summary=f"{self.coordinator.line} → {headsign}" if headsign else f"{self.coordinator.line}",
-            description=f"Brigade {departure.brygada}" if departure.brygada and departure.brygada != "Not available" else None,
             location=str(stop_name) if stop_name else None,
         )
 
@@ -85,7 +84,7 @@ class ZTMCalendar(ZtmStopEntity, CalendarEntity):
         seen: set[tuple[datetime | None, str, str | None]] = set()
         events = []
         for departure in self.coordinator.known():
-            key = (departure.dt, departure.kierunek, departure.brygada)
+            key = (departure.dt, departure.kierunek, departure.trip_id)
             if departure.dt is None or key in seen or not (departure.dt < end_date and departure.dt + EVENT_LENGTH > start_date):
                 continue
             seen.add(key)  # the same reading twice would start an automation twice
