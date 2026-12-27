@@ -26,10 +26,10 @@
       "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuche es später erneut."
     },
     "abort": {
-      "reauth_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
+      "reauth_successful": "Du brauchst keinen API-Schlüssel mehr. Du kannst diese Meldung schließen.",
       "already_configured": "Die gewählte Linie ist für diese Halteposition bereits eingerichtet.",
       "stop_added_transitous": "Die Haltestelle wurde zur bestehenden Linie hinzugefügt.",
-      "reconfigure_successful": "Die neuen Zugangsdaten wurden gespeichert und die Konfiguration neu geladen.",
+      "reconfigure_successful": "Du brauchst keinen API-Schlüssel mehr. Du kannst diese Meldung schließen.",
       "manage_stops": "In den Einstellungen der Haltestelle kannst du die Gehzeit ändern oder erneut nach der Haltestelle suchen. Du brauchst keinen API-Schlüssel."
     }
   },
@@ -84,6 +84,10 @@
     }
   },
   "issues": {
+    "missing_location": {
+      "title": "Haltestelle {stop} für Linie {line} erneut auswählen",
+      "description": "Für die Haltestelle fehlen gültige Standortdaten. Öffne in der Integration die Linie und dann die Einstellungen der Haltestelle. Wähle **Diese Haltestelle erneut in Transitous suchen** und anschließend denselben Einstiegspunkt, damit deine Automatisierungen weiterhin funktionieren."
+    },
     "duplicate_entry": {
       "title": "Doppelte Konfiguration: Linie {line}, {stop}",
       "description": "**Für die Linie {line} an der Haltestelle {stop} gibt es zwei Konfigurationen.**\n\nHome Assistant kann für diese Kombination nur einen Sensor erstellen. Für die zweite Konfiguration wurde daher kein Sensor angelegt.\n\nEntferne eine der doppelten Konfigurationen unter **Einstellungen > Geräte & Dienste > Öffentlicher Nahverkehr Warschau**."

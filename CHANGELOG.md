@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+### Polski
+
+- **Pomagam odzyskać przystanek po aktualizacji.** Jeśli brakuje lokalizacji, w sekcji Naprawy znajdziesz instrukcję ponownego wyboru przystanku.
+- **Ograniczyłem zapytania do Transitous.** Gdy serwis prosi o przerwę, wyszukiwarka przystanków też czeka.
+
+### English
+
+- **I added help for stops missing a location after an upgrade.** Repairs now explains how to select the stop again.
+- **I reduced requests to Transitous.** Stop searches now pause when the service asks Home Assistant to wait.
+
 ## [2.0.0] - 2026-12-27
 
 ### Polski

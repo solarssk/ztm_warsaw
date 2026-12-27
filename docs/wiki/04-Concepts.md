@@ -48,6 +48,8 @@ Use the internal values in automations. Home Assistant translates the labels you
 
 ## Predictions and GPS
 
+Home Assistant shares each stop’s two-day timetable for an hour. When Transitous returns HTTP 429, searches, stop selection and boards respect the same waiting period. A valid cached timetable can still be used. Retry the search later if the service is unavailable. GPS has a separate limit.
+
 A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A response covers up to 20 departures at the stop across lines, so later rows may have scheduled times only.
 
 Lines using GPS share a Warsaw vehicle position request to [zbiorkom.live](https://zbiorkom.live/) every 30 seconds during normal operation. Only the GTFS-RT position snapshot is requested. No full GTFS archive is downloaded. A failed request triggers a longer wait between attempts.

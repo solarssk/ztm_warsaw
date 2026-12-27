@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -103,8 +105,28 @@ class Boards:
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
         self._locks: dict[Stop, asyncio.Lock] = {}
         self._schedules: dict[Stop, tuple[float, tuple[datetime, datetime], api.BoardPage]] = {}
+        self.lookup_lock = asyncio.Lock()
         self._blocked_until = 0.0
         self._live_blocked_until = 0.0
+
+    def _check_limit(self) -> None:
+        """Reject new requests while any Transitous endpoint is cooling down."""
+        if monotonic() < max(self._blocked_until, self._live_blocked_until):
+            raise api.TransitousError("Provider cooling down")
+
+    @contextmanager
+    def request(self, *, live: bool = False) -> Iterator[None]:
+        """Share Retry-After across setup and boards without invalidating cached data."""
+        self._check_limit()
+        try:
+            yield
+        except api.RateLimited as err:
+            until = monotonic() + _retry_seconds(err.retry_after)
+            if live:
+                self._live_blocked_until = max(self._live_blocked_until, until)
+            else:
+                self._blocked_until = max(self._blocked_until, until)
+            raise
 
     async def get(self, hass: HomeAssistant, stop: Stop) -> tuple[api.BoardPage, float]:
         """Fetch current estimates for visible cards only."""
@@ -147,27 +169,27 @@ class Boards:
             now = monotonic()
             if cached := self._cached(stop, now, window):
                 return cached
-            if now < max(self._blocked_until, self._live_blocked_until):
-                raise api.TransitousError("Provider cooling down")
-            try:
-                ident = await self._resolve(hass, stop, now)
-                if window is None:
-                    page = await api.async_board(hass, ident, station=stop.station)
-                    self._pages[stop] = (monotonic(), page)
-                else:
-                    page = await api.async_schedule(hass, ident, stop.station, *window)
-                    self._schedules[stop] = (monotonic(), window, page)
-            except api.RateLimited as err:
-                until = monotonic() + _retry_seconds(err.retry_after)
-                if window is None:
-                    self._live_blocked_until = max(self._live_blocked_until, until)
-                else:
-                    self._blocked_until = max(self._blocked_until, until)
-                raise
-            except api.TransitousError:
+            with self.request(live=window is None):
+                return await self._fetch(hass, stop, now, window)
+
+    async def _fetch(
+        self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,
+    ) -> tuple[api.BoardPage, float]:
+        """Recheck the shared cooldown after a potentially slow location lookup."""
+        try:
+            ident = await self._resolve(hass, stop, now)
+            self._check_limit()
+            if window is None:
+                page = await api.async_board(hass, ident, station=stop.station)
+                self._pages[stop] = (monotonic(), page)
+            else:
+                page = await api.async_schedule(hass, ident, stop.station, *window)
+                self._schedules[stop] = (monotonic(), window, page)
+        except api.TransitousError as err:
+            if not isinstance(err, api.RateLimited):
                 self._locations.pop(stop, None)
-                raise
-            return page, 0.0
+            raise
+        return page, 0.0
 
 
 def shared_boards(hass: HomeAssistant) -> Boards:
