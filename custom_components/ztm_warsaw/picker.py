@@ -33,7 +33,7 @@ def _sign(row: dict[str, Any]) -> dict[str, Any]:
 
 def _city_group(row: dict[str, Any]) -> tuple[str, float, float] | None:
     """A geocoder hit can stand for all poles even when its ID ends in 01."""
-    match = re.fullmatch(r"(pl-Warszawa_[0-9]{4})(?:[0-9]{2}|M)", str(row.get("id")))
+    match = re.fullmatch(r"(pl-Warszawa_\d{4})(?:\d{2}|M)", str(row.get("id")), re.ASCII)
     if not match or row.get("type") != "STOP" or not isinstance(row.get("name"), str) or not row["name"].strip():
         return None
     try:
@@ -139,8 +139,8 @@ class Picker:
         boards = shared_boards(hass)
         async with boards.lookup_lock:
             with boards.request():
-                if number := re.fullmatch(r"([0-9]{4})[ /-]?([0-9]{2})", query):
-                    place = await api.async_sign(hass, number[1] + number[2])
+                if number := re.fullmatch(r"(\d{4})[ /-]?(\d{2})", query, re.ASCII):
+                    place = await api.async_sign(hass, number[1], number[2])
                     if place:
                         self._group([_sign(place)], signs=True)
                     return
@@ -170,12 +170,16 @@ class Picker:
             elif stop := _candidate(row):
                 groups.setdefault(_label(stop), {})[stop] = _area(row, 8)
         for label, places in groups.items():
-            for stop, town in places.items():
-                key = label
-                if len(places) > 1:
-                    suffix = town if town and list(places.values()).count(town) == 1 else f"{stop.lat:.6f}, {stop.lon:.6f}"
-                    key = f"{label} ({suffix})"
-                self.choices[key] = stop
+            self._add_choices(label, places)
+
+    def _add_choices(self, label: str, places: dict[Stop, str]) -> None:
+        """Distinguish identical signs by town or, when necessary, coordinates."""
+        for stop, town in places.items():
+            key = label
+            if len(places) > 1:
+                suffix = town if town and list(places.values()).count(town) == 1 else f"{stop.lat:.6f}, {stop.lon:.6f}"
+                key = f"{label} ({suffix})"
+            self.choices[key] = stop
 
     async def select(self, hass: HomeAssistant, label: str) -> None:
         """Resolve the selected sign and show the actual destinations of its lines."""

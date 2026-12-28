@@ -228,6 +228,6 @@ async def test_invalid_json_and_deeply_nested_json_are_request_errors(session, p
 async def test_missing_sign_is_not_an_empty_timetable(session):
     _, response = session
     response.status = 404
-    assert await api.async_sign(None, "114603") is None
+    assert await api.async_sign(None, "1146", "03") is None
     with pytest.raises(api.TransitousError):
         await api.async_board(None, "pl-Warszawa_114603")

@@ -39,7 +39,7 @@ def boarding_name(row: dict[str, Any]) -> str:
     code = row.get("stopCode")
     if not name or not str(row.get("stopId")).startswith("pl-Warszawa_") or not code:
         return name
-    if not isinstance(code, str) or not re.fullmatch(r"[A-Z]?[0-9]{1,2}", code):
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Z]?\d{1,2}", code, re.ASCII):
         return ""
     return name if name.endswith(" " + code) else f"{name} {code}"
 

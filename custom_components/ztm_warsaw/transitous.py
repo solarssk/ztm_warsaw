@@ -213,15 +213,15 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
     except (aiohttp.ClientError, TimeoutError, ValueError, RecursionError):
         raise TransitousError("Transitous request failed") from None
 
-async def async_sign(hass: HomeAssistant, number: str) -> dict[str, Any] | None:
+async def async_sign(hass: HomeAssistant, group: str, pole: str) -> dict[str, Any] | None:
     """Locate a six-digit Warsaw sign, never substituting a nearby stop."""
-    ident = "pl-Warszawa_" + number
+    ident = f"pl-Warszawa_{group}{pole}"
     try:
         data = await _request(hass, _URL, {"stopId": ident, "n": "1", "realtimeMode": "OFF"})
     except StopNotFound:
         return None
     place = data.get("place") if isinstance(data, dict) else None
-    if not isinstance(place, dict) or place.get("stopId") != ident or place.get("stopCode") != number[-2:]:
+    if not isinstance(place, dict) or place.get("stopId") != ident or place.get("stopCode") != pole:
         raise TransitousError("Wrong boarding place")
     return place
 
