@@ -39,3 +39,23 @@ def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"1245", a
     pos = _field(1, lat) + _field(2, 21.01)
     vehicle = _field(1, trip) + _field(2, pos) + _field(5, stamp) + _field(8, _field(2, number) + _field(4, access))
     return _field(2, _field(1, number) + _field(4, vehicle))
+
+
+LATER = TRIP.replace("12:45", "14:00").replace("1245", "1400")
+
+
+def _assignment(*, start=b"12:45:00", key=b"first", number=b"TEST", vehicle=b"3:TEST",
+                direction=0, stamp=STAMP, line=b"151", position=False, relationship=0, lat=52.23):
+    """Produce an opaque trip ID and a provider-local vehicle ID in either feed."""
+    trip = (_field(1, key) + _field(2, start) + _field(3, b"20261223")
+            + _field(4, relationship) + _field(5, line) + _field(6, direction))
+    descriptor = _field(1, vehicle) + _field(2, number)
+    if position:
+        coords = _field(1, lat) + _field(2, 21.01)
+        return _field(2, _field(4, _field(1, trip) + _field(2, coords) + _field(5, stamp) + _field(8, descriptor)))
+    return _field(2, _field(3, _field(1, trip) + _field(3, descriptor) + _field(4, stamp)))
+
+
+def _later(**kwargs):
+    """A later start in the same service pattern gives independent evidence."""
+    return _assignment(start=b"14:00:00", key=b"second", **kwargs)

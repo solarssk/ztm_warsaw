@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from tests.compat.gps_fixture import TRIP, _event, _header
+from tests.compat.gps_fixture import LATER, TRIP, _assignment, _event, _header, _later
 
 PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_example"}
 
@@ -21,11 +21,11 @@ async def respond(_hass, url, params):
     return {
         "place": PLACE,
         "stopTimes": [{
-            "place": {**PLACE, "scheduledDeparture": stamp.isoformat()},
-            "routeShortName": "151", "headsign": "Test destination", "tripId": TRIP,
+            "place": {**PLACE, "scheduledDeparture": moment.isoformat()},
+            "routeShortName": "151", "headsign": "Test destination", "tripId": key,
             "routeId": "synthetic_route", "agencyName": "Test operator", "agencyId": "synthetic_agency", "mode": "BUS", "wheelchairAccessible": "ACCESSIBLE",
             "pickupDropoffType": "NORMAL", "cancelled": False, "tripCancelled": False, "realTime": False,
-        }],
+        } for moment, key in ((stamp, TRIP), (stamp + timedelta(minutes=75), LATER))],
     }
 
 
@@ -51,6 +51,40 @@ async def install(hass):
         assert stop.data["busstop_nr"] == "01"
         assert stop.data["transitous"]["operator"] == "id:synthetic_agency"
         return entry, f"sensor.line_151_from_{stop.data['busstop_id']}_01"
+
+
+async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
+    """Use a loaded line and the native registries to verify both provider transitions."""
+    from custom_components.ztm_warsaw import card, gps, transitous
+
+    (unit,) = entry.runtime_data["units"].values()
+    coordinator = unit["coordinator"]
+    coordinator.walking_minutes = 35
+    stamp = int(datetime.now(UTC).timestamp()) - 3
+    stale = _header(stamp - 3600)
+    updates = _header(stamp) + _assignment(number=b"TEST01", stamp=stamp) + _later(number=b"TEST01", stamp=stamp)
+    positions = _header(stamp) + _assignment(number=b"TEST01", position=True, stamp=stamp, lat=PLACE["lat"] + 0.001)
+    with (
+        patch.object(gps, "_download", side_effect=[stale, updates, positions]),
+        patch.object(gps, "monotonic", return_value=feed._next + 1),
+    ):
+        await feed.poll()
+    await hass.async_block_till_done()
+    pin = hass.states.get(pin_id)
+    distance = hass.states.get(entity_id + "_vehicle_distance")
+    assert pin.attributes["Trip match"] == "schedule"
+    assert pin.attributes["Trip ID"] == TRIP
+    assert "zbiorkom.live" in pin.attributes["attribution"] == distance.attributes["attribution"]
+    assert round(float(distance.state)) == 111
+    trip = transitous.Departure("test", TRIP, "151", "Test destination", datetime.now(UTC), None, False)
+    connection = MagicMock()
+    assert card._pin(hass, connection, trip)["gps"] == {"entity": pin_id, "trip": TRIP}
+    with patch.object(gps, "monotonic", return_value=feed._next + 1):
+        await feed.poll()
+    await hass.async_block_till_done()
+    assert "Trip match" not in hass.states.get(pin_id).attributes
+    assert "mkuran.pl" in hass.states.get(pin_id).attributes["attribution"]
+    assert card._pin(hass, connection, trip)["gps"]["entity"] == pin_id
 
 
 async def exercise_gps(hass, entry, entity_id):
@@ -184,6 +218,7 @@ async def exercise_gps(hass, entry, entity_id):
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Trip ID"] == TRIP
         assert entry.options["gps_map"] and entry.options["gps_distance"]
+        await _exercise_outage(hass, entry, entity_id, pin_id, feed)
         hass.config_entries.async_remove_subentry(entry, sid)
         await hass.async_block_till_done()
         assert not entry.options["gps_map"] and entry.options["gps_distance"]

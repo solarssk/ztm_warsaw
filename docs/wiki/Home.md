@@ -33,6 +33,7 @@ flowchart LR
   S -->|Scheduled departures| B["Board and tiles"]
   T -->|Estimates and cancellations| B
   Z["mkuran.pl"] -->|Optional positions| G["Vehicle GPS"]
+  F["Zbiorkom"] -->|Backup positions and assignments| G
   G -->|Matched trip| B
   G --> D["Map and distance"]
 ```

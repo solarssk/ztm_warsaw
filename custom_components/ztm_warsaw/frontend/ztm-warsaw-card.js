@@ -1071,7 +1071,7 @@ function positionNotice(row, now, language, t) {
       message = t.start + " · " + clockAt(start, now, language);
     } else message = t.started;
   }
-  if (row.outage && !(start > now)) message = t.outage;
+  if (row.outage && (!Number.isFinite(start) || start <= now)) message = t.outage;
   const notice = element("div", "no-pin");
   notice.append(icon, element("span", "", message));
   return notice;
@@ -1099,8 +1099,7 @@ function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   if (pin) {
     box.append(vehicleDetails(pin, t));
     if (pin.bySchedule) box.append(element("div", "next-label", t.bySchedule + " · zbiorkom.live"));
-  }
-  else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
+  } else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
     box.append(positionNotice(row, now, language, t));
   }
   return box;

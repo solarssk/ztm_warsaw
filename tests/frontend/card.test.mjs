@@ -1774,6 +1774,13 @@ test("details distinguish a GPS outage from an indirect match and a missing trip
   outage.content.children[0].dispatchEvent(new Event("click"));
   assert.match(outage.dialog.text(), /GPS data temporarily unavailable/);
   assert.doesNotMatch(outage.dialog.text(), /No confirmed GPS/);
+  const known = {scheduled:at(10), headsign:"Test A", gps_unavailable:true};
+  for (const [time, expected] of [["08:16", /Scheduled start · 08:16/], ["08:14", /GPS data temporarily unavailable/]]) {
+    const row = {...known, trip:"20260103_" + time + "_pl-Warszawa_test"};
+    const card = await tripCard(t, {}, states, [row]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    assert.match(card.dialog.text(), expected);
+  }
   const data = withPosition(at(0));
   data[markerId].attributes["Trip match"] = "schedule";
   const backup = await tripCard(t, {}, data, [gpsRow]);
