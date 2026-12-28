@@ -151,6 +151,7 @@ async function remove() {
   host.remove();
   await frame();
   check(!card.isConnected && !document.querySelector("hui-card"), "Retained host");
+  host = card = hass = undefined;
 }
 
 // Capture each assignment before a later render can overwrite the handle.
