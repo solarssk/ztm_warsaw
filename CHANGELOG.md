@@ -11,12 +11,16 @@
 
 ### Polski
 
+- **Wyszukiwanie przystanków.** Znów można wybrać słupek po nazwie lub wpisać jego numer, np. `1146/03`.
+- **Zapisane przystanki.** Rozkłady wracają po zmianie formatu danych bez ponownego dodawania przystanków.
 - **Mapa całej linii.** W szczegółach odjazdu sprawdzisz planowy start kursu, gdy brakuje GPS, i zobaczysz na mapie pojazdy linii w obu kierunkach.
 - **Własna nazwa przystanku na mapie.** Nazwa i ikona znacznika zostają po usunięciu jednej z kilku linii na tym samym przystanku.
 - **Mniejsze zużycie pamięci.** Po wyszukaniu wielu przystanków Home Assistant automatycznie zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
 
 ### English
 
+- **Stop search.** Find a stop by name again or enter its full number, such as `1146/03`.
+- **Saved stops.** Timetables work again after the data format change without having to add your stops again.
 - **Line map.** Open a departure to see the scheduled start when GPS is missing or view vehicles in both directions on one map.
 - **Custom stop names on the map.** A stop marker keeps its name and icon when one of several lines serving the stop is removed.
 - **Lower memory use.** After a search across many stops, Home Assistant automatically frees the memory used by expired timetables.

@@ -541,3 +541,64 @@ def test_timetable_span_uses_only_the_current_warsaw_day(scheduled, monkeypatch)
     attrs = entity.extra_state_attributes
     assert attrs["Timetable, First Departure"] == "00:00"
     assert attrs["Timetable, Last Departure"] == "23:54"
+
+
+async def test_grouped_search_finds_other_poles_and_restores_existing_stop(monkeypatch):
+    hass = MagicMock(data={})
+    search = picker.Picker()
+    hint = dict(HINT, id="pl-Warszawa_114601", name="Test")
+    sign = dict(PLACE, stopId="pl-Warszawa_114603", name="Test", stopCode="03")
+    metro = dict(sign, stopId="pl-Warszawa_1146M:P1", parentId="pl-Warszawa_1146M", stopCode="C20")
+    others = [dict(sign, stopId="pl-Warszawa_124603"), dict(sign, stopId=hint["id"], stopCode="01")]
+    nearby = [sign, *others, metro, dict(metro, stopId="pl-Warszawa_1146M:P2")]
+    page = {"place": sign, "stopTimes": [_row(sign["stopId"], tripId="current")]}
+    fetch = AsyncMock(side_effect=[[hint, hint, dict(hint, lat=None)], nearby, [sign, others[1]], [sign, others[1]], page])
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
+    await search.search(hass, "Test")
+    assert set(search.choices) == {"Test 01", "Test 03", "Test C20"}
+    assert search.choices["Test C20"].resolve(nearby) == metro["parentId"]
+    await search.select(hass, "Test 03")
+    assert search.lines == {"N00": "N00 → Test terminus"}
+    assert fetch.await_args.args[2]["stopId"] == sign["stopId"]
+    restored = board.Stop.from_sensor({**picker.stop_data(STOP, "N00")["transitous"], "Stop, Number": "03"})
+    assert restored == search.stop
+    assert restored.resolve(nearby[:1]) == sign["stopId"]
+    with pytest.raises(api.TransitousError):
+        restored.resolve([others[1], dict(sign, stopCode="wrong"), dict(sign, name="Other")])
+    with pytest.raises(api.TransitousError):
+        restored.resolve(nearby)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+async def test_choose_one_group_before_requesting_its_signs(monkeypatch, empty):
+    from custom_components.ztm_warsaw import config_flow
+
+    flow = config_flow.TransitousSteps()
+    flow.hass = MagicMock(data={})
+    flow.async_show_form = lambda **kwargs: kwargs
+    flow._begin_search()
+    hints = [dict(HINT, id="pl-Warszawa_" + number, name="Test") for number in ("114601", "1246M")]
+    sign = dict(PLACE, name="Test", stopCode="03", stopId="pl-Warszawa_114603")
+    fetch = AsyncMock(side_effect=[hints, [] if empty else [sign]])
+    monkeypatch.setattr(api, "_request", fetch)
+    assert (await flow.async_step_search({config_flow.CONF_QUERY: "Test"}))["step_id"] == "boarding"
+    assert fetch.await_count == 1
+    result = await flow.async_step_boarding({config_flow.CONF_STOP: "Test (1146)"})
+    assert result["step_id"] == ("search" if empty else "boarding")
+    assert list(flow._selection.choices) == ([] if empty else ["Test 03"])
+
+
+async def test_exact_sign_search_never_substitutes_a_neighbor(monkeypatch):
+    search = picker.Picker()
+    hass = MagicMock(data={})
+    sign = dict(PLACE, name="Test", stopCode="03", stopId="pl-Warszawa_114603")
+    fetch = AsyncMock(side_effect=[{"place": sign}, api.StopNotFound(), {"place": dict(sign, stopCode="01")}])
+    monkeypatch.setattr(api, "_request", fetch)
+    await search.search(hass, "1146/03")
+    assert list(search.choices) == ["Test 03"]
+    assert fetch.await_args.args[2]["stopId"] == sign["stopId"]
+    await search.search(hass, "1146 04")
+    assert not search.choices
+    with pytest.raises(api.TransitousError):
+        await search.search(hass, "114603")

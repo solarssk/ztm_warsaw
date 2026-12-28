@@ -22,6 +22,10 @@ class TransitousError(Exception):
     """Distinguish a failed request or malformed timetable from a valid empty board."""
 
 
+class StopNotFound(TransitousError):
+    """Only an explicit stop lookup may treat a missing resource as no match."""
+
+
 class RateLimited(TransitousError):
     """Preserve the server's retry instruction for the caller without retrying here."""
 
@@ -190,6 +194,8 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
             asyncio.timeout(12),
             session.get(url, params=params, headers=headers, allow_redirects=False, auto_decompress=False) as response,
         ):
+            if response.status == 404:
+                raise StopNotFound("Transitous HTTP 404")
             if response.status == 429:
                 raise RateLimited(response.headers.get("Retry-After"))
             if response.status != 200:
@@ -206,6 +212,19 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
             return await asyncio.to_thread(json.loads, body)
     except (aiohttp.ClientError, TimeoutError, ValueError, RecursionError):
         raise TransitousError("Transitous request failed") from None
+
+async def async_sign(hass: HomeAssistant, number: str) -> dict[str, Any] | None:
+    """Locate a six-digit Warsaw sign, never substituting a nearby stop."""
+    ident = "pl-Warszawa_" + number
+    try:
+        data = await _request(hass, _URL, {"stopId": ident, "n": "1", "realtimeMode": "OFF"})
+    except StopNotFound:
+        return None
+    place = data.get("place") if isinstance(data, dict) else None
+    if not isinstance(place, dict) or place.get("stopId") != ident or place.get("stopCode") != number[-2:]:
+        raise TransitousError("Wrong boarding place")
+    return place
+
 
 async def async_search(hass: HomeAssistant, query: str) -> list[dict[str, Any]]:
     """Search transport stops near Warsaw without sending a user's home location."""

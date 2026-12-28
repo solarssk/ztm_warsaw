@@ -93,14 +93,14 @@ class TransitousSteps:
             await self._selection.search(flow.hass, user_input[CONF_QUERY])
         except TransitousError:
             return self._search_form("transitous_unavailable")
-        if not self._selection.choices:
+        if not self._selection.choices and not self._selection.groups:
             return self._search_form("no_stop_found")
         return self._boarding_form()
 
     def _boarding_form(self, error: str | None = None) -> Any:
         """Require an explicit choice even when the geocoder has a single suggestion."""
         flow: Any = self
-        choices = [SelectOptionDict(value=label, label=label) for label in self._selection.choices]
+        choices = [SelectOptionDict(value=label, label=label) for label in (*self._selection.groups, *self._selection.choices)]
         return flow.async_show_form(
             step_id="boarding", data_schema=_form({vol.Required(CONF_STOP): _select(choices)}),
             errors={"base": error} if error else {},
@@ -112,7 +112,13 @@ class TransitousSteps:
             return self._boarding_form()
         flow: Any = self
         try:
-            await self._selection.select(flow.hass, user_input[CONF_STOP])
+            label = user_input[CONF_STOP]
+            if label in self._selection.groups:
+                await self._selection.expand(flow.hass, label)
+                if not self._selection.choices:
+                    return self._search_form("no_stop_found")
+                return self._boarding_form()
+            await self._selection.select(flow.hass, label)
         except TransitousError:
             return self._boarding_form("transitous_unavailable")
         routes = self._available_routes()

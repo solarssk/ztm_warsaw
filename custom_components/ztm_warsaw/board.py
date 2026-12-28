@@ -32,6 +32,18 @@ def in_region(lat: float, lon: float) -> bool:
     return 51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65
 
 
+def boarding_name(row: dict[str, Any]) -> str:
+    """Read both embedded Warsaw sign numbers and the separate MOTIS stopCode."""
+    value = row.get("name")
+    name = value.strip() if isinstance(value, str) else ""
+    code = row.get("stopCode")
+    if not name or not str(row.get("stopId")).startswith("pl-Warszawa_") or not code:
+        return name
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Z]?[0-9]{1,2}", code):
+        return ""
+    return name if name.endswith(" " + code) else f"{name} {code}"
+
+
 @dataclass(frozen=True)
 class Stop:
     """Only public stop metadata from a registered departure sensor can drive a lookup."""
@@ -81,7 +93,7 @@ class Stop:
                 continue
             try:
                 metres = distance_m(self.lat, self.lon, float(item["lat"]), float(item["lon"]))
-                if metres <= limit and str(item["name"]).casefold() == expected.casefold():
+                if metres <= limit and boarding_name(item).casefold() == expected.casefold():
                     ids.add(ident)
             except (TypeError, ValueError, KeyError):
                 continue

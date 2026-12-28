@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import transitous as api
-from .board import WKD_PREFIX, Stop, in_region, shared_boards
+from .board import WKD_PREFIX, Stop, boarding_name, in_region, shared_boards
 from .entries import line_of
 from .timetable import schedule
 from .vehicles import distance_m
@@ -24,6 +24,23 @@ _METROPOLIS = {
     "powiat nowodworski", "powiat otwocki", "powiat piaseczyński",
     "powiat pruszkowski", "powiat warszawski zachodni", "powiat wołomiński",
 }
+
+
+def _sign(row: dict[str, Any]) -> dict[str, Any]:
+    """Reuse the legacy parser only after validating a map sign against its group."""
+    return {**row, "type": "STOP", "id": row.get("stopId"), "name": boarding_name(row)}
+
+
+def _city_group(row: dict[str, Any]) -> tuple[str, float, float] | None:
+    """A geocoder hit can stand for all poles even when its ID ends in 01."""
+    match = re.fullmatch(r"(pl-Warszawa_[0-9]{4})(?:[0-9]{2}|M)", str(row.get("id")))
+    if not match or row.get("type") != "STOP" or not isinstance(row.get("name"), str) or not row["name"].strip():
+        return None
+    try:
+        lat, lon = float(row["lat"]), float(row["lon"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return (match[1], lat, lon) if in_region(lat, lon) else None
 
 
 def _candidate(row: dict[str, Any]) -> Stop | None:
@@ -70,8 +87,8 @@ def _exact(hint: Stop, candidates: list[dict[str, Any]]) -> Stop:
     names = _matching_names(hint)
     for row in candidates:
         ident = row.get("parentId" if hint.station else "stopId")
-        name = row.get("name")
-        if not isinstance(ident, str) or not ident.startswith(hint.prefix) or not isinstance(name, str) or name not in names:
+        name = boarding_name(row)
+        if not isinstance(ident, str) or not ident.startswith(hint.prefix) or name not in names:
             continue
         try:
             lat, lon = float(row["lat"]), float(row["lon"])
@@ -106,6 +123,7 @@ class Picker:
 
     def __init__(self) -> None:
         """Keep choices in the current flow only. No raw search responses are stored."""
+        self.groups: dict[str, tuple[str, float, float]] = {}
         self.choices: dict[str, Stop] = {}
         self.stop: Stop | None = None
         self.lines: dict[str, str] = {}
@@ -114,17 +132,42 @@ class Picker:
     async def search(self, hass: HomeAssistant, query: str) -> None:
         """Deduplicate equivalent stop results and ignore other networks."""
         self.choices.clear()
-        if query.strip():
-            boards = shared_boards(hass)
-            async with boards.lookup_lock:
-                with boards.request():
-                    self._group(await api.async_search(hass, query.strip()))
+        self.groups.clear()
+        query = query.strip()
+        if not query:
+            return
+        boards = shared_boards(hass)
+        async with boards.lookup_lock:
+            with boards.request():
+                if number := re.fullmatch(r"([0-9]{4})[ /-]?([0-9]{2})", query):
+                    place = await api.async_sign(hass, number[1] + number[2])
+                    if place:
+                        self._group([_sign(place)], signs=True)
+                    return
+                self._group(await api.async_search(hass, query))
+        if len(self.groups) == 1 and not self.choices:
+            await self.expand(hass, next(iter(self.groups)))
 
-    def _group(self, rows: list[dict[str, Any]]) -> None:
+    async def expand(self, hass: HomeAssistant, label: str) -> None:
+        """Fetch signs only for the chosen group, not for each autocomplete hit."""
+        prefix, lat, lon = self.groups[label]
+        boards = shared_boards(hass)
+        async with boards.lookup_lock:
+            with boards.request():
+                nearby = await api.async_nearby(hass, lat, lon, area=True)
+        signs = [_sign(row) for row in nearby if str(row.get("stopId")).startswith(prefix) and row.get("stopCode")]
+        self.groups.clear()
+        self.choices.clear()
+        self._group(signs, signs=True)
+
+    def _group(self, rows: list[dict[str, Any]], *, signs: bool = False) -> None:
         """Collapse duplicate geocodes but retain distinct places with the same sign."""
         groups: dict[str, dict[Stop, str]] = {}
         for row in rows:
-            if stop := _candidate(row):
+            if not signs and (group := _city_group(row)):
+                prefix, lat, lon = group
+                self.groups.setdefault(f"{row['name']} ({prefix[-4:]})", (prefix, lat, lon))
+            elif stop := _candidate(row):
                 groups.setdefault(_label(stop), {})[stop] = _area(row, 8)
         for label, places in groups.items():
             for stop, town in places.items():
