@@ -18,7 +18,7 @@ from .client import transport
 from .providers.transport import FeedError as FeedError
 from .const import DOMAIN
 from .entries import runtimes
-from .providers.gps_backup import DUTIES, DUTY_LIMIT, POSITIONS, parse_backup
+from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, parse_backup
 from .providers.gps_schedule import Schedule, parse_primary
 from .gps_notice import CityNotice
 from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed
@@ -82,7 +82,7 @@ async def fetch(
     """Classify failures for logs and keep protobuf work off the event loop."""
     try:
         if backup:
-            positions = await _download(hass, POSITIONS)
+            positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
             source = assignments or _DutyReports()
             duties = await source.read(hass)
             snapshot = await hass.async_add_executor_job(
@@ -118,7 +118,7 @@ def _age(vehicle: Vehicle, now: datetime) -> float:
 def _current(vehicle: Vehicle, now: datetime) -> Vehicle:
     """An older assignment may expire before its position. Preserve just the line pin."""
     if vehicle.assignment_time is not None and now.timestamp() - vehicle.assignment_time >= MAX_AGE_SECONDS:
-        vehicle = replace(vehicle, trip_id=None, assignment_time=None)
+        vehicle = replace(vehicle, trip_id=None, assignment_time=None, upcoming_trips=())
     return vehicle
 
 
@@ -314,7 +314,7 @@ class GPSFeed:
     def find(self, line: str, trip_id: object) -> Vehicle | None:
         """Require one vehicle on the exact service instance. Never infer one by proximity."""
         vehicles = self._fresh(line)
-        matches = [v for v in vehicles if v.trip_id and v.trip_id == trip_id]
+        matches = [v for v in vehicles if trip_id and (v.trip_id == trip_id or trip_id in v.upcoming_trips)]
         if len(matches) != 1:
             return None
         match = matches[0]
@@ -327,7 +327,10 @@ class GPSFeed:
             "city_notice": self.city_notice.status, "city_checked_at": self.city_notice.checked_at,
             "backup_error": self._backup_error, "primary_error": self._reason,
             "assignment_error": self._assignments.error if self._reason else None,
-            "matched_on_line": sum(bool(v.trip_id and self.find(line, v.trip_id)) for v in self.vehicles_of(line)),
+            "matched_on_line": sum(
+                any(self.find(line, key) for key in (v.trip_id, *v.upcoming_trips) if key)
+                for v in self.vehicles_of(line)
+            ),
             "received": self._received, "usable": self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
             "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self._reason else 0,

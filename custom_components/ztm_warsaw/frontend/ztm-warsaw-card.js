@@ -91,20 +91,20 @@ const fields = ["title", "stops", "entities", "direction", "limit", "compact", "
   "loading", "automatic", "partial", "checkFilters", "noResults"];
 
 const mapLabels = {
-  en: "Scheduled start|Scheduled start has passed · No confirmed GPS position|All vehicles on line|Selected trip|GPS data temporarily unavailable|Trip matched by schedule|GPS unavailable · Warsaw’s open data portal reports maintenance",
-  pl: "Planowy początek kursu|Minęła planowa godzina startu · Brak potwierdzonej pozycji GPS|Wszystkie pojazdy linii|Wybrany kurs|Dane GPS chwilowo niedostępne|Kurs dopasowany według rozkładu|Brak danych GPS · Warszawa informuje o pracach serwisowych na portalu danych",
-  de: "Geplanter Fahrtbeginn|Geplanter Fahrtbeginn vorbei · Keine bestätigte GPS-Position|Alle Fahrzeuge der Linie|Ausgewählte Fahrt|GPS-Daten vorübergehend nicht verfügbar|Fahrt anhand des Fahrplans zugeordnet|GPS nicht verfügbar · Das Datenportal der Stadt Warschau meldet Wartungsarbeiten",
-  fr: "Départ prévu du terminus|Heure de départ prévue dépassée · Position GPS non confirmée|Tous les véhicules de la ligne|Trajet sélectionné|Données GPS temporairement indisponibles|Trajet identifié d’après les horaires|GPS indisponible · Le portail de données de Varsovie signale une maintenance",
-  es: "Inicio previsto del servicio|Ya pasó la hora de inicio prevista · Sin posición GPS confirmada|Todos los vehículos de la línea|Viaje seleccionado|Datos GPS no disponibles temporalmente|Servicio identificado por el horario|GPS no disponible · El portal de datos de Varsovia informa de trabajos de mantenimiento",
-  it: "Partenza prevista dal capolinea|Ora di partenza prevista superata · Posizione GPS non confermata|Tutti i veicoli della linea|Corsa selezionata|Dati GPS temporaneamente non disponibili|Corsa identificata in base all’orario|GPS non disponibile · Il portale dei dati di Varsavia segnala lavori di manutenzione",
-  uk: "Плановий початок рейсу|Час початку рейсу за розкладом минув · Немає підтвердженої GPS-позиції|Усі транспортні засоби лінії|Вибраний рейс|Дані GPS тимчасово недоступні|Рейс визначено за розкладом|Дані GPS недоступні · На порталі даних Варшави повідомляють про технічні роботи",
-  ru: "Начало рейса по расписанию|Время начала рейса по расписанию прошло · Нет подтверждённых GPS-координат|Весь транспорт линии|Выбранный рейс|Данные GPS временно недоступны|Рейс определён по расписанию|Данные GPS недоступны · На портале данных Варшавы сообщают о технических работах",
+  en: "All vehicles on line|Selected trip|GPS data temporarily unavailable|Trip matched by schedule|GPS unavailable · Warsaw’s open data portal reports maintenance",
+  pl: "Wszystkie pojazdy linii|Wybrany kurs|Dane GPS chwilowo niedostępne|Kurs dopasowany według rozkładu|Brak danych GPS · Warszawa informuje o pracach serwisowych na portalu danych",
+  de: "Alle Fahrzeuge der Linie|Ausgewählte Fahrt|GPS-Daten vorübergehend nicht verfügbar|Fahrt anhand des Fahrplans zugeordnet|GPS nicht verfügbar · Das Datenportal der Stadt Warschau meldet Wartungsarbeiten",
+  fr: "Tous les véhicules de la ligne|Trajet sélectionné|Données GPS temporairement indisponibles|Trajet identifié d’après les horaires|GPS indisponible · Le portail de données de Varsovie signale une maintenance",
+  es: "Todos los vehículos de la línea|Viaje seleccionado|Datos GPS no disponibles temporalmente|Servicio identificado por el horario|GPS no disponible · El portal de datos de Varsovia informa de trabajos de mantenimiento",
+  it: "Tutti i veicoli della linea|Corsa selezionata|Dati GPS temporaneamente non disponibili|Corsa identificata in base all’orario|GPS non disponibile · Il portale dei dati di Varsavia segnala lavori di manutenzione",
+  uk: "Усі транспортні засоби лінії|Вибраний рейс|Дані GPS тимчасово недоступні|Рейс визначено за розкладом|Дані GPS недоступні · На порталі даних Варшави повідомляють про технічні роботи",
+  ru: "Весь транспорт линии|Выбранный рейс|Данные GPS временно недоступны|Рейс определён по расписанию|Данные GPS недоступны · На портале данных Варшавы сообщают о технических работах",
 };
 
 function translate(hass) {
   const values = (labels[hass.language?.split("-")[0]] || labels.en).split("|");
-  const [start, started, fleet, single, outage, bySchedule, maintenance] = (mapLabels[hass.language?.split("-")[0]] || mapLabels.en).split("|");
-  return {start, started, fleet, single, outage, bySchedule, maintenance, ...Object.fromEntries(fields.map((key, index) => [key, values[index]]))};
+  const [fleet, single, outage, bySchedule, maintenance] = (mapLabels[hass.language?.split("-")[0]] || mapLabels.en).split("|");
+  return {fleet, single, outage, bySchedule, maintenance, ...Object.fromEntries(fields.map((key, index) => [key, values[index]]))};
 }
 
 function configured(config) {
@@ -503,11 +503,15 @@ function sourceLabel(language) {
   return language?.startsWith("pl") ? "Dane: zbiorkom.live" : "Data: zbiorkom.live";
 }
 
-function sourceLink(language) {
-  const link = element("a", "provider-link", sourceLabel(language));
-  link.href = "https://zbiorkom.live/";
+function externalLink(label, url, className = "") {
+  const link = element("a", className, label);
+  link.href = url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
+  const icon = element("ha-icon", "");
+  icon.icon = "mdi:open-in-new";
+  icon.ariaHidden = "true";
+  link.append(icon);
   return link;
 }
 
@@ -516,15 +520,7 @@ function attribution() {
   const links = element("span", "providers");
   credits.append(element("span", "source-label"), links);
   for (const [name, url] of [["Transitous", "https://transitous.org/sources/"], ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"]]) {
-    const a = element("a", "", name);
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    const icon = element("ha-icon", "");
-    icon.icon = "mdi:open-in-new";
-    icon.ariaHidden = "true";
-    a.append(icon);
-    links.append(a);
+    links.append(externalLink(name, url));
   }
   return credits;
 }
@@ -627,7 +623,6 @@ const styles = `
       border-radius:50%; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
       box-shadow:0 0 0 1px var(--ha-card-background,var(--card-background-color,#fff));
     }
-    .provider-link { color:var(--secondary-text-color); font-size:12px; text-underline-offset:2px; }
     .details { box-sizing:border-box; min-width:min(420px,68vw); max-width:100%; padding-bottom:12px; display:grid; gap:16px;
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
@@ -662,10 +657,14 @@ const styles = `
     .map-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; width:100%; min-width:0; }
     .vehicle-info { justify-content:space-between; }
     .vehicle-field { flex-wrap:wrap; }
-    .map-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; min-width:0;
+    .map-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-width:0;
       font-size:12px; font-weight:400; line-height:1.35; color:var(--secondary-text-color); overflow-wrap:anywhere; }
     .vehicle-info .map-meta { flex:0 0 100%; }
-    .map-meta .provider-link { font-size:inherit; }
+    .provider-link { display:inline-flex; align-items:center; gap:4px; min-height:28px; min-width:0;
+      color:inherit; font-weight:500; text-decoration:none; border-radius:4px; }
+    .provider-link ha-icon { flex:none; --mdc-icon-size:14px; }
+    .provider-link:is(:hover,:focus-visible,:active) { color:var(--primary-color); }
+    .provider-link:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
     .no-pin { border:0; border-radius:12px; line-height:1.4; gap:10px; padding:12px 14px;
       background:var(--secondary-background-color,#8881); }
@@ -1008,7 +1007,9 @@ function mapPin(hass, row, now) {
   if (row.cancelled || !link?.trip || link.trip !== row.trip || !link.entity?.startsWith("geo_location.")) return null;
   const pin = hass.states[link.entity];
   const attrs = pin?.attributes;
-  if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
+  if (!attrs || pin.state === "unavailable" || attrs.Line !== row.line) return null;
+  const upcoming = attrs["Upcoming trip IDs"];
+  if (attrs["Trip ID"] !== link.trip && !(Array.isArray(upcoming) && upcoming.includes(link.trip))) return null;
   const seen = Date.parse(attrs["Position time"]);
   return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], backup:backupPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
 }
@@ -1146,24 +1147,18 @@ function accessIcon(row, config, t) {
   return [access];
 }
 
-function positionNotice(row, now, language, t) {
+function positionNotice(row, now, t) {
   const start = scheduledStart(row);
+  // Before the vehicle is due to leave its first stop, a missing fix is expected.
+  if (Number.isFinite(start) && start > now) return [];
   const icon = element("ha-icon", "");
   icon.icon = "mdi:map-marker-off-outline";
   icon.ariaHidden = "true";
   let message = t.noPin;
-  if (Number.isFinite(start)) {
-    if (start > now) {
-      icon.icon = "mdi:clock-outline";
-      message = t.start + " · " + clockAt(start, now, language);
-    } else message = t.started;
-  }
-  if (row.outage && (!Number.isFinite(start) || start <= now)) {
-    message = row.maintenance ? t.maintenance : t.outage;
-  }
+  if (row.outage) message = row.maintenance ? t.maintenance : t.outage;
   const notice = element("div", "no-pin");
   notice.append(icon, element("span", "", message));
-  return notice;
+  return [notice];
 }
 
 function streetService(row, attrs) {
@@ -1196,12 +1191,12 @@ function tripSummary(row, attrs, pin, now, language, t, {config, following, show
   if (facts) {
     box.append(facts);
   } else if (!row.cancelled && config.detail_map && config.detail_no_gps && streetService(row, attrs)) {
-    box.append(positionNotice(row, now, language, t));
+    box.append(...positionNotice(row, now, t));
   }
   if (pin?.bySchedule || showSource) {
     const meta = element("div", "map-meta");
     if (pin?.bySchedule) meta.append(element("span", "map-match", t.bySchedule));
-    if (showSource) meta.append(sourceLink(language));
+    if (showSource) meta.append(externalLink(sourceLabel(language), "https://zbiorkom.live/", "provider-link"));
     (facts ?? box).append(meta);
   }
   return box;

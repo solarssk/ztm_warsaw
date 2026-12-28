@@ -1748,20 +1748,53 @@ test("the editor groups a migrated stop and a new line by resolved boarding ID",
   assert.deepEqual(grouped.map(row=>row.stop),["place","place","other"]);
 });
 
-test("scheduled origin uses the service day after midnight and never invents a GPS fix", async t => {
+test("tomorrow's departure shows the boarding time and later trips without a second origin clock", async t => {
+  t.mock.method(Date, "now", () => Date.parse("2026-01-03T22:20:00Z"));
+  const rows = ["05:37", "05:53", "06:21", "06:49"].map((time, i) => ({
+    scheduled:"2026-01-04T" + time + ":00+01:00", headsign:"Test A",
+    trip:"20260104_" + ["05:03","05:19","05:47","06:15"][i] + "_pl-Warszawa_test",
+  }));
+  const data = {demo:sensor("126", rows[0].scheduled)};
+  for (const config of surfaces) {
+    const card = await tripCard(t, config, data, rows);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Scheduled Tomorrow · 05:37 Next departures Tomorrow · 05:53 Tomorrow · 06:21 Tomorrow · 06:49/);
+    assert.doesNotMatch(card.dialog.text(), /05:03|Scheduled start|No confirmed GPS/);
+    assert.equal(hasMarker(card.dialog, "no-pin"), false);
+  }
+});
+
+test("a fresh position can appear in an open dialog before the trip starts", async t => {
+  t.mock.method(Date, "now", () => now);
+  const trip = "20260103_08:16_pl-Warszawa_test";
+  const row = {...gpsRow, trip, gps:{entity:markerId, trip}};
+  const card = await tripCard(t, {}, states, [row]);
+  tapFirst(card);
+  assert.equal(hasMarker(card.dialog, "no-pin"), false);
+  assert.equal(hasMarker(card.frame, "gps"), false);
+  card.hass = {...card._hass, states:withPosition(at(0), trip)};
+  assert.ok(hasMarker(card.frame, "gps"));
+  assert.match(card.dialog.text(), /Vehicle TEST GPS position 08:15/);
+  assert.doesNotMatch(card.dialog.text(), /08:16/);
+});
+
+test("the origin controls when to show GPS notices without adding another clock", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
   const row = {scheduled:at(10), headsign:"Test A", trip:"20260103_08:16_pl-Warszawa_test"};
   const card = await tripCard(t, {}, states, [row]);
   card.content.children[0].dispatchEvent(new Event("click"));
-  assert.match(card.dialog.text(), /Scheduled start · 08:16/);
+  assert.equal(hasMarker(card.dialog, "no-pin"), false);
+  assert.equal(card.selected.wake, Date.parse(at(1)));
   stamp += 60000;
   card.render();
-  assert.match(card.dialog.text(), /Scheduled start has passed · No confirmed GPS/);
+  assert.match(card.dialog.text(), /No confirmed GPS/);
+  assert.doesNotMatch(card.dialog.text(), /Scheduled start/);
   assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
   const night = await tripCard(t, {}, states, [{...row, trip:"20260102_24:45_pl-Warszawa_test"}]);
   night.content.children[0].dispatchEvent(new Event("click"));
-  assert.match(night.dialog.text(), /Scheduled start has passed/);
+  assert.match(night.dialog.text(), /No confirmed GPS/);
+  assert.doesNotMatch(night.dialog.text(), /Scheduled start/);
   for (const trip of ["20260230_08:15_pl-Warszawa_test", "20260103_08:30_pl-Warszawa_test", "unknown"]) {
     const other = await tripCard(t, {}, states, [{...row, trip}]);
     other.content.children[0].dispatchEvent(new Event("click"));
@@ -1813,13 +1846,16 @@ test("only a GPS outage with a confirmed city notice shows municipal maintenance
   for (const [departure, expected] of [
     [row, /No confirmed GPS/],
     [maintenance, /GPS unavailable · Warsaw’s open data portal reports maintenance/],
-    [{...maintenance, trip:"20260103_08:16_pl-Warszawa_test"}, /Scheduled start · 08:16/],
     [{...maintenance, city_maintenance:"true"}, /GPS data temporarily unavailable/],
   ]) {
     const card = await tripCard(t, {}, states, [departure]);
     card.content.children[0].dispatchEvent(new Event("click"));
     assert.match(card.dialog.text(), expected);
   }
+  const before = await tripCard(t, {}, states, [{...maintenance, trip:"20260103_08:16_pl-Warszawa_test"}]);
+  tapFirst(before);
+  assert.equal(hasMarker(before.dialog, "no-pin"), false);
+  assert.doesNotMatch(before.dialog.text(), /maintenance|08:16/);
   const pl = await tripCard(t, {}, states, [maintenance]);
   pl.hass = {...pl._hass, language:"pl-PL"};
   pl.content.children[0].dispatchEvent(new Event("click"));
@@ -1833,12 +1869,12 @@ test("details distinguish a GPS outage from an indirect match and a missing trip
   assert.match(outage.dialog.text(), /GPS data temporarily unavailable/);
   assert.doesNotMatch(outage.dialog.text(), /No confirmed GPS/);
   const known = {scheduled:at(10), headsign:"Test A", gps_unavailable:true};
-  for (const [time, expected] of [["08:16", /Scheduled start · 08:16/], ["08:14", /GPS data temporarily unavailable/]]) {
-    const row = {...known, trip:"20260103_" + time + "_pl-Warszawa_test"};
-    const card = await tripCard(t, {}, states, [row]);
-    card.content.children[0].dispatchEvent(new Event("click"));
-    assert.match(card.dialog.text(), expected);
-  }
+  const before = await tripCard(t, {}, states, [{...known, trip:"20260103_08:16_pl-Warszawa_test"}]);
+  tapFirst(before);
+  assert.equal(hasMarker(before.dialog, "no-pin"), false);
+  const running = await tripCard(t, {}, states, [{...known, trip:"20260103_08:14_pl-Warszawa_test"}]);
+  tapFirst(running);
+  assert.match(running.dialog.text(), /GPS data temporarily unavailable/);
   const data = withPosition(at(0));
   data[markerId].attributes["Trip match"] = "schedule";
   const backup = await tripCard(t, {}, data, [gpsRow]);
@@ -1877,6 +1913,11 @@ test("a supplement changes only the selected departure in details and expires wi
     assert.equal(links.length, 1);
     assert.equal(links[0].text(), "Dane: zbiorkom.live");
     assert.equal(links[0].href, "https://zbiorkom.live/");
+    assert.equal(links[0].target, "_blank");
+    assert.equal(links[0].rel, "noopener noreferrer");
+    const [external] = links[0].querySelectorAll("ha-icon");
+    assert.equal(external.icon, "mdi:open-in-new");
+    assert.equal(external.ariaHidden, "true");
     stamp += 121000;
     card.render();
     assert.equal(card.dialog.querySelectorAll("a").length, 0);
@@ -1996,6 +2037,22 @@ test("switching GPS feeds keeps the pin on every surface and the credit inside d
     card.hass = {...card._hass, states:withPosition(at(0))};
     assert.ok(hasMarker(card.frame, "gps"));
     assert.doesNotMatch(card.dialog.text(), /zbiorkom/);
+  }
+});
+
+test("an upcoming assignment shows the same pin until the vehicle is reassigned", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const config of surfaces) {
+    const data = withPosition(at(0), "current");
+    data[markerId].attributes["Upcoming trip IDs"] = ["example"];
+    data[markerId].attributes["Trip match"] = "schedule";
+    const card = await tripCard(t, config, data, [{...gpsRow, trip:"example"}]);
+    assert.ok(hasMarker(card.frame, "gps"));
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Vehicle TEST/);
+    card.hass = {...card._hass, states:withPosition(at(0), "current")};
+    assert.equal(hasMarker(card.frame, "gps"), false);
+    assert.doesNotMatch(card.dialog.text(), /Vehicle TEST/);
   }
 });
 

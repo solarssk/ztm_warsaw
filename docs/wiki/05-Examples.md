@@ -27,7 +27,7 @@ On a **Sections** dashboard, setting a tile to one or two rows in **Layout** als
 | --- | --- |
 | 🟢 Green dot | The reported time differs from the timetable by less than one minute. |
 | **+5 min** / **−1 min** | Five minutes late or one minute early. The crossed-out time is the original schedule. |
-| 📍 Pin on the line badge | A fresh mkuran.pl position matches this trip. Tap to see the vehicle. |
+| 📍 Pin on the line badge | A fresh GPS position matches this trip. Tap to see the vehicle. |
 | Cancelled | The board suppresses the countdown. You can hide cancelled trips. |
 
 On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles can hide the change while keeping the estimate. **GPS indicator** controls the pin independently of the map.
@@ -52,7 +52,7 @@ In the top right, **S1** is expected at **08:26**, with **11 minutes** remaining
 | Same destination only | Turn off to include other destinations if the card has no direction filter. The list keeps the same line, boarding place and day filter, skipping cancellations. |
 | Scheduled time | Keep the timetable alongside a changed estimate. |
 | Vehicle map | Follow the matched vehicle in the built-in map. After moving the map manually, tap the focus button to resume tracking. |
-| Missing GPS notice | Choose whether to show a message when there is no confirmed position. |
+| Missing GPS notice | Show a message when a position is missing. If the trip has a known start time, the message waits until then. A confirmed position can appear earlier. |
 | Wheelchair access | Show or hide the symbol for confirmed trips. The switch is on by default. |
 
 To see a vehicle number, GPS time and map, enable [vehicle pins](02-Configuration.md#vehicle-gps) and live predictions. A trip must appear in the current response and match a fresh position.

@@ -46,6 +46,7 @@ class Vehicle:
 
     attribution: str = GPS_ATTRIBUTION
     assignment_time: int | None = None  # earliest evidence for an indirect trip match
+    upcoming_trips: tuple[str, ...] = ()  # explicitly assigned later trips, never the current direction
 
     def age(self, now: datetime) -> timedelta:
         """How long ago the GPS feed saw it."""

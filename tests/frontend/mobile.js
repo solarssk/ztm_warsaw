@@ -177,6 +177,9 @@ async function expire() {
   const source = card.dialog.querySelector(".provider-link");
   check(source?.href === "https://zbiorkom.live/" && card.dialog.textContent.includes("On time"),
     "Missing credited prediction in trip details");
+  const indicator = source.querySelector("ha-icon");
+  check(getComputedStyle(source).textDecorationLine === "none" && source.offsetHeight >= 24 &&
+    indicator?.icon === "mdi:open-in-new" && indicator.offsetWidth > 0, "Missing external link styling");
   const map = marker.parentElement;
   const toggle = card.dialog.querySelector(".fleet-toggle");
   const meta = card.dialog.querySelector(".vehicle-info .map-meta");

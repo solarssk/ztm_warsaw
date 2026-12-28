@@ -8,6 +8,9 @@
 
 #### 🔧 Naprawiono
 
+- **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
+- **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
+- **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
 - **Pinezka GPS.** Lista i oba kafelki znów pokazują pinezkę, gdy znamy aktualną pozycję pojazdu obsługującego dany kurs.
 - **Minuty opóźnienia.** Karta oblicza opóźnienie i wcześniejszy odjazd na podstawie wyświetlanych godzin.
 - **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
@@ -21,6 +24,9 @@
 
 #### 🔧 Fixed
 
+- **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.
+- **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.
+- **Departure details.** When GPS is unavailable, the card no longer shows the time at the first stop alongside the departure time at your stop.
 - **GPS indicator.** The list and both tile sizes show a pin whenever a fresh vehicle position matches that departure.
 - **Delay in minutes.** The number of minutes early or late now matches the difference between the times shown on the card.
 - **On time.** When the reported time differs by less than a minute, the card shows a green dot and marks the trip as on time.
