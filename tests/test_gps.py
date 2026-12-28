@@ -867,11 +867,16 @@ async def test_city_retry_survives_interrupted_maintenance_html(runtime, portal,
     session, response = portal
     response.status = 503
     response.headers = {"Retry-After": "3600"}
-    body = response.content.iter_chunked.return_value
-    body.__aiter__.side_effect = error("synthetic read failure")
+
+    async def interrupted():
+        """Fail after one chunk so the portal deadline must survive a partial body."""
+        yield _MAINTENANCE[:57]
+        raise error("synthetic read failure")
+
+    chunks = response.content.iter_chunked
+    chunks.side_effect = [interrupted(), chunks.return_value]
     await feed.city_notice.check(hass)
     assert feed.city_notice.status == "unknown"
-    body.__aiter__.side_effect = None
     clock[0] = 3599
     await feed.city_notice.check(hass)
     session.get.assert_called_once()
