@@ -569,15 +569,17 @@ function displayTime(row) {
   return row.live && Math.abs(row.at - row.planned) < 60000 ? row.planned : row.at;
 }
 
-function deviation(milliseconds, language, t) {
-  if (Math.abs(milliseconds) < 60000) {
+function deviation(row, language, t) {
+  // Compare the same minutes as the two clocks, even across midnight.
+  const minutes = Math.floor(displayTime(row) / 60000) - Math.floor(row.planned / 60000);
+  if (minutes === 0) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = t.onTime;
     return dot;
   }
-  const label = durationText(Math.round(Math.abs(milliseconds) / 60000), language);
-  const late = milliseconds > 0;
+  const label = durationText(Math.abs(minutes), language);
+  const late = minutes > 0;
   return element("small", late ? "late" : "early", (late ? "+" : "-") + label);
 }
 
@@ -605,7 +607,7 @@ function departureTime(row, now, language, showPlan, t, config = {}) {
   const trip = element("span", "trip");
   const times = element("small", "detail");
   const clock = stamp => warsaw.format(stamp).slice(-5);
-  if (live) times.append(deviation(row.at - planned, language, t));
+  if (live) times.append(deviation(row, language, t));
   if (showPlan && live && clock(at) !== clock(planned)) {
     times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
   }
@@ -1003,7 +1005,7 @@ function linePins(hass, line, now) {
 
 function mapPin(hass, row, now) {
   const link = row.gps;
-  if (row.cancelled || !link?.trip || !link.entity?.startsWith("geo_location.")) return null;
+  if (row.cancelled || !link?.trip || link.trip !== row.trip || !link.entity?.startsWith("geo_location.")) return null;
   const pin = hass.states[link.entity];
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
@@ -1032,9 +1034,8 @@ function gpsIcon(t) {
   return icon;
 }
 
-function markVehicle(view, pin, t) {
-  // Secondary positions stay on the attributed map inside the dialog.
-  if (!pin || pin.backup) {
+function markVehicle(view, available, t) {
+  if (!available) {
     view.gps?.remove();
     view.gps = undefined;
     return;
@@ -1073,7 +1074,7 @@ function detailTiming(row, now, language, t, config) {
   if (changed) {
     const status = element("div", "change");
     if (config.detail_plan) status.append(element("span", "", t.planned + " " + clockAt(row.planned, now, language)));
-    status.append(deviation(row.at - row.planned, language, t));
+    status.append(deviation(row, language, t));
     panel.append(status);
   }
   if ((row.at >= now || row.pendingUntil) && localDate(row.at) <= localDate(now)) {
@@ -1118,7 +1119,7 @@ function laterTrips(rows, config, now, language, t) {
     const item = element("div", "next-item");
     const clock = element("strong", "", clockAt(displayTime(next), now, language));
     item.append(clock);
-    if (next.live) item.append(deviation(next.at - next.planned, language, t));
+    if (next.live) item.append(deviation(next, language, t));
     if (!config.detail_direction) item.append(element("span", "next-name", next.headsign));
     list.append(item);
   }
@@ -1278,7 +1279,7 @@ function tileTiming(row, now, hass, config, t, large) {
   if (parts) time.append(element("span", "tile-unit", " " + parts[2]));
   const meta = element("span", "tile-meta");
   const status = config.tile_status && row.live &&
-    deviation(row.at - row.planned, hass.language, t);
+    deviation(row, hass.language, t);
   if (large && status) meta.append(status);
   meta.append(element("span", "tile-secondary", secondary));
   if (!large && status) meta.append(status);
@@ -1881,7 +1882,7 @@ class ZtmWarsawCard extends HTMLElement {
     button.disabled = !row && !this.config.navigation_path;
     tileBadge(view, line, this.config, large, attrs?.["Line, Transport Mode"]);
     if (!row) {
-      markVehicle(view, null, t);
+      markVehicle(view, false, t);
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
@@ -1892,8 +1893,8 @@ class ZtmWarsawCard extends HTMLElement {
     setText(direction, row.headsign);
     direction.title = direction.textContent;
     const heading = view.heading ??= element("span", "tile-heading");
-    const pin = this.config.show_gps && mapPin(this._hass, row, now);
-    markVehicle(view, pin, t);
+    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
+    markVehicle(view, hasPosition, t);
     const accessible = Boolean(this.config.detail_accessibility && row.accessible && !row.cancelled);
     if (accessible !== view.hasAccess || t.accessible !== view.accessLabel) {
       view.hasAccess = accessible;
@@ -1925,7 +1926,7 @@ class ZtmWarsawCard extends HTMLElement {
 
   updateRow(view, row, now, t, last) {
     view.row = row;
-    const pin = this.config.show_gps && mapPin(this._hass, row, now);
+    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
     const { button, badge, direction, icon } = view;
     if (last && !view.route) {
       view.caption = element("small", "last-today");
@@ -1951,7 +1952,7 @@ class ZtmWarsawCard extends HTMLElement {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t, this.config);
     }
-    markVehicle(view, pin, t);
+    markVehicle(view, hasPosition, t);
     if (view.colors !== colors) {
       badge.style.background = colors ? view.color : "";
       view.colors = colors;

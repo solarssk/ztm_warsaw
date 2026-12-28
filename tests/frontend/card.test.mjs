@@ -1846,7 +1846,7 @@ test("details distinguish a GPS outage from an indirect match and a missing trip
   assert.match(backup.dialog.text(), /Trip matched by schedule/);
   assert.equal(backup.dialog.querySelectorAll("a")[0].href, "https://zbiorkom.live/");
   assert.equal(backup.frame.querySelectorAll("a").length, 0);
-  assert.ok(!backup.frame.all().some(n => n.className === "gps"));
+  assert.ok(backup.frame.all().some(n => n.className === "gps"));
   assert.match(backup.dialog.text(), /TEST/);
 });
 
@@ -1979,7 +1979,7 @@ test("secondary cancellations are visible on tap without hiding or changing the 
   }
 });
 
-test("a fallback GPS fix replaces a direct pin only inside details, even with no forecast", async t => {
+test("switching GPS feeds keeps the pin on every surface and the credit inside details", async t => {
   t.mock.method(Date, "now", () => now);
   for (const config of surfaces) {
     const card = await tripCard(t, config, withPosition(at(0)), [gpsRow]);
@@ -1987,7 +1987,8 @@ test("a fallback GPS fix replaces a direct pin only inside details, even with no
     const data = withPosition(at(0));
     data[markerId].attributes.attribution = "Data: zbiorkom.live";
     card.hass = {...card._hass, states:data};
-    assert.equal(hasMarker(card.frame, "gps"), false);
+    assert.ok(hasMarker(card.frame, "gps"));
+    assert.doesNotMatch(card.frame.text(), /zbiorkom|Vehicle TEST/);
     assert.equal(card.frame.querySelectorAll("a").length, 0);
     tapFirst(card);
     assert.match(card.dialog.text(), /Vehicle TEST/);
@@ -1995,6 +1996,29 @@ test("a fallback GPS fix replaces a direct pin only inside details, even with no
     card.hass = {...card._hass, states:withPosition(at(0))};
     assert.ok(hasMarker(card.frame, "gps"));
     assert.doesNotMatch(card.dialog.text(), /zbiorkom/);
+  }
+});
+
+test("the GPS indicator needs a fresh position for this departure, even with a busy line map", async t => {
+  t.mock.method(Date, "now", () => now);
+  const position = withPosition(at(0));
+  const attrs = position[markerId].attributes;
+  attrs.source = "ztm_warsaw";
+  attrs["Trip match"] = "schedule";
+  for (const config of surfaces) {
+    const row = {...gpsRow, trip:"example"};
+    const card = await tripCard(t, config, position, [row]);
+    assert.ok(hasMarker(card.frame, "gps"));
+    for (const change of [{"Trip ID":"other"}, {Line:"999"}, {"Position time":at(-1.5)}]) {
+      card.hass = {...card._hass, states:{...position, [markerId]:{state:"1", attributes:{...attrs, ...change}}}};
+      assert.equal(hasMarker(card.frame, "gps"), false);
+      card.hass = {...card._hass, states:position};
+      assert.ok(hasMarker(card.frame, "gps"));
+    }
+    const wrong = await tripCard(t, config, position, [{...row, trip:"different"}]);
+    assert.equal(hasMarker(wrong.frame, "gps"), false);
+    const disabled = await tripCard(t, {...config, show_gps:false}, position, [row]);
+    assert.equal(hasMarker(disabled.frame, "gps"), false);
   }
 });
 
@@ -2202,6 +2226,27 @@ test("sub-minute differences show the planned minute and a dot on every surface"
         assert.ok(card.dialog.text().includes(label));
         assert.equal(hasMarker(front,"on-time"), false);
       }
+    }
+  }
+});
+
+test("deviation labels agree with the displayed clocks on the list, both tiles and in details", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const config of surfaces) {
+    for (const [offset, seconds, clock, label] of [
+      [0, 95, "08:26", "+1 min"], [0, 119, "08:26", "+1 min"], [0, 120, "08:27", "+2 min"],
+      [0, -61, "08:23", "-2 min"], [45, 80, "08:27", "+2 min"], [45, -95, "08:24", "-1 min"],
+    ]) {
+      const first = {trip:"one", headsign:"Test A", scheduled:at(10 + offset/60), estimated:at(10 + (offset + seconds)/60)};
+      const next = {trip:"two", headsign:"Test A", scheduled:at(20), estimated:at(20 + 95/60)};
+      const data = {demo:sensor("000", first.scheduled)};
+      const card = await tripCard(t, config, data, [first, next]);
+      assert.ok(card.content.children[0].text().includes(clock));
+      assert.ok(card.content.children[0].text().includes(label));
+      tapFirst(card);
+      assert.ok(card.dialog.text().includes("Expected " + clock + " Scheduled 08:25 " + label));
+      assert.match(card.dialog.text(), /Next departures 08:36 \+1 min/);
+      assert.equal(card.selected.row.at, Date.parse(first.estimated));
     }
   }
 });

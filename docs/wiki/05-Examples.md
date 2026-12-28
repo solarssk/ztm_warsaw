@@ -34,7 +34,7 @@ On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles 
 
 ## Trip details
 
-The board and both tiles show Transitous times. Open a departure to check for additional bus or tram forecasts and cancellations. If the primary GPS feed fails, trip details can still show a vehicle even when the tile has no pin. The link to Zbiorkom appears alongside its data in trip details. While waiting for a fresh reading, a delayed trip can show zero minutes for up to a minute.
+The board and both tiles show Transitous times. Open a departure to check for additional bus or tram forecasts and cancellations. A pin next to the line number means a current position is available for that departure, including during a switch to the backup feed. The link to Zbiorkom appears alongside its data in trip details. While waiting for a fresh reading, a delayed trip can show zero minutes for up to a minute.
 
 ![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 

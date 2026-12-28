@@ -150,11 +150,12 @@ async function live({size}) {
   await settle();
   check(!card.frame.querySelector(".provider-link,footer,.late,.early") && box.querySelector(".on-time")?.offsetWidth,
     "Unexpected attribution or seconds in the default view");
-  card.pages.set(sensor, {...before, rows:[{...primary,scheduled:stamp(-1),estimated:stamp(0.5)}]});
+  card.pages.set(sensor, {...before, rows:[{...primary,scheduled:stamp(-1),estimated:stamp(35/60)}]});
   card.render();
   await settle();
-  check(layout(size, "primary delay").querySelector(".late")?.offsetWidth &&
-    !card.frame.querySelector(".provider-link"), "Delay is missing or has extra text");
+  const delay = layout(size, "primary delay").querySelector(".late");
+  check(delay?.offsetWidth && delay.textContent === "+1 min" && !card.frame.querySelector(".provider-link"),
+    "Delay does not match the clocks or has extra text");
   card.pages.set(sensor, before);
   card.render();
   await settle();
@@ -169,7 +170,8 @@ async function expire() {
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(!card.frame.querySelector(".gps,.provider-link"), "Backup position leaked into the overview");
+  check(card.frame.querySelector(".gps")?.offsetWidth && !card.frame.querySelector(".provider-link,footer"),
+    "Switching GPS feeds hid the pin or added a dashboard credit");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
   const source = card.dialog.querySelector(".provider-link");
