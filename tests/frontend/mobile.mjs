@@ -63,6 +63,8 @@ const references = {
   large:["large-light.png", "large-dark.png"],
 };
 
+const changedScreens = [];
+
 async function capture(page, size, dark) {
   const name = references[size][Number(dark)];
   await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -74,7 +76,10 @@ async function capture(page, size, dark) {
   const actual = png.toString("base64");
   const fraction = await page.evaluate(difference, [actual, await read(name)]);
   console.log("Visual difference", name, fraction);
-  assert.ok(fraction <= 0.001, name + " changed. Review the browser-results artifact.");
+  if (fraction > 0.001) {
+    changedScreens.push(name);
+    for (const chunk of actual.match(/.{1,3000}/g)) console.log("REFERENCE", name, chunk);
+  }
   if (!dark) {
     const opposite = await read(references[size][1]);
     assert.ok(await page.evaluate(difference, [actual, opposite]) > 0.5, "Theme regression went undetected");
@@ -145,4 +150,5 @@ export async function runMobile(origin) {
       await browser.close();
     }
   }
+  assert.deepEqual(changedScreens, [], "Review the changed screenshots in browser-results");
 }

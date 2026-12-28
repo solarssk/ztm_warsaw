@@ -72,7 +72,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     if "brigade" in trip and item.trip_id.split(":")[-2:-1] != [trip["brigade"]]:
         return item
     if row.get("isCancelled") is True:
-        return replace(item, cancelled=True, wheelchair_confirmed=False, from_zbiorkom=True)
+        return replace(item, detail_cancelled=True)
     delay = row.get("delay")
     if row.get("isCancelled") is not False or type(delay) is not int or abs(delay) >= 86400000:
         return item
@@ -80,7 +80,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
         estimate = item.scheduled + timedelta(milliseconds=delay)
     except OverflowError:
         return item
-    return replace(item, estimated=estimate, from_zbiorkom=True)
+    return replace(item, detail_estimated=estimate)
 
 
 def merge(page: api.BoardPage, payload: object) -> api.BoardPage:

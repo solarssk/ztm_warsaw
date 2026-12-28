@@ -436,17 +436,24 @@ async def test_cancelling_a_waiter_keeps_the_shared_fetch(monkeypatch):
     assert not cache._locks
 
 
-async def test_ws_credit_only_for_the_supplemented_departure(client):
+async def test_ws_keeps_supplements_separate_from_primary_departures(client):
     hass, connection, _ = client
     at = datetime(2026, 12, 28, tzinfo=UTC)
-    rows = tuple(api.Departure("test", str(flag), "000", "Test", at, at, False, from_zbiorkom=flag)
-                 for flag in (True, False))
+    rows = (
+        api.Departure("test", "late", "000", "Test", at, None, False, detail_estimated=at + timedelta(minutes=4)),
+        api.Departure("test", "primary", "000", "Test", at, at, False),
+        api.Departure("test", "cancel", "000", "Test", at, None, False, wheelchair_confirmed=True, detail_cancelled=True),
+    )
     hass.data[card._CACHE].get.return_value = api.BoardPage(rows, None), 0
     await card.websocket_board.__wrapped__(hass, connection, MSG)
-    forecast, primary = connection.send_result.call_args.args[1]["rows"]
-    assert forecast["prediction_source"] == "zbiorkom.live"
-    assert forecast["estimated"] == at.isoformat()
-    assert "prediction_source" not in primary
+    forecast, primary, cancelled = connection.send_result.call_args.args[1]["rows"]
+    assert forecast["estimated"] is None
+    assert forecast["zbiorkom"] == {"estimated": (at + timedelta(minutes=4)).isoformat(), "cancelled": False}
+    assert primary["estimated"] == at.isoformat()
+    assert "zbiorkom" not in primary
+    assert cancelled["cancelled"] is False
+    assert cancelled["wheelchair"] is True
+    assert cancelled["zbiorkom"] == {"estimated": None, "cancelled": True}
 
 
 @pytest.mark.parametrize("live", [True, False])

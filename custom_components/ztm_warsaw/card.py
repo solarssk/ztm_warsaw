@@ -120,7 +120,10 @@ async def websocket_board(
             "estimated": d.estimated.isoformat() if d.estimated else None,
             "headsign": d.headsign,
             "cancelled": d.cancelled,
-            **({"prediction_source": "zbiorkom.live"} if d.from_zbiorkom else {}),
+            **({"zbiorkom": {
+                "estimated": d.detail_estimated.isoformat() if d.detail_estimated else None,
+                "cancelled": d.detail_cancelled,
+            }} if d.from_zbiorkom else {}),
             **({"wheelchair": True} if d.wheelchair_confirmed else {}),
             **_pin(hass, connection, d),
         }

@@ -16,12 +16,11 @@
 
 - **Ponowny wybór przystanku.** Formularz podpowiada zapisaną nazwę, zachowuje wpisany tekst po błędzie i wyjaśnia, kiedy trzeba wybrać ten sam numer słupka.
 - **Ustawienia GPS.** Opis wskazuje oba źródła pozycji i wyjaśnia, kiedy pojawi się odległość pojazdu.
-
-- **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji opisano zasady korzystania z każdego źródła.
+- **Karta i kafelki.** Godziny i punktualność pochodzą z Transitous, a dodatkowe dane ze Zbiorkomu i link do źródła widać po otwarciu kursu.
 
 #### 🔧 Naprawiono
 
-- **Autobusy i tramwaje.** Przy włączonych prognozach karta uzupełnia brakujące czasy odjazdu danymi ze Zbiorkomu dla wybranego słupka, także przy wyłączonym GPS.
+- **Autobusy i tramwaje.** Przy włączonych prognozach szczegóły kursu mogą pokazać opóźnienie lub odwołanie ze Zbiorkomu nawet przy wyłączonym GPS.
 - **Ruchliwe przystanki.** Karta uwzględnia spóźnione kursy z ostatnich 10 minut i nadal sprawdza prognozy oraz odwołania dla 20 nadchodzących odjazdów.
 - **Punktualność.** Karta pokazuje różnice poniżej minuty w sekundach i oznacza punktualny odjazd tylko wtedy, gdy prognoza zgadza się z rozkładem.
 - **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
@@ -39,12 +38,11 @@
 
 - **Selecting a stop again.** The form suggests the saved name, keeps your search after an error and explains when to choose the same stop number.
 - **GPS settings.** The description names both sources of vehicle positions and explains when distance is available.
-
-- **Data sources.** A link appears alongside Zbiorkom data, and the documentation explains the terms for each source.
+- **Board and tiles.** Times and punctuality come from Transitous, and opening a departure reveals any extra data from Zbiorkom with a link to the source.
 
 #### 🔧 Fixed
 
-- **Buses and trams.** With predictions enabled, the card fills gaps using Zbiorkom’s departures for the exact stop, even with GPS off.
+- **Buses and trams.** With predictions on, trip details can show a delay or cancellation from Zbiorkom even with GPS off.
 - **Busy stops.** The card checks for late trips from the past 10 minutes while keeping forecasts and cancellations for the next 20 departures.
 - **Punctuality.** The card shows differences of less than a minute in seconds and marks a trip on time only if the prediction matches the timetable.
 - **Rail and metro.** Trip details no longer report missing GPS for services without location support.

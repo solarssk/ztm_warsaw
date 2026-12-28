@@ -264,7 +264,9 @@ class Boards:
             else:
                 result.update(
                     transitous="received", zbiorkom=outcome, departures=len(page.departures),
-                    estimates=sum(d.estimated is not None and not d.cancelled for d in page.departures),
+                    estimates=sum(
+                        d.estimated is not None or d.detail_estimated is not None for d in page.departures
+                    ),
                     supplemented=sum(d.from_zbiorkom for d in page.departures),
                 )
         return result

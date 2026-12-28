@@ -29,7 +29,15 @@ class Departure:
     mode: str | None = None
     agency_id: str | None = None
     platform_code: str | None = None
-    from_zbiorkom: bool = False
+    # Supplemental times belong to the dialog. Keep operator selection, accessibility
+    # and GPS matching independent of a cancellation reported only by Zbiorkom.
+    detail_estimated: datetime | None = None
+    detail_cancelled: bool = False
+
+    @property
+    def from_zbiorkom(self) -> bool:
+        """Identify rows with an additional forecast or cancellation for trip details."""
+        return self.detail_cancelled or self.detail_estimated is not None
 
     @property
     def operator(self) -> str:

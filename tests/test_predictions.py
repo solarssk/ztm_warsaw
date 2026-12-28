@@ -49,7 +49,7 @@ async def test_two_lines_share_one_stop_lookup_and_forecast(monkeypatch, delay):
         "transitous_retry_seconds": 0, "zbiorkom_retry_seconds": 0,
     }
     assert first[0].next_cursor == "later"
-    assert first[0].departures == (replace(TRIP, estimated=AT + timedelta(milliseconds=delay), from_zbiorkom=True), other)
+    assert first[0].departures == (replace(TRIP, detail_estimated=AT + timedelta(milliseconds=delay)), other)
     assert replies.await_args_list == [
         call(None, SERVICE, {"bbox": "21.009450,52.229650,21.010550,52.230350"}),
         call(None, SERVICE + "/test-05", {"limit": "50"}),
@@ -97,8 +97,9 @@ def test_cancellations_and_live_times_have_priority_over_ambiguous_updates():
         original = replace(PAGE, departures=(item,))
         assert not predictions.needed(original)
         assert predictions.merge(original, {"departures": [_event(delay=123000)]}) == original
-    cancelled = predictions.merge(PAGE, {"departures": [_event(isCancelled=True)]})
-    assert cancelled.departures == (replace(TRIP, cancelled=True, from_zbiorkom=True),)
+    accessible = replace(TRIP, wheelchair_confirmed=True)
+    cancelled = predictions.merge(replace(PAGE, departures=(accessible,)), {"departures": [_event(isCancelled=True)]})
+    assert cancelled.departures == (replace(accessible, detail_cancelled=True),)
 
 
 def test_tram_without_duty_and_extreme_timestamp():
@@ -106,7 +107,7 @@ def test_tram_without_duty_and_extreme_timestamp():
     event = _event()
     event["trip"]["route"].update(type=0, name="1")
     del event["trip"]["brigade"]
-    assert predictions.merge(replace(PAGE, departures=(tram,)), {"departures": [event]}).departures[0].estimated == AT
+    assert predictions.merge(replace(PAGE, departures=(tram,)), {"departures": [event]}).departures[0].detail_estimated == AT
     final = datetime(9999, 12, 31, 23, 59, tzinfo=UTC)
     far = replace(PAGE, departures=(replace(TRIP, scheduled=final),))
     huge = _event(scheduledDeparture=int(final.timestamp() * 1000), delay=120000)
@@ -137,14 +138,14 @@ async def test_failure_is_local_and_never_blanks_the_primary_page(monkeypatch, e
     assert (POLE in cache._poles) != isinstance(error, api.StopNotFound)
     clock[0] = 30
     assert (await cache.get(None, POLE))[0] is PAGE
-    assert (await cache.get(None, other))[0].departures[0].estimated == AT
+    assert (await cache.get(None, other))[0].departures[0].detail_estimated == AT
     assert replies.await_count == 2
     clock[0] = 60
     if isinstance(error, api.ServiceUnavailable):
         assert (await cache.get(None, POLE))[0] is PAGE
         assert replies.await_count == 2
         clock[0] = 120
-    assert (await cache.get(None, POLE))[0].departures[0].estimated == AT
+    assert (await cache.get(None, POLE))[0].departures[0].detail_estimated == AT
     assert replies.await_count == 3
 
 
@@ -163,7 +164,7 @@ async def test_forecast_rate_limit_is_shared_bounded_and_separate_from_transitou
     with cache.request(live=True):
         assert cache.boarding_id(POLE) is None
     clock[0] = 600
-    assert (await cache._supplement(None, other, PAGE))[0].departures[0].estimated == AT
+    assert (await cache._supplement(None, other, PAGE))[0].departures[0].detail_estimated == AT
 
 
 async def test_no_second_request_during_parallel_cooldown_or_for_other_modes(monkeypatch):

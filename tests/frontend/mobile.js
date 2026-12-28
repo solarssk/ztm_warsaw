@@ -32,7 +32,7 @@ function fixture(mode) {
   };
   const states = {[sensor]:{state, attributes}};
   const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
-  if (mode === "today") Object.assign(row, {estimated:at, prediction_source:"zbiorkom.live"});
+  if (mode === "today") row.zbiorkom = {estimated:at, cancelled:false};
   return {
     language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
     user:{id:"local"}, connection:{}, states,
@@ -47,7 +47,7 @@ function fixture(mode) {
 function position() {
   return {state:"1", attributes:{
     "Trip ID":trip, "Position time":new Date(now).toISOString(), "Vehicle number":"TEST",
-    Line:"101", source:"ztm_warsaw", "Trip match":"schedule",
+    Line:"101", source:"ztm_warsaw",
   }};
 }
 
@@ -131,18 +131,24 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
   check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
   check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
-  const source = card.shadowRoot.querySelector(".provider-link");
-  check(source?.offsetHeight && source.href === "https://zbiorkom.live/", "Missing source");
-  const top = source.getBoundingClientRect().top;
-  for (const item of [direction, clock, button.querySelector(".tile-meta")].filter(Boolean)) {
-    check(item.getBoundingClientRect().bottom <= top + 1, "Source overlaps " + item.className + " at " + item.getBoundingClientRect().bottom + ", credit at " + top);
-  }
+  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Supplement leaked into the overview");
+  check(box.textContent.includes("23:50"), "Scheduled time missing");
   return height;
 }
 
 async function expire() {
+  // Exercise a live switch to the backup source after capturing the primary pin.
+  const backup = position();
+  backup.attributes["Trip match"] = "schedule";
+  hass = {...hass, states:{...hass.states, [pin]:backup}};
+  host.hass = hass;
+  await settle();
+  check(!card.frame.querySelector(".gps,.provider-link"), "Backup position leaked into the overview");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
+  const source = card.dialog.querySelector(".provider-link");
+  check(source?.href === "https://zbiorkom.live/" && card.dialog.textContent.includes("On time"),
+    "Missing credited prediction in trip details");
   const map = marker.parentElement;
   const toggle = card.dialog.querySelector(".fleet-toggle");
   const meta = card.dialog.querySelector(".vehicle-info .map-meta");
