@@ -87,7 +87,9 @@ jobs:
     name: Tests (pytest)
     # Pinned for the same reason as the mypy job: it installs the Home Assistant tree.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Installing the three Playwright engines and their Ubuntu dependencies
+    # can take over 12 minutes before the first browser check starts.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

@@ -29,14 +29,14 @@ class Departure:
     mode: str | None = None
     agency_id: str | None = None
     platform_code: str | None = None
-    # Supplemental times belong to the dialog. Keep operator selection, accessibility
+    # Card updates stay separate from the timetable. Keep operator selection, accessibility
     # and GPS matching independent of a cancellation reported only by Zbiorkom.
     detail_estimated: datetime | None = None
     detail_cancelled: bool = False
 
     @property
     def from_zbiorkom(self) -> bool:
-        """Identify rows with an additional forecast or cancellation for trip details."""
+        """Identify extra forecasts and cancellations used by the dashboard."""
         return self.detail_cancelled or self.detail_estimated is not None
 
     @property
@@ -179,6 +179,10 @@ async def async_board(
     """Request a pole by default. Rail stations need the wider search to include their platforms."""
     params = {"stopId": _text(stop_id), "n": "20"}
     _scope(params, stop_id, station)
+    # A railway page includes nearby platforms, other operators and both
+    # directions. Keep tomorrow's departures in reach on a filtered board.
+    if station and stop_id.startswith("pl-Polish-Trains_") and when is None and cursor is None:
+        params["n"] = "100"
     if when is None and cursor is None and not station and stop_id.startswith("pl-Warszawa_"):
         return await _street_board(fetch, params)
     if when is not None:

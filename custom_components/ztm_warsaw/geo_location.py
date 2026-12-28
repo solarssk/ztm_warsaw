@@ -377,7 +377,7 @@ class LineVehicles:
         self._planned = planned or (lambda _trip_id: None)
         self._reconcile = reconcile
         self._registered: set[str] | None = None
-        self._previous: tuple[int, set[str]] | None = None
+        self._previous: tuple[int, set[str], bool] | None = None
         self._pins: dict[str, VehiclePin] = {}
         self._unsub: Callable[[], None] | None = None
 
@@ -432,13 +432,18 @@ class LineVehicles:
 
     def _sync_registry(self) -> None:
         """Retire a default registration only after two distinct full GPS snapshots omit it."""
-        if self._reconcile is None or not self._feed.has_polled(self._line):
+        if self._reconcile is None:
+            return
+        backup = self._feed.backup_active
+        if not self._feed.has_polled(self._line):
+            if backup:
+                self._previous = None
             return
         stamp, numbers = self._feed.registry_snapshot(self._line)
-        previous = self._previous
+        previous = self._previous if self._previous and self._previous[2] == backup else None
         if previous and stamp <= previous[0]:
             return
-        self._previous = stamp, numbers
+        self._previous = stamp, numbers, backup
         if previous is None:
             return
         keep = {f"vehicle_{self._line}_{number}" for number in previous[1] | numbers}
@@ -456,8 +461,9 @@ def _custom_device(devices: dr.DeviceRegistry, device_id: str) -> bool:
 def _custom_pin(entity: er.RegistryEntry) -> bool:
     """Preserve overrides, ignoring HA's automatic exclusion of map pins from Assist."""
     original = entity.unique_id.replace("vehicle_", "line_", 1).lower()
-    line = original.split("_", 2)[1]
-    generated = {f"geo_location.{original}", f"geo_location.line_{line}_vehicles_map_{original}"}
+    line, _, number = original.removeprefix("line_").partition("_")
+    prefix = f"geo_location.line_{line}_vehicles_map_"
+    generated = {f"geo_location.{original}", f"{prefix}{original}", f"{prefix}{number}"}
     # Older releases sometimes generated the object ID from a brigade and
     # destination. Only recognise a matching automatic name, never a user alias.
     legacy = getattr(entity, "original_name", None)

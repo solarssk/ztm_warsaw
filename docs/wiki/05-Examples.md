@@ -25,7 +25,7 @@ On a **Sections** dashboard, setting a tile to one or two rows in **Layout** als
 
 | Indicator | What it means |
 | --- | --- |
-| 🟢 Green dot | The current estimate agrees with the timetable. |
+| 🟢 Green dot | The reported time differs from the timetable by less than one minute. |
 | **+5 min** / **−1 min** | Five minutes late or one minute early. The crossed-out time is the original schedule. |
 | 📍 Pin on the line badge | A fresh mkuran.pl position matches this trip. Tap to see the vehicle. |
 | Cancelled | The board suppresses the countdown. You can hide cancelled trips. |
@@ -34,7 +34,7 @@ On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles 
 
 ## Trip details
 
-The board and both tiles show Transitous times. Open a departure to check for additional bus or tram forecasts and cancellations. If the primary GPS feed fails, trip details can still show a vehicle even when the tile has no pin. The link to Zbiorkom appears alongside its data.
+The board and both tiles show Transitous times. Open a departure to check for additional bus or tram forecasts and cancellations. A pin next to the line number means a current position is available for that departure, including during a switch to the backup feed. The link to Zbiorkom appears alongside its data in trip details. While waiting for a fresh reading, a delayed trip can show zero minutes for up to a minute.
 
 ![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 

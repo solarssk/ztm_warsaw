@@ -18,9 +18,10 @@ from .client import transport
 from .providers.transport import FeedError as FeedError
 from .const import DOMAIN
 from .entries import runtimes
-from .providers.gps_backup import POSITIONS, UPDATES, UPDATE_LIMIT, Schedule, parse_backup
+from .providers.gps_backup import DUTIES, DUTY_LIMIT, POSITIONS, parse_backup
+from .providers.gps_schedule import Schedule, parse_primary
 from .gps_notice import CityNotice
-from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
+from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed
 from .providers.vehicles import POLL_EVERY, Vehicle, Wanted
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ def _schedule(hass: HomeAssistant, lines: set[str]) -> Schedule:
 
 
 @dataclass
-class _TripUpdates:
+class _DutyReports:
     """An assignment outage must neither stop map polling nor bypass Retry-After."""
 
     retry_at: float = 0.0
@@ -64,7 +65,7 @@ class _TripUpdates:
             return None
         self.error = None
         try:
-            return await _download(hass, UPDATES, UPDATE_LIMIT)
+            return await _download(hass, DUTIES, DUTY_LIMIT)
         except FeedError as err:
             self.error = str(err)
             self.retry_at = monotonic() + err.delay
@@ -76,22 +77,24 @@ class _TripUpdates:
 
 
 async def fetch(
-    hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _TripUpdates | None = None,
+    hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _DutyReports | None = None,
 ) -> Snapshot:
     """Classify failures for logs and keep protobuf work off the event loop."""
     try:
         if backup:
             positions = await _download(hass, POSITIONS)
-            source = assignments or _TripUpdates()
-            updates = await source.read(hass)
+            source = assignments or _DutyReports()
+            duties = await source.read(hass)
             snapshot = await hass.async_add_executor_job(
-                parse_backup, positions, updates, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
+                parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
             if snapshot.assignment_error:
                 source.error = snapshot.assignment_error
         else:
             data = await _download(hass)
-            snapshot = await hass.async_add_executor_job(parse, data, lines, dt_util.utcnow().timestamp())
+            snapshot = await hass.async_add_executor_job(
+                parse_primary, data, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
+            )
         # A header alone is legal GTFS-RT. A citywide blackout is not a fleet
         # inventory and must never retire registered vehicles on every line.
         if not snapshot.received:
@@ -131,7 +134,7 @@ class GPSFeed:
         self._pending_lines: set[str] | None = None
         self._next = 0.0
         self._backup_next = 0.0
-        self._assignments = _TripUpdates()
+        self._assignments = _DutyReports()
         self.city_notice = CityNotice()
         self._backup = False
         self._backup_error: str | None = None
@@ -272,15 +275,21 @@ class GPSFeed:
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
-        self._polled = lines
+        self._polled = lines.intersection(snapshot.verified_lines) if backup else lines
         self._members = {(v.line, v.number) for v in self._positions}
+        self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
+
+    @property
+    def backup_active(self) -> bool:
+        """Separate primary and backup inventories across provider switches."""
+        return self._backup
 
     def has_polled(self, line: str) -> bool:
         """Only reconcile old map registrations after a successful snapshot."""
         return (
-            not self._backup and not self.failed and self._last is not None
+            not self.failed and self._last is not None
             and 0 <= dt_util.utcnow().timestamp() - self._last < MAX_AGE_SECONDS
             and line.upper() in self._polled
         )

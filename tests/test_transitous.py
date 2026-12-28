@@ -147,6 +147,25 @@ async def test_station_includes_only_its_own_platforms(session):
     assert client.get.call_args.kwargs["params"] == {"stopId": "station", "pageCursor": "later", "n": "20"}
 
 
+async def test_first_rail_page_reaches_the_next_morning_in_one_request(session):
+    client, response = session
+    station = "pl-Polish-Trains_test"
+    evening = _row(station, tripId="today", routeShortName="S4", headsign="South")
+    morning = _row(station, tripId="tomorrow", routeShortName="S4", headsign="South")
+    evening["place"]["scheduledDeparture"] = "2026-12-28T22:41:00+01:00"
+    morning["place"]["scheduledDeparture"] = "2026-12-29T05:41:00+01:00"
+    events = [evening, *[_row("other") for _ in range(42)], morning]
+
+    async def limited_response():
+        """Return only as many events as the station query actually requested."""
+        return {"stopTimes": events[:int(client.get.call_args.kwargs["params"]["n"])]}
+
+    response.json.side_effect = limited_response
+    page = await api.async_board(None, station, station=True)
+    assert [event.trip_id for event in page.departures] == ["today", "tomorrow"]
+    client.get.assert_called_once()
+
+
 async def test_invalid_page_arguments_do_not_contact_provider(session):
     client, _ = session
     with pytest.raises(ValueError):

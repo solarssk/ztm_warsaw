@@ -1,5 +1,6 @@
 """Offline Warsaw GTFS-RT messages shared by native Core and unit tests."""
 
+import json
 import struct
 from datetime import UTC, datetime
 
@@ -45,17 +46,21 @@ LATER = TRIP.replace("12:45", "14:00").replace("1245", "1400")
 
 
 def _assignment(*, start=b"12:45:00", key=b"first", number=b"TEST", vehicle=b"3:TEST",
-                direction=0, stamp=STAMP, line=b"151", position=False, relationship=0, lat=52.23):
-    """Produce an opaque trip ID and a provider-local vehicle ID in either feed."""
+                direction=0, stamp=STAMP, line=b"151", relationship=0, lat=52.23):
+    """Keep the opaque trip token separate from the vehicle identifier."""
     trip = (_field(1, key) + _field(2, start) + _field(3, b"20261223")
             + _field(4, relationship) + _field(5, line) + _field(6, direction))
     descriptor = _field(1, vehicle) + _field(2, number)
-    if position:
-        coords = _field(1, lat) + _field(2, 21.01)
-        return _field(2, _field(4, _field(1, trip) + _field(2, coords) + _field(5, stamp) + _field(8, descriptor)))
-    return _field(2, _field(3, _field(1, trip) + _field(3, descriptor) + _field(4, stamp)))
+    coords = _field(1, lat) + _field(2, 21.01)
+    return _field(2, _field(4, _field(1, trip) + _field(2, coords) + _field(5, stamp) + _field(8, descriptor)))
 
 
-def _later(**kwargs):
-    """A later start in the same service pattern gives independent evidence."""
-    return _assignment(start=b"14:00:00", key=b"second", **kwargs)
+def _report(number="TEST", *, stamp=STAMP, mode="3", **kwargs):
+    """Report a fresh bus on the test duty, with independent vehicle and direction fields."""
+    return {"vehicle": {"id": number, "type": mode, "agency": "default"}, "timestamp": stamp * 1000,
+            "brigade": "1", "headsign": "Centre", "routeName": "151", **kwargs}
+
+
+def _fleet(*reports):
+    """Keep the live duty snapshot independent of the GTFS-RT position."""
+    return json.dumps({"positions": reports}).encode()

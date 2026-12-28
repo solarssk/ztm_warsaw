@@ -384,13 +384,26 @@ function predictionRow(entity, attrs, raw) {
     line: String(attrs["Line, Number"]) };
 }
 
-function predictedRows(entity, attrs, departures, options, now) {
+const pageLifetime = 120000;
+const refreshInterval = 60000;
+
+// A delay can increase between two board readings. Keep the last reported
+// time only until a reading taken after it arrives, at most one poll.
+function waitingForReading(row, page, now) {
+  return row.live && row.at > row.planned && row.at > page.expires - pageLifetime &&
+    now < row.at + refreshInterval;
+}
+
+function predictedRows(entity, attrs, page, options, now) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
-  for (const raw of departures) {
+  for (const raw of page.rows) {
     const row = predictionRow(entity, attrs, raw);
-    if (!Number.isFinite(row.at) || !Number.isFinite(row.planned) || row.at < now) continue;
-    if (row.cancelled ? options.show_cancelled === false : row.at < now + walk * 60000) continue;
+    if (!Number.isFinite(row.at) || !Number.isFinite(row.planned)) continue;
+    if (row.at < now) {
+      if (walk || !waitingForReading(row, page, now)) continue;
+      row.pendingUntil = row.at + refreshInterval;
+    } else if (row.cancelled ? options.show_cancelled === false : row.at < now + walk * 60000) continue;
     rows.push(row);
   }
   return rows;
@@ -447,7 +460,7 @@ function coversToday({state, attributes}, now, tomorrow) {
 function mergedRows(entity, sensor, scheduled, page, options, now) {
   if (options.realtime === false || !Number.isFinite(page?.expires) || page.expires <= now || !page.rows.length) return scheduled;
   // Match before filtering so an early or cancelled trip cannot reappear as scheduled.
-  const live = predictedRows(entity, sensor.attributes, page.rows, options, now);
+  const live = predictedRows(entity, sensor.attributes, page, options, now);
   const remaining = [...scheduled];
   for (const dep of page.rows) {
     const planned = Date.parse(dep.scheduled);
@@ -550,18 +563,23 @@ function durationText(minutes, language) {
   return minutes % 60 ? hours + " " + format(minutes % 60, "minute") : hours;
 }
 
-function deviation(milliseconds, language, t) {
-  if (milliseconds === 0) {
+// Keep seconds for sorting and expiry, but use one minute of precision in
+// every clock, including an early observation in the preceding minute.
+function displayTime(row) {
+  return row.live && Math.abs(row.at - row.planned) < 60000 ? row.planned : row.at;
+}
+
+function deviation(row, language, t) {
+  // Compare the same minutes as the two clocks, even across midnight.
+  const minutes = Math.floor(displayTime(row) / 60000) - Math.floor(row.planned / 60000);
+  if (minutes === 0) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = t.onTime;
     return dot;
   }
-  const absolute = Math.abs(milliseconds);
-  const label = absolute < 60000 ?
-    new Intl.NumberFormat(language, { style:"unit", unit:"second" }).format(Math.ceil(absolute / 1000)) :
-    durationText(Math.round(absolute / 60000), language);
-  const late = milliseconds > 0;
+  const label = durationText(Math.abs(minutes), language);
+  const late = minutes > 0;
   return element("small", late ? "late" : "early", (late ? "+" : "-") + label);
 }
 
@@ -574,17 +592,22 @@ function tomorrowLabel(language) {
   return formatters.tomorrow;
 }
 
+function minutesUntil(at, now) {
+  return Math.max(0, Math.ceil((at - now) / 60000));
+}
+
 function departureTime(row, now, language, showPlan, t, config = {}) {
-  const { at, planned, live, cancelled } = row;
-  const minutes = Math.ceil((at - now) / 60000);
-  const tomorrow = localDate(at) !== localDate(now);
+  const { planned, live, cancelled } = row;
+  const at = displayTime(row);
+  const minutes = minutesUntil(at, now);
+  const tomorrow = localDate(at) > localDate(now);
   const label = tomorrow ? tomorrowLabel(language) : "";
   const showDay = tomorrow && minutes >= 60;
   const primary = showDay ? label : durationText(minutes, language);
   const trip = element("span", "trip");
   const times = element("small", "detail");
   const clock = stamp => warsaw.format(stamp).slice(-5);
-  if (live) times.append(deviation(at - planned, language, t));
+  if (live) times.append(deviation(row, language, t));
   if (showPlan && live && clock(at) !== clock(planned)) {
     times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
   }
@@ -734,7 +757,9 @@ const styles = `
       .large .ztm-line .tile-icon { display:none; }
     }
     @container (max-width:185px) {
-      .tile-button:not(.large) .tile-meta .early, .tile-button:not(.large) .tile-meta .late { display:none; }
+      .tile-button:not(.large) .tile-meta .early, .tile-button:not(.large) .tile-meta .late {
+        font-size:10px; padding-inline:2px;
+      }
       .tile-button:not(.large) .tile-time.long { font-size:12px; }
       .large .tile-time.long { font-size:14px; }
       .large .tile-meta { font-size:12px; }
@@ -911,13 +936,13 @@ async function requestPage(hass, entity, slot) {
     throw new TypeError("Invalid departure page");
   }
   const rows = page.rows.filter(validPrediction);
-  const result = { rows, expires: Date.now() + (120 - page.age) * 1000, partial: rows.length !== page.rows.length };
+  const result = { rows, expires: Date.now() + pageLifetime - page.age * 1000, partial: rows.length !== page.rows.length };
   if (!result.partial) slot.page = result;
   return result;
 }
 
 function freshPage(slot) {
-  return slot.page?.expires > Date.now() + 60000 ? slot.page : undefined;
+  return slot.page?.expires > Date.now() + refreshInterval ? slot.page : undefined;
 }
 
 function loadPage(hass, entity) {
@@ -980,7 +1005,7 @@ function linePins(hass, line, now) {
 
 function mapPin(hass, row, now) {
   const link = row.gps;
-  if (row.cancelled || !link?.trip || !link.entity?.startsWith("geo_location.")) return null;
+  if (row.cancelled || !link?.trip || link.trip !== row.trip || !link.entity?.startsWith("geo_location.")) return null;
   const pin = hass.states[link.entity];
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
@@ -989,7 +1014,7 @@ function mapPin(hass, row, now) {
 }
 
 function clockAt(at, now, language) {
-  const prefix = localDate(at) === localDate(now) ? "" : tomorrowLabel(language) + " · ";
+  const prefix = localDate(at) <= localDate(now) ? "" : tomorrowLabel(language) + " · ";
   return prefix + warsaw.format(at).slice(-5);
 }
 
@@ -1009,9 +1034,8 @@ function gpsIcon(t) {
   return icon;
 }
 
-function markVehicle(view, pin, t) {
-  // Secondary positions stay on the attributed map inside the dialog.
-  if (!pin || pin.backup) {
+function markVehicle(view, available, t) {
+  if (!available) {
     view.gps?.remove();
     view.gps = undefined;
     return;
@@ -1030,10 +1054,10 @@ function poleLabel(attrs) {
 
 function detailTiming(row, now, language, t, config) {
   const panel = element("div", "detail-timing");
-  const changed = row.live && row.at !== row.planned;
+  const changed = row.live && displayTime(row) !== row.planned;
   const time = element("div", "main-clock");
   time.append(element("span", "", changed ? t.expected : t.planned),
-    element("strong", "", clockAt(row.at, now, language)));
+    element("strong", "", clockAt(displayTime(row), now, language)));
   panel.append(time);
   if (row.cancelled) {
     panel.append(element("strong", "cancelled", t.cancelled));
@@ -1050,11 +1074,11 @@ function detailTiming(row, now, language, t, config) {
   if (changed) {
     const status = element("div", "change");
     if (config.detail_plan) status.append(element("span", "", t.planned + " " + clockAt(row.planned, now, language)));
-    status.append(deviation(row.at - row.planned, language, t));
+    status.append(deviation(row, language, t));
     panel.append(status);
   }
-  if (row.at >= now && localDate(row.at) === localDate(now)) {
-    const minutes = Math.ceil((row.at - now) / 60000);
+  if ((row.at >= now || row.pendingUntil) && localDate(row.at) <= localDate(now)) {
+    const minutes = minutesUntil(displayTime(row), now);
     panel.append(element("strong", "remaining", durationText(minutes, language)));
   }
   return panel;
@@ -1071,9 +1095,9 @@ function detailDeparture(row) {
   return {...row, at, live:true, zbiorkom:true};
 }
 
-function sameDeparture(candidate, original) {
-  return candidate?.entity === original.entity && candidate.trip === original.trip &&
-    candidate.headsign === original.headsign && (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
+function sameSlot(candidate, original) {
+  return candidate?.entity === original.entity && candidate.headsign === original.headsign &&
+    (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
 }
 
 function followingDepartures(row, rows, config, now) {
@@ -1093,9 +1117,9 @@ function laterTrips(rows, config, now, language, t) {
   const list = element("div", config.detail_direction ? "next-times" : "next-routes");
   for (const next of rows) {
     const item = element("div", "next-item");
-    const clock = element("strong", "", clockAt(next.at, now, language));
+    const clock = element("strong", "", clockAt(displayTime(next), now, language));
     item.append(clock);
-    if (next.live) item.append(deviation(next.at - next.planned, language, t));
+    if (next.live) item.append(deviation(next, language, t));
     if (!config.detail_direction) item.append(element("span", "next-name", next.headsign));
     list.append(item);
   }
@@ -1239,10 +1263,10 @@ function watchMap(target) {
 }
 
 function tileTimes(row, now, language, mode) {
-  const minutes = Math.ceil((row.at - now) / 60000);
-  const clock = warsaw.format(row.at).slice(-5);
+  const minutes = minutesUntil(displayTime(row), now);
+  const clock = warsaw.format(displayTime(row)).slice(-5);
   const countdown = durationText(minutes, language);
-  const tomorrow = localDate(row.at) !== localDate(now);
+  const tomorrow = localDate(displayTime(row)) > localDate(now);
   if (tomorrow) return [clock, tomorrowLabel(language)];
   const clockFirst = mode === "clock" || (mode !== "countdown" && minutes >= 60);
   return clockFirst ? [clock, countdown] : [countdown, clock];
@@ -1255,7 +1279,7 @@ function tileTiming(row, now, hass, config, t, large) {
   if (parts) time.append(element("span", "tile-unit", " " + parts[2]));
   const meta = element("span", "tile-meta");
   const status = config.tile_status && row.live &&
-    deviation(row.at - row.planned, hass.language, t);
+    deviation(row, hass.language, t);
   if (large && status) meta.append(status);
   meta.append(element("span", "tile-secondary", secondary));
   if (!large && status) meta.append(status);
@@ -1491,7 +1515,7 @@ class ZtmWarsawCard extends HTMLElement {
   schedule() {
     clearTimeout(this.poll);
     if (!this.inView || document.hidden || !this.config.realtime) return;
-    const remaining = Array.from(this.pages.values(), page => page.expires - Date.now() - 15000);
+    const remaining = Array.from(this.pages.values(), page => page.expires - Date.now() - refreshInterval);
     this.poll = setTimeout(() => this.refresh(), Math.max(15000, Math.min(90000, ...remaining)));
   }
 
@@ -1533,7 +1557,7 @@ class ZtmWarsawCard extends HTMLElement {
     const { entities, limit } = this.config;
     const { rows: upcoming, unavailable } = board(this._hass.states, entities, Infinity, now, this.config, this.pages);
     const today = localDate(now);
-    const todayRows = upcoming.filter(row => localDate(row.at) === today);
+    const todayRows = upcoming.filter(row => localDate(row.at) <= today);
     const visible = this.config.show_tomorrow ? upcoming : todayRows;
     this.detailRows = visible;
     const rows = visible.slice(0, limit);
@@ -1553,7 +1577,8 @@ class ZtmWarsawCard extends HTMLElement {
     this.refreshTrip(now, t);
     const expiry = Array.from(this.views.values(), view =>
       view.row && mapPin(this._hass, view.row, now)?.seen + 90000).filter(Number.isFinite);
-    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
+    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, ...visible.map(row => row.pendingUntil ?? row.at),
+      this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
@@ -1586,7 +1611,7 @@ class ZtmWarsawCard extends HTMLElement {
         short:t.noResults, filter:direction, hint:direction || t.checkFilters};
     }
     if (this.dayFinished(now)) {
-      const time = next && tomorrowLabel(language) + " · " + warsaw.format(next.at).slice(-5);
+      const time = next && tomorrowLabel(language) + " · " + warsaw.format(displayTime(next)).slice(-5);
       return {icon:"weather-night", title:t.finished, short:t.noTrips, time, finished:true};
     }
     return {icon:"calendar-blank-outline", title:continuous ? strings[0] : t.noMatchToday, short:t.noTrips};
@@ -1675,7 +1700,7 @@ class ZtmWarsawCard extends HTMLElement {
         setText(this.nextDestination, next.headsign || "");
         this.nextDestination.title = next.headsign || "";
       }
-      setText(this.nextClock, tomorrowLabel(this._hass.language) + " · " + warsaw.format(next.at).slice(-5));
+      setText(this.nextClock, tomorrowLabel(this._hass.language) + " · " + warsaw.format(displayTime(next)).slice(-5));
       nodes.push(this.nextDay);
     }
     reconcile(this.finished, nodes);
@@ -1727,19 +1752,26 @@ class ZtmWarsawCard extends HTMLElement {
 
   selectedDeparture(now) {
     const {view, row} = this.selected;
-    if (sameDeparture(view.row, row) && view.row.at >= now && Array.from(this.views.values()).includes(view)) {
-      return detailDeparture(view.row);
+    if (sameSlot(view.row, row) && Array.from(this.views.values()).includes(view)) {
+      // A replacement in the same slot must never inherit an open map.
+      return view.row.trip === row.trip ? detailDeparture(view.row) : undefined;
     }
-    // The board may have advanced. Only a fresh delay for the same boarding
-    // event can keep its dialog open. Never reuse a previous page's forecast.
+    // A faster service can overtake a delayed one on a single-row tile.
+    // Once the overview advances, only fresh evidence for this exact
+    // boarding event can keep its details open.
+    return this.delayedDeparture(row, now);
+  }
+
+  delayedDeparture(row, now) {
     const page = this.pages.get(row.entity);
     if (!page || page.expires <= now) return;
     const attrs = this._hass.states[row.entity].attributes;
     for (const raw of page.rows) {
-      const candidate = predictionRow(row.entity, attrs, raw);
-      if (!sameDeparture(candidate, row)) continue;
-      const detail = detailDeparture(candidate);
-      if (detail.zbiorkom && detail.at > detail.planned && detail.at >= now) return detail;
+      const current = predictionRow(row.entity, attrs, raw);
+      if (current.trip !== row.trip || !sameSlot(current, row)) continue;
+      const detail = detailDeparture(current);
+      if (detail.live && detail.at > detail.planned && detail.at >= now) return detail;
+      if (waitingForReading(detail, page, now)) return {...detail, pendingUntil:detail.at + refreshInterval};
     }
   }
 
@@ -1786,7 +1818,7 @@ class ZtmWarsawCard extends HTMLElement {
   updateToggle(pins, row, t) {
     const now = Date.now();
     const start = scheduledStart(row);
-    const wake = Math.min(row.at >= now ? row.at : Infinity, start > now ? start : Infinity,
+    const wake = Math.min(row.pendingUntil ?? (row.at >= now ? row.at : Infinity), start > now ? start : Infinity,
       ...pins.map(p => p.seen + 90000));
     this.selected.wake = wake;
     if (!pins.length) {
@@ -1850,7 +1882,7 @@ class ZtmWarsawCard extends HTMLElement {
     button.disabled = !row && !this.config.navigation_path;
     tileBadge(view, line, this.config, large, attrs?.["Line, Transport Mode"]);
     if (!row) {
-      markVehicle(view, null, t);
+      markVehicle(view, false, t);
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
@@ -1861,8 +1893,8 @@ class ZtmWarsawCard extends HTMLElement {
     setText(direction, row.headsign);
     direction.title = direction.textContent;
     const heading = view.heading ??= element("span", "tile-heading");
-    const pin = this.config.show_gps && mapPin(this._hass, row, now);
-    markVehicle(view, pin, t);
+    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
+    markVehicle(view, hasPosition, t);
     const accessible = Boolean(this.config.detail_accessibility && row.accessible && !row.cancelled);
     if (accessible !== view.hasAccess || t.accessible !== view.accessLabel) {
       view.hasAccess = accessible;
@@ -1894,7 +1926,7 @@ class ZtmWarsawCard extends HTMLElement {
 
   updateRow(view, row, now, t, last) {
     view.row = row;
-    const pin = this.config.show_gps && mapPin(this._hass, row, now);
+    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
     const { button, badge, direction, icon } = view;
     if (last && !view.route) {
       view.caption = element("small", "last-today");
@@ -1914,13 +1946,13 @@ class ZtmWarsawCard extends HTMLElement {
       icon.icon = codeToIcon[code] ?? codeToIcon.default;
       view.colors = undefined;
     }
-    const minutes = Math.ceil((row.at - now) / 60000);
+    const minutes = minutesUntil(displayTime(row), now);
     const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
     if (signature !== view.signature) {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t, this.config);
     }
-    markVehicle(view, pin, t);
+    markVehicle(view, hasPosition, t);
     if (view.colors !== colors) {
       badge.style.background = colors ? view.color : "";
       view.colors = colors;

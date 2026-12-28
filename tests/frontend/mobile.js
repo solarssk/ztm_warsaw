@@ -32,7 +32,7 @@ function fixture(mode) {
   };
   const states = {[sensor]:{state, attributes}};
   const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
-  if (mode === "today") row.zbiorkom = {estimated:at, cancelled:false};
+  if (mode === "live") row.zbiorkom = {estimated:at, cancelled:false};
   return {
     language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
     user:{id:"local"}, connection:{}, states,
@@ -131,9 +131,36 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
   check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
   check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
-  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Supplement leaked into the overview");
+  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Missing live data looked confirmed");
   check(box.textContent.includes("23:50"), "Scheduled time missing");
   return height;
+}
+
+async function live({size}) {
+  await change("live");
+  hass = {...hass, states:{...hass.states, [pin]:position()}};
+  host.hass = hass;
+  await settle();
+  const box = layout(size, "live");
+  const before = card.pages.get(sensor);
+  const primary = {...before.rows[0], estimated:stamp(10 + 4/60)};
+  const brief = {...before, rows:[primary]};
+  card.pages.set(sensor, brief);
+  card.render();
+  await settle();
+  check(!card.frame.querySelector(".provider-link,footer,.late,.early") && box.querySelector(".on-time")?.offsetWidth,
+    "Unexpected attribution or seconds in the default view");
+  card.pages.set(sensor, {...before, rows:[{...primary,scheduled:stamp(-1),estimated:stamp(35/60)}]});
+  card.render();
+  await settle();
+  const delay = layout(size, "primary delay").querySelector(".late");
+  check(delay?.offsetWidth && delay.textContent === "+1 min" && !card.frame.querySelector(".provider-link"),
+    "Delay does not match the clocks or has extra text");
+  card.pages.set(sensor, before);
+  card.render();
+  await settle();
+  check(!card.frame.querySelector(".provider-link,footer,.late,.early,.on-time"),
+    "A detail-only update was shown on the dashboard");
 }
 
 async function expire() {
@@ -143,7 +170,8 @@ async function expire() {
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(!card.frame.querySelector(".gps,.provider-link"), "Backup position leaked into the overview");
+  check(card.frame.querySelector(".gps")?.offsetWidth && !card.frame.querySelector(".provider-link,footer"),
+    "Switching GPS feeds hid the pin or added a dashboard credit");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
   const source = card.dialog.querySelector(".provider-link");
@@ -290,4 +318,4 @@ async function lifecycle() {
   }
 }
 
-window.lab = {exercise, expire, remove, lifecycle};
+window.lab = {exercise, live, expire, remove, lifecycle};
