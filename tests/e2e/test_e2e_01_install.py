@@ -184,6 +184,36 @@ async def test_device_removal_protects_legacy_lines_and_checks_older_core_member
         remove.assert_called_once_with(entry, "stop")
 
 
+async def test_adding_a_second_pole_creates_its_device_and_sensors_without_restart(hass, enable_custom_integrations):
+    from custom_components.ztm_warsaw.picker import stop_data
+
+    entry, first = await install(hass)
+    registry = er.async_get(hass)
+    original_device = registry.async_get(first).device_id
+    pole = board.Stop(52.23, 21.01, "Test", "05", False)
+    data = stop_data(pole, "151", "id:synthetic_agency")
+    second = config_flow._subentry({
+        "subentry_type": "stop", "title": "Test 05", "unique_id": f"{data['busstop_id']}_05", "data": data,
+    })
+    entity = f"sensor.line_151_from_{data['busstop_id']}_05"
+    assert hass.states.get(entity) is None
+    when = dt_util.utcnow() + timedelta(minutes=12)
+    trip = transitous.Departure("s", "test", "151", "Test destination", when, None, False, agency_id="synthetic_agency")
+    with patch.object(timetable, "schedule", AsyncMock(return_value=transitous.BoardPage((trip,), None))):
+        hass.config_entries.async_add_subentry(entry, second)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity).attributes["Upcoming, Headsign"] == "Test destination"
+        device = dr.async_get(hass).async_get(registry.async_get(entity).device_id)
+        assert device.id != original_device
+        assert (DOMAIN, f"line_151_{data['busstop_id']}_05") in device.identifiers
+        assert await integration.async_remove_config_entry_device(hass, entry, device)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity) is None
+        assert registry.async_get(first).device_id == original_device
+        assert hass.states.get(first).attributes["Upcoming, Headsign"] == "Test destination"
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_removing_the_last_stop_keeps_the_line(hass, enable_custom_integrations):
     entry, ident = await install(hass)
     (stop,) = entry.subentries.values()

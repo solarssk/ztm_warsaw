@@ -4,7 +4,7 @@
 
 | What you see | What to check first |
 | --- | --- |
-| The setup asks for a city key | Check the installed version. [Version 1.x](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md) uses the city API. [Version 2.0](01-Installation.md) requires a restart after updating. |
+| The setup asks for a city key | Check the installed version. [Version 1.x](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md) uses the city API. [Version 2.x](01-Installation.md) requires a restart after updating. |
 | Home Assistant is retrying setup | If Transitous times out or the timetable cannot be loaded, Home Assistant retries automatically. The saved stop and automations stay in place. |
 | A migrated stop needs attention | Reopen the stop settings and select the original boarding place. Check the number and destination before saving. |
 | No wheelchair symbol | Check **Trip details → Wheelchair access**. The symbol needs positive confirmation for this departure, not merely a low-floor vehicle type. |

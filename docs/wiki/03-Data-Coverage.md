@@ -1,6 +1,6 @@
 # Data coverage and connectors
 
-ZTM Warsaw is designed for Warsaw public transport and the surrounding metropolitan railway network. It does not download the full GTFS archive or require a City of Warsaw API key in 2.0.
+ZTM Warsaw is designed for Warsaw public transport and the surrounding metropolitan railway network. It does not download the full GTFS archive or require a City of Warsaw API key.
 
 ![Board, tiles and trip details with example trips](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 

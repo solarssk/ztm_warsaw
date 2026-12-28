@@ -116,8 +116,8 @@ rules:
     status: done
     comment: The Examples page of the wiki starts with the ideas people use it for.
   dynamic-devices:
-    status: exempt
-    comment: Adding and removing a stop refreshes its line.
+    status: done
+    comment: A new stop creates its own device and sensors automatically. The two-pole HA test verifies creation and removal without a restart.
   entity-category:
     status: done
   entity-device-class:
@@ -146,7 +146,7 @@ rules:
     status: exempt
     comment: "The bundled Transitous and GPS clients use async I/O. There is no separate client dependency."
   inject-websession:
-    status: exempt
+    status: done
     comment: "The bundled provider package takes a borrowed aiohttp session from client.py. An isolated test exercises it without HA and verifies ownership. No external library is installed."
   strict-typing:
     status: done

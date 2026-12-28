@@ -73,6 +73,8 @@ def test_manifest_has_the_public_transport_marketplace_category():
 def test_location_options_name_both_providers_and_explain_wrong_poles(language):
     data = json.loads((DIR / f"{language}.json").read_text())
     info = data["options"]["step"]["gps"]["description"]
-    assert "mkuran.pl" in info and "zbiorkom.live" in info
+    assert "mkuran.pl" in info
+    assert "zbiorkom.live" in info
     errors = data["config_subentries"]["stop"]["error"]
-    assert errors["wrong_pole"] and errors["wrong_pole"] != errors["no_match"]
+    assert errors["wrong_pole"]
+    assert errors["wrong_pole"] != errors["no_match"]

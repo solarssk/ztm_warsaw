@@ -9,7 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 from . import transitous as api
-from .transport import Fetch
+from .transport import Fetch, TransitousError
 from .vehicles import distance_m
 
 _STOPS = "https://api.zbiorkom.live/api6-open/warsaw/stops"
@@ -43,7 +43,7 @@ async def locate(fetch: Fetch, name: str, pole: str, lat: float, lon: float) -> 
     bbox = f"{lon-0.00055:.6f},{lat-0.00035:.6f},{lon+0.00055:.6f},{lat+0.00035:.6f}"
     data = await fetch(_STOPS, {"bbox": bbox})
     if not isinstance(data, dict) or not isinstance(rows := data.get("stops"), list):
-        raise api.TransitousError("Invalid stop response")
+        raise TransitousError("Invalid stop response")
     ids = {code for row in rows if (code := _pole(row, name, pole, lat, lon))}
     return ids.pop() if len(ids) == 1 else None
 
@@ -103,5 +103,5 @@ async def enrich(fetch: Fetch, code: str, page: api.BoardPage) -> api.BoardPage:
     """One response covers all lines at the verified stop. Never send a user's line selection."""
     payload = await fetch(f"{_STOPS}/{code}", {"limit": "50"})
     if not isinstance(payload, dict) or not isinstance(payload.get("departures"), list):
-        raise api.TransitousError("Invalid prediction response")
+        raise TransitousError("Invalid prediction response")
     return merge(page, payload)

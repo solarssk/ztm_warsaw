@@ -41,6 +41,9 @@ jobs:
           ref: dev
           path: upstream-core
           persist-credentials: false
+      - name: Compare all rule names and tiers with upstream Hassfest
+        if: matrix.channel == 'dev'
+        run: python -m tests.compat.quality
       - name: Identify the exact preview
         id: target
         env:

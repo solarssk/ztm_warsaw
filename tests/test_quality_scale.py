@@ -7,31 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-FILE = Path(__file__).resolve().parent.parent / "custom_components" / "ztm_warsaw" / "quality_scale.yaml"
+from tests.compat.quality import RULES, verify_core
 
-# The 54 rules of the Integration Quality Scale (https://contributors.home-assistant.io/core/quality-scale/rules/).
-RULES = {
-    "bronze": [
-        "action-setup", "appropriate-polling", "brands", "common-modules", "config-flow", "config-flow-test-coverage",
-        "dependency-transparency", "docs-actions", "docs-conditions", "docs-high-level-description",
-        "docs-installation-instructions", "docs-removal-instructions", "docs-triggers", "entity-event-setup",
-        "entity-unique-id", "has-entity-name", "runtime-data", "test-before-configure", "test-before-setup",
-        "unique-config-entry",
-    ],
-    "silver": [
-        "action-exceptions", "config-entry-unloading", "docs-configuration-parameters", "docs-installation-parameters",
-        "entity-unavailable", "integration-owner", "log-when-unavailable", "parallel-updates", "reauthentication-flow",
-        "test-coverage",
-    ],
-    "gold": [
-        "devices", "diagnostics", "discovery", "discovery-update-info", "docs-data-update", "docs-examples",
-        "docs-known-limitations", "docs-supported-devices", "docs-supported-functions", "docs-troubleshooting",
-        "docs-use-cases", "dynamic-devices", "entity-category", "entity-device-class", "entity-disabled-by-default",
-        "entity-translations", "exception-translations", "icon-translations", "reconfiguration-flow", "repair-issues",
-        "stale-devices",
-    ],
-    "platinum": ["async-dependency", "inject-websession", "strict-typing"],
-}
+FILE = Path(__file__).resolve().parent.parent / "custom_components" / "ztm_warsaw" / "quality_scale.yaml"
 
 
 class _UniqueKeys(yaml.SafeLoader):
@@ -75,3 +53,15 @@ def test_every_status_is_valid_and_every_exemption_or_todo_says_why():
         if status in {"exempt", "todo"}:
             assert isinstance(entry, dict), f"{rule} is {status}: say why"
             assert entry.get("comment"), f"{rule} is {status}: say why"
+
+
+def test_upstream_comparison_detects_moved_and_missing_rules():
+    rows = [f'Rule("{rule}", ScaledQualityScaleTiers.{tier.upper()}, validator)' for tier in RULES for rule in RULES[tier]]
+    source = "ALL_RULES = [" + ",\n".join(rows) + "]"
+    verify_core(source)
+    with pytest.raises(ValueError, match="action-setup"):
+        verify_core(source.replace("BRONZE", "GOLD", 1))
+    with pytest.raises(ValueError, match="new-check"):
+        verify_core(source.replace("action-setup", "new-check"))
+    with pytest.raises(ValueError, match="ALL_RULES"):
+        verify_core("OTHER = []")
