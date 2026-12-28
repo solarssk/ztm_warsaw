@@ -72,3 +72,19 @@ def test_a_version_waiting_as_a_draft_is_skipped_too():
     assert plan["permissions"]["contents"] == "write"
     script = "\n".join(step.get("run", "") for step in plan["steps"])
     assert "gh release list" in script
+
+
+def test_hacs_uses_the_merge_licence_only_to_repair_an_unrecognised_base():
+    """A broken PR must fail even on a healthy base. Release pushes keep every HACS check."""
+    steps = _load("ci.yml")["jobs"]["hacs"]["steps"]
+    verify = next(step for step in steps if step.get("id") == "pr_license")
+    action = next(step for step in steps if step.get("uses", "").startswith("hacs/action@"))
+    assert verify["if"] == "github.event_name == 'pull_request'"
+    assert verify["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    script = verify["run"]
+    assert "license?ref=$GITHUB_SHA" in script and "license?ref=$BASE_SHA" in script
+    assert script.index('if [[ "$candidate" != MIT ]]') < script.index("exit 1") < script.index('if [[ "$base" == NOASSERTION ]]')
+    assert script.count("replaced_check=") == 1
+    assert 'echo "replaced_check=license" >> "$GITHUB_OUTPUT"' in script.split('if [[ "$base" == NOASSERTION ]]')[1].split("\nfi")[0]
+    assert action["with"]["ignore"] == "${{ steps.pr_license.outputs.replaced_check }}"
+    assert "if" not in action and "continue-on-error" not in action

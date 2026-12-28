@@ -122,7 +122,9 @@ Preview the manifest version before publishing with
 
 Keep the standard MIT text in `LICENSE` intact. Put third-party terms in [NOTICE.md](NOTICE.md)
 and link both files from each README. HACS reads the SPDX identifier from GitHub’s repository
-metadata, so a change to `LICENSE` can first fail validation after the merge.
+metadata. On a pull request, CI also requires GitHub to recognise MIT on the proposed merge commit.
+Only when the base reports `NOASSERTION` does that result replace the stale repository licence
+check. All other HACS validators still run. Pushes always run the full HACS validation.
 
 1. Branch from `main` with a prefix and a short slug:
 
