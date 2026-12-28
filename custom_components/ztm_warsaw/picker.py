@@ -155,7 +155,7 @@ class Picker:
         async with boards.lookup_lock:
             with boards.request():
                 nearby = await api.async_nearby(hass, lat, lon, area=True)
-        signs = [_sign(row) for row in nearby if str(row.get("stopId")).startswith(prefix) and row.get("stopCode")]
+        signs = [_sign(row) for row in nearby if str(row.get("stopId")).startswith(prefix)]
         self.groups.clear()
         self.choices.clear()
         self._group(signs, signs=True)

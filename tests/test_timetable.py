@@ -602,3 +602,20 @@ async def test_exact_sign_search_never_substitutes_a_neighbor(monkeypatch):
     assert not search.choices
     with pytest.raises(api.TransitousError):
         await search.search(hass, "114603")
+
+
+async def test_numeric_group_keeps_embedded_poles_without_stop_code(monkeypatch):
+    hass = MagicMock(data={})
+    search = picker.Picker()
+    hint = dict(HINT, id="pl-Warszawa_114601")
+    sign = dict(PLACE, stopId=hint["id"])
+    nearby = [sign, dict(sign, stopId="pl-Warszawa_114602", name="Test")]
+    page = {"place": sign, "stopTimes": [_row(sign["stopId"])]}
+    fetch = AsyncMock(side_effect=[[hint], nearby, nearby, nearby, page])
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
+    await search.search(hass, "Test")
+    assert list(search.choices) == ["Test 01"]
+    await search.select(hass, "Test 01")
+    assert search.stop == STOP
+    assert fetch.await_args.args[2]["stopId"] == sign["stopId"]
