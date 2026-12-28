@@ -59,8 +59,17 @@ def line_departures(
     return rows
 
 
+def _check_city_operator(page: BoardPage, line: str, operator: str) -> None:
+    """Detect a changed Warsaw agency ID only on a complete schedule, including cancellations."""
+    city = [d for d in page.departures if d.line == line and d.stop_id.startswith("pl-Warszawa_")]
+    if any(not d.cancelled for d in city) and not any(d.operator == operator for d in city):
+        raise TransitousError("Cannot confirm the saved operator for this line")
+
+
 def readings(page: BoardPage, line: str, operator: str = "") -> list[ZTMDepartureDataReading]:
     """Keep actual instants and avoid inventing city route or brigade numbers."""
+    if operator.startswith("id:"):
+        _check_city_operator(page, line, operator)
     seen = set()
     rows = []
     for dep in sorted(line_departures(page, line, operator, include_cancelled=False), key=lambda d: d.scheduled):

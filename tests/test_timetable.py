@@ -619,3 +619,84 @@ async def test_numeric_group_keeps_embedded_poles_without_stop_code(monkeypatch)
     await search.select(hass, "Test 01")
     assert search.stop == STOP
     assert fetch.await_args.args[2]["stopId"] == sign["stopId"]
+
+
+@pytest.mark.parametrize(("code", "line"), [("A14", "M1"), ("C11", "M2")])
+async def test_metro_interchange_scopes_picker_and_live_board(monkeypatch, code, line):
+    parent = "pl-Warszawa_interchange"
+    places = [
+        dict(PLACE, stopId=parent + ":1", parentId=parent, name="Test A14"),
+        dict(PLACE, stopId=parent + ":2", parentId=parent, name="Test", stopCode="C11"),
+    ]
+    rows = []
+    for i, place in enumerate(places, 1):
+        for direction in ("North", "South"):
+            row = _row(routeShortName=f"M{i}", headsign=direction, tripId=f"{i}-{direction}")
+            row["place"].update(place)
+            rows.append(row)
+    hass = MagicMock(data={})
+    fetch = AsyncMock(return_value={"place": {"stopId": parent}, "stopTimes": rows})
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=places))
+    monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
+    search = picker.Picker()
+    search.stop = board.Stop(STOP.lat, STOP.lon, "Test", code, True)
+    await search.refresh(hass)
+    assert search.lines == {line: f"{line} → North, South"}
+    live, _ = await board.shared_boards(hass).get(hass, search.stop)
+    assert [(d.line, d.headsign) for d in live.departures] == [(line, "North"), (line, "South")]
+    assert [call.args[2]["mode"] for call in fetch.await_args_list] == ["SUBWAY", "SUBWAY"]
+
+
+def test_missing_metro_platform_is_not_no_service():
+    with pytest.raises(api.TransitousError, match="platform code"):
+        api.parse_board({"stopTimes": [_row("pl-Warszawa_test")]}, "pl-Warszawa_test", station=True)
+
+
+async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
+    middle = NOW + timedelta(days=1)
+    rows = []
+    for instant in (NOW, middle, middle + timedelta(days=1)):
+        row = _row(tripId=instant.isoformat())
+        row["place"]["scheduledDeparture"] = instant.isoformat()
+        rows.append(row)
+    data = {"place": {"stopId": "pole"}, "stopTimes": rows}
+    fetch = AsyncMock(side_effect=[api._ResponseTooLarge(), data, data])
+    monkeypatch.setattr(api, "_request", fetch)
+    page = await api.async_schedule(None, "pole", False, NOW, NOW + timedelta(days=2))
+    assert [d.scheduled for d in page.departures] == [NOW, middle]
+    assert [call.args[2]["window"] for call in fetch.await_args_list] == ["172800", "86400", "86400"]
+    assert fetch.await_args.args[2]["time"] == middle.isoformat()
+
+
+@pytest.mark.parametrize(("seconds", "calls"), [(1, 1), (172800, 2)])
+async def test_oversize_retries_are_bounded(monkeypatch, seconds, calls):
+    fetch = AsyncMock(side_effect=api._ResponseTooLarge())
+    monkeypatch.setattr(api, "_request", fetch)
+    with pytest.raises(api._ResponseTooLarge):
+        await api.async_schedule(None, "pole", False, NOW, NOW + timedelta(seconds=seconds))
+    assert fetch.await_count == calls
+
+
+async def test_failed_second_half_never_populates_the_schedule_cache(monkeypatch):
+    hass = MagicMock(data={})
+    data = {"place": PLACE, "stopTimes": [_row(PLACE["stopId"])]}
+    fetch = AsyncMock(side_effect=[api._ResponseTooLarge(), data, api.TransitousError("offline"), data])
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[PLACE]))
+    with pytest.raises(api.TransitousError, match="offline"):
+        await timetable.schedule(hass, STOP, NOW)
+    assert len((await timetable.schedule(hass, STOP, NOW)).departures) == 1
+    assert fetch.await_count == 4
+
+
+def test_changed_city_operator_is_not_a_confirmed_empty_timetable():
+    running = _row("pl-Warszawa_01", agencyId="new")
+    cancelled = _row("pl-Warszawa_01", agencyId="old", cancelled=True)
+    page = api.parse_board({"stopTimes": [running]}, "pl-Warszawa_01")
+    with pytest.raises(api.TransitousError, match="Cannot confirm"):
+        timetable.readings(page, "N00", "id:old")
+    assert len(timetable.readings(page, "N00", "id:new")) == 1
+    assert timetable.readings(page, "N01", "id:old") == []
+    page = api.parse_board({"stopTimes": [cancelled, running]}, "pl-Warszawa_01")
+    assert timetable.readings(page, "N00", "id:old") == []

@@ -11,6 +11,8 @@
 
 ### Polski
 
+- **Metro.** Na Świętokrzyskiej wybierzesz właściwą linię dla danego peronu, a duże rozkłady łatwiej się wczytują.
+- **Operator linii.** Gdy zmieni się identyfikator operatora warszawskiej linii, zobaczysz błąd aktualizacji zamiast pustego rozkładu.
 - **Wyszukiwanie przystanków.** Znów można wybrać słupek po nazwie lub wpisać jego numer, np. `1146/03`.
 - **Zapisane przystanki.** Rozkłady wracają po zmianie formatu danych bez ponownego dodawania przystanków.
 - **Dostępność GPS.** Pojazdy widać na mapie linii, ale przy różnych identyfikatorach kursu w rozkładzie i GPS brakuje pozycji i odległości dla konkretnego odjazdu.
@@ -20,6 +22,8 @@
 
 ### English
 
+- **Metro.** At Świętokrzyska, each platform shows its own line, and large timetables load more reliably.
+- **Line operator.** If the operator ID changes for a Warsaw line, you’ll see an update error instead of an empty timetable.
 - **Stop search.** Find a stop by name again or enter its full number, such as `1146/03`.
 - **Saved stops.** Timetables work again after the data format change without having to add your stops again.
 - **GPS availability.** Vehicles still appear on the line map, but when the timetable and GPS use different trip IDs, the selected departure has no position or distance.

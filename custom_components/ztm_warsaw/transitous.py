@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import aiohttp
@@ -20,6 +21,10 @@ _MAX_BYTES = 8_000_000  # a two-day timetable at a busy station, not an unrestri
 
 class TransitousError(Exception):
     """Distinguish a failed request or malformed timetable from a valid empty board."""
+
+
+class _ResponseTooLarge(TransitousError):
+    """Only a size limit warrants splitting a timetable into smaller requests."""
 
 
 class StopNotFound(TransitousError):
@@ -51,6 +56,7 @@ class Departure:
     agency_name: str | None = None
     mode: str | None = None
     agency_id: str | None = None
+    platform_code: str | None = None
 
     @property
     def operator(self) -> str:
@@ -95,6 +101,14 @@ def _instant(value: object) -> datetime:
     return moment.astimezone(UTC)
 
 
+def _metro_code(place: dict[str, Any]) -> str:
+    """Require the current or legacy platform sign before sharing a metro station board."""
+    code = place.get("stopCode") or (_optional_text(place.get("name")) or "").split(" ")[-1]
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Z]\d{1,2}", code, re.ASCII):
+        raise TransitousError("Missing metro platform code")
+    return code
+
+
 def _event(row: dict[str, Any], stop_id: str, station: bool) -> Departure | None:
     """Accept only the requested pole or, for a station, one of its own platforms."""
     place = row["place"]
@@ -130,6 +144,7 @@ def _event(row: dict[str, Any], stop_id: str, station: bool) -> Departure | None
         agency_name=_optional_text(row.get("agencyName")),
         mode=_optional_text(row.get("mode")),
         agency_id=_optional_text(row.get("agencyId")),
+        platform_code=_metro_code(place) if station and stop_id.startswith("pl-Warszawa_") else None,
     )
 
 
@@ -145,6 +160,14 @@ def parse_board(payload: object, stop_id: str, *, station: bool = False) -> Boar
         raise TransitousError("Invalid Transitous board") from None
 
 
+def _scope(params: dict[str, str], ident: str, station: bool) -> None:
+    """Exclude nearby street services without excluding metro or railway platforms."""
+    if not station:
+        params.update(radius="0", exactRadius="true")
+    elif ident.startswith("pl-Warszawa_"):
+        params["mode"] = "SUBWAY"
+
+
 async def async_board(
     hass: HomeAssistant,
     stop_id: str,
@@ -155,8 +178,7 @@ async def async_board(
 ) -> BoardPage:
     """Request a pole by default. Rail stations need the wider search to include their platforms."""
     params = {"stopId": _text(stop_id), "n": "20"}
-    if not station:
-        params.update(radius="0", exactRadius="true")
+    _scope(params, stop_id, station)
     if when is not None:
         if when.tzinfo is None or cursor is not None:
             raise ValueError("Provide an aware time or a page cursor")
@@ -207,7 +229,7 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
             body = bytearray()
             async for chunk in response.content.iter_chunked(32768):
                 if len(body) + len(chunk) > _MAX_BYTES:
-                    raise TransitousError("Transitous response too large")
+                    raise _ResponseTooLarge("Transitous response too large")
                 body.extend(chunk)
             return await asyncio.to_thread(json.loads, body)
     except (aiohttp.ClientError, TimeoutError, ValueError, RecursionError):
@@ -239,12 +261,26 @@ async def async_search(hass: HomeAssistant, query: str) -> list[dict[str, Any]]:
 
 async def async_schedule(hass: HomeAssistant, ident: str, station: bool, start: datetime, end: datetime) -> BoardPage:
     """Get the entire requested window, including infrequent lines, in scheduled order."""
+    start, end = start.astimezone(UTC), end.astimezone(UTC)
+    try:
+        return await _schedule_page(hass, ident, station, start, end)
+    except _ResponseTooLarge:
+        if end - start < timedelta(seconds=2):
+            raise
+    # Retry only once per half. Never cache or return an incomplete timetable.
+    middle = start + timedelta(seconds=int((end - start).total_seconds()) // 2)
+    first = await _schedule_page(hass, ident, station, start, middle)
+    second = await _schedule_page(hass, ident, station, middle, end)
+    return BoardPage(first.departures + second.departures, None)
+
+
+async def _schedule_page(hass: HomeAssistant, ident: str, station: bool, start: datetime, end: datetime) -> BoardPage:
+    """Keep the upper bound exclusive even when MOTIS returns a boundary event twice."""
     params = {
         "stopId": ident, "time": start.astimezone(UTC).isoformat(timespec="seconds"),
         "window": str(int((end - start).total_seconds())), "n": "1", "realtimeMode": "OFF",
     }
-    if not station:
-        params.update(radius="0", exactRadius="true")
+    _scope(params, ident, station)
     payload = await _request(hass, _URL, params)
     if not isinstance(payload, dict) or not isinstance(place := payload.get("place"), dict) or place.get("stopId") != ident:
         raise TransitousError("Wrong timetable location")
