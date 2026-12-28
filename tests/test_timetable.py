@@ -492,12 +492,44 @@ def test_mixed_identities_share_a_station_pin_and_editor_key(scheduled):
     add = MagicMock()
     for line, ident, pole in [("R1", "t123", "00"), ("S1", "1234", "80")]:
         coord = MagicMock(data=scheduled.data, stop_id=ident, stop_nr=pole, line=line)
+        coord.client.stop = board.Stop(STOP.lat, STOP.lon, "Test", pole, True)
         layers._entries[line] = SimpleNamespace(runtime_data={"coordinator": coord})
         layers._adders[line] = add
     layers.refresh()
     add.assert_called_once()
     (pin,) = add.call_args.args[0]
     assert pin.name == "Test (R1, S1)"
+    assert pin.unique_id == "pole_rail_test"
+
+
+def test_identical_stop_names_do_not_merge_signs_or_networks():
+    city = geo_location._pole_id(STOP)
+    other = board.Stop(STOP.lat + 0.01, STOP.lon, "Test", "01", False)
+    metro = board.Stop(STOP.lat, STOP.lon, "Test", "M1", True)
+    rail = board.Stop(STOP.lat, STOP.lon, "Test", "00", True)
+    wkd = board.Stop(STOP.lat, STOP.lon, "Test", "00", False, wkd=True)
+    keys = {geo_location._pole_id(place) for place in (other, metro, rail, wkd)}
+    assert len(keys) == 4
+    assert city not in keys
+    platform = board.Stop(STOP.lat + 0.0002, STOP.lon, "TEST", "80", True)
+    assert geo_location._pole_id(platform) == geo_location._pole_id(rail)
+
+
+def test_two_operators_at_one_sign_keep_the_same_marker_across_feed_changes():
+    layers = geo_location.MapLayers(None)
+    add = MagicMock()
+    for line, operator in (("151", "id:one"), ("525", "id:two")):
+        data = picker.stop_data(STOP, line, operator)
+        coord = MagicMock(stop_id=data["busstop_id"], stop_nr=STOP.pole, line=line)
+        coord.client = timetable.TransitousSource(None, STOP, line, operator)
+        coord.data.stop_info = {**timetable.stop_info(STOP), "boarding_id": f"feed_{line}"}
+        layers._entries[line] = SimpleNamespace(runtime_data={"coordinator": coord})
+        layers._adders[line] = add
+    layers.refresh()
+    add.assert_called_once()
+    (pin,) = add.call_args.args[0]
+    assert pin.extra_state_attributes["Lines"] == "151, 525"
+    assert pin.unique_id == "pole_city_52.23000_21.01000_01"
 
 
 def test_timetable_span_uses_only_the_current_warsaw_day(scheduled, monkeypatch):

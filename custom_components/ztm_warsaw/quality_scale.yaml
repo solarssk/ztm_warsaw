@@ -45,11 +45,11 @@ rules:
     status: done
     comment: The listeners are registered with async_on_unload or removed when the entity goes.
   entity-unique-id:
-    status: todo
-    comment: "PoleMarker lacks a stable ID when a shared pole changes host. See #198."
+    status: done
+    comment: "Shared stop pins retain their registry entry when a host line is removed (test_e2e_18_map.py)."
   has-entity-name:
-    status: todo
-    comment: "Stop sensors use device context but PoleMarker lacks has_entity_name. See #198."
+    status: done
+    comment: "Stop pins use entity names without attaching to a line-specific device."
   runtime-data:
     status: done
   test-before-configure:

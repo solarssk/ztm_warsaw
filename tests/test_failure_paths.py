@@ -60,7 +60,7 @@ def test_removed_entry_is_not_required_for_duplicate_repair_cleanup(monkeypatch)
 def test_unloading_unattached_marker_leaves_no_task_behind():
     hass = MagicMock()
     layers = geo_location.MapLayers(hass)
-    layers._markers[("1234", "01")] = ("test", SimpleNamespace(hass=None))
+    layers._markers["pole_city_52.23000_21.01000_01"] = ("test", SimpleNamespace(hass=None))
     layers.refresh = MagicMock()
     layers.drop_entry("test")
     assert layers._markers == {}
@@ -77,7 +77,7 @@ def test_migration_does_not_transfer_device_preferences_to_itself(monkeypatch):
     monkeypatch.setattr(migration.er, "async_get", lambda _: registry)
     monkeypatch.setattr(migration.dr, "async_get", lambda _: devices)
     monkeypatch.setattr(migration.er, "async_entries_for_config_entry", lambda *_: [
-        SimpleNamespace(entity_id="sensor.test", device_id="new"),
+        SimpleNamespace(entity_id="sensor.test", domain="sensor", device_id="new"),
     ])
     carry = MagicMock()
     monkeypatch.setattr(migration, "_carry_over", carry)

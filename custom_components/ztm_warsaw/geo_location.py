@@ -9,8 +9,8 @@ Each thing on the map has exactly one owner, so nothing is drawn twice however m
 * **A vehicle** is one pin, with the badge of its line, and belongs to its line (a line is one entry, so a vehicle cannot be drawn
   by two). The line’s map option controls its vehicles independently of distance sensors.
 
-The pins of the poles are ``geo_location`` entities without a registry entry (they are shared by lines, and a registry entry belongs to
-one). The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
+A stop's registry record belongs to its current host entry, without a line-specific device or subentry.
+The pins of the vehicles have a unique ID and sit on a device of their line, as Home Assistant's documentation allows for
 entities that come and go. A missing GPS position removes only the live state. Two successive GPS snapshots retire missing default registrations,
 preserving customizations on pins and their shared device independently. A map card lists them all with ``geo_location_sources: [ztm_warsaw]``. The entity ID of
 a vehicle is based on its line and fleet number. The line appears on the badge and device. Only the display name changes with the duty and destination.
@@ -34,11 +34,13 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util, slugify
 
+from .board import Stop
 from .const import CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
 from .gps import GPSFeed, gps_feed
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
-from .entries import SUBENTRY_VEHICLES, runtimes, vehicles_id
+from .entries import SUBENTRY_VEHICLES, runtimes, stop_units, vehicles_id
+from .migration import async_stop_location
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
 from .vehicles import Vehicle, bearing_deg, distance_m
@@ -139,10 +141,13 @@ class _Pin(GeolocationEvent):
 class PoleMarker(_Pin):
     """The pin of one stop pole: the sign with its number, named after the stop and the lines that stop there."""
 
-    def __init__(self, hass: HomeAssistant, stop_id: str, stop_nr: str) -> None:
+    _attr_has_entity_name = True
+
+    def __init__(self, hass: HomeAssistant, stop_id: str, stop_nr: str, unique_id: str) -> None:
         """A pin for a pole; ``update`` gives it a name, a place and its lines."""
         self.hass = hass
         self._stop_id, self._stop_nr = stop_id, stop_nr
+        self._attr_unique_id = unique_id
         self._attr_entity_picture = get_stop_badge(stop_nr)
         self._lines: list[str] = []
 
@@ -234,8 +239,62 @@ class VehiclePin(_Pin):
         }
 
 
-_Pole = tuple[str, str]
-_Places = dict[_Pole, tuple[str | None, float, float, set[str]]]
+def _pole_id(stop: Stop) -> str:
+    """Identify a saved boarding place independently of routes, agencies and provider feed IDs."""
+    if stop.wkd:
+        return f"pole_wkd_{stop.lat:.5f}_{stop.lon:.5f}"
+    if stop.station and not stop.pole[0].isalpha():
+        # Rail searches may return different platforms of the same named station.
+        return f"pole_rail_{stop.name.casefold()}"
+    return f"pole_city_{stop.lat:.5f}_{stop.lon:.5f}_{stop.pole}"
+
+
+async def _configured_hosts(hass: HomeAssistant, host_id: str) -> dict[str, str]:
+    """Find hosts from stored configuration even when no coordinator has loaded."""
+    owners: dict[str, str] = {}
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.entry_id == host_id:
+            continue
+        for unit in stop_units(entry):
+            if stop := await async_stop_location(hass, entry, unit, persist=False):
+                owners.setdefault(_pole_id(stop), entry.entry_id)
+    return owners
+
+
+async def async_rehome_poles(hass: HomeAssistant, host_id: str, keep: set[str]) -> None:
+    """Transfer obsolete pins before HA clears the host, even if a sibling is awaiting setup."""
+    registry = er.async_get(hass)
+    pending = {
+        record.unique_id: record.entity_id
+        for record in er.async_entries_for_config_entry(registry, host_id)
+        if record.platform == DOMAIN and record.domain == "geo_location"
+        and record.unique_id.startswith("pole_") and record.unique_id not in keep
+    }
+    if not pending:
+        return
+
+    owners = await _configured_hosts(hass, host_id)
+    # Legacy storage reads may have yielded to another line taking ownership.
+    for record in er.async_entries_for_config_entry(registry, host_id):
+        if pending.get(record.unique_id) != record.entity_id:
+            continue
+        if owner := owners.get(record.unique_id):
+            registry.async_update_entity(record.entity_id, config_entry_id=owner, config_subentry_id=None)
+        else:
+            registry.async_remove(record.entity_id)
+
+
+@dataclass
+class _Place:
+    """Keep the original stop attributes and the current host separate from registry identity."""
+
+    host: str
+    stop_id: str
+    number: str
+    name: str | None
+    lat: float
+    lon: float
+    lines: set[str]
 
 
 class MapLayers:
@@ -247,7 +306,7 @@ class MapLayers:
         self._entries: dict[str, ZtmConfigEntry] = {}  # the loaded lines, in the order they came
         self._adders: dict[str, AddConfigEntryEntitiesCallback] = {}
         self._unsubs: dict[str, list[CALLBACK_TYPE]] = {}
-        self._markers: dict[tuple[str, str], tuple[str, PoleMarker]] = {}  # pole -> (the line entry that hosts it, its pin)
+        self._markers: dict[str, tuple[str, PoleMarker]] = {}  # pole -> (the line entry that hosts it, its pin)
 
     def add_entry(self, entry: ZtmConfigEntry, adder: AddConfigEntryEntitiesCallback) -> None:
         """A line has loaded: its poles are on the map (if they are not already), and the map follows what its coordinators learn."""
@@ -271,41 +330,38 @@ class MapLayers:
     @callback
     def refresh(self) -> None:
         """Make the pins what the loaded lines say: one for each pole with a place, named for the lines that stop there."""
-        wanted, order = self._boarding_places()
-        for pole in [p for p in self._markers if p not in wanted]:
+        wanted = self._boarding_places()
+        for pole in self._markers.keys() - wanted.keys():
             _host, pin = self._markers.pop(pole)
-            self._hass.async_create_task(pin.async_remove())
-        for pole, (name, latitude, longitude, lines) in wanted.items():
-            ordered = sorted(lines, key=_line_order)
+            self._hass.async_create_task(_withdraw(pin))
+        for pole, place in wanted.items():
+            ordered = sorted(place.lines, key=_line_order)
             if pole in self._markers:
-                self._markers[pole][1].update(name, latitude, longitude, ordered)
+                self._markers[pole][1].update(place.name, place.lat, place.lon, ordered)
                 continue
-            host = order[pole]
-            pin = PoleMarker(self._hass, *pole)
-            pin.update(name, latitude, longitude, ordered)
-            self._markers[pole] = (host, pin)
-            self._adders[host]([pin])
+            pin = PoleMarker(self._hass, place.stop_id, place.number, pole)
+            pin.update(place.name, place.lat, place.lon, ordered)
+            self._markers[pole] = (place.host, pin)
+            self._adders[place.host]([pin])
 
-    def _boarding_places(self) -> tuple[_Places, dict[_Pole, str]]:
-        """Group loaded lines by resolved place while preserving the first host's public IDs."""
-        wanted: _Places = {}
-        places: dict[str, _Pole] = {}
-        order: dict[_Pole, str] = {}  # the first loaded line that serves a pole hosts it
+    def _boarding_places(self) -> dict[str, _Place]:
+        """Group lines by the saved location even when a live provider ID is unavailable."""
+        wanted: dict[str, _Place] = {}
         for entry_id, entry in self._entries.items():
             for runtime in runtimes(entry).values():
-                coordinator: ZTMStopCoordinator = runtime["coordinator"]
+                coordinator = runtime["coordinator"]
                 info = stop_info_of(coordinator)
                 place = stop_place(info)
-                if place is None:
+                stop = coordinator.client.stop
+                if place is None or stop is None:
                     continue
-                pole = (str(coordinator.stop_id), str(coordinator.stop_nr))
-                if ident := info.get("boarding_id"):
-                    pole = places.setdefault(ident, pole)
                 name = info.get("nazwa_zespolu")
-                lines = wanted.setdefault(pole, (name if isinstance(name, str) else None, place[0], place[1], set()))[3]
-                lines.add(str(coordinator.line))
-                order.setdefault(pole, entry_id)
-        return wanted, order
+                item = wanted.setdefault(_pole_id(stop), _Place(
+                    entry_id, str(coordinator.stop_id), str(coordinator.stop_nr),
+                    name if isinstance(name, str) else None, *place, set(),
+                ))
+                item.lines.add(str(coordinator.line))
+        return wanted
 
 
 class LineVehicles:
@@ -460,10 +516,11 @@ def _fleet_group(hass: HomeAssistant, entry: ZtmConfigEntry, line: str) -> str:
     return sid
 
 
-# Home Assistant awaits the platform's setup function, so it has to be a coroutine function although it awaits nothing.
-async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
+async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     """Show stops and optionally the live vehicle layer."""
     layers: MapLayers = hass.data.setdefault(LAYERS_KEY, MapLayers(hass))
+    configured = {_pole_id(stop) for rt in runtimes(config_entry).values() if (stop := rt["client"].stop) is not None}
+    await async_rehome_poles(hass, config_entry.entry_id, configured)
     layers.add_entry(config_entry, async_add_entities)
     config_entry.async_on_unload(lambda: layers.drop_entry(config_entry.entry_id))
     if not config_entry.options.get(CONF_GPS_MAP) or not runtimes(config_entry):
