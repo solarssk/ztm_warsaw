@@ -157,8 +157,24 @@ async def test_initial_wait_for_a_busy_pole_has_a_deadline(scheduled, monkeypatc
     monkeypatch.setattr(coordinator, "SETUP_DEADLINE", 0)
     monkeypatch.setattr(coordinator.DataUpdateCoordinator, "async_config_entry_first_refresh", blocked)
     async with lock:
-        with pytest.raises(coordinator.ConfigEntryNotReady, match="Transitous"):
+        with pytest.raises(coordinator.ConfigEntryNotReady, match="Transitous") as failure:
             await scheduled.async_config_entry_first_refresh()
+    assert failure.value.translation_domain == coordinator.DOMAIN
+    assert failure.value.translation_key == "timetable_timeout"
+    assert not scheduled._started
+
+
+@pytest.mark.parametrize("existing", [None, "native_retry"])
+async def test_legacy_setup_inherits_only_missing_translations(scheduled, monkeypatch, existing):
+    failure = coordinator.ConfigEntryNotReady(translation_key=existing)
+    failure.__cause__ = coordinator.UpdateFailed(
+        "diagnostic", translation_domain=coordinator.DOMAIN, translation_key="timetable_unavailable",
+    )
+    monkeypatch.setattr(coordinator.DataUpdateCoordinator, "async_config_entry_first_refresh", AsyncMock(side_effect=failure))
+    with pytest.raises(coordinator.ConfigEntryNotReady) as raised:
+        await scheduled.async_config_entry_first_refresh()
+    assert raised.value is failure
+    assert raised.value.translation_key == (existing or "timetable_unavailable")
     assert not scheduled._started
 
 

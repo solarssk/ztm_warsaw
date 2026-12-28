@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous took too long to send the timetable. Home Assistant will try again automatically."
+    },
+    "timetable_unavailable": {
+      "message": "Home Assistant could not load the timetable from Transitous and will try again automatically."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Select stop {stop} again for line {line}",

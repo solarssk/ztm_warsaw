@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous nie przesłał rozkładu na czas. Home Assistant automatycznie ponowi próbę."
+    },
+    "timetable_unavailable": {
+      "message": "Nie udało się pobrać rozkładu z serwisu Transitous. Home Assistant automatycznie ponowi próbę."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Wybierz ponownie przystanek {stop} dla linii {line}",

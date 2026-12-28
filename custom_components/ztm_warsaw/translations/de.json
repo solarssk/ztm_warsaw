@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous hat den Fahrplan nicht rechtzeitig übermittelt. Home Assistant versucht es automatisch erneut."
+    },
+    "timetable_unavailable": {
+      "message": "Der Fahrplan konnte nicht von Transitous abgerufen werden. Home Assistant versucht es automatisch erneut."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Haltestelle {stop} für Linie {line} erneut auswählen",

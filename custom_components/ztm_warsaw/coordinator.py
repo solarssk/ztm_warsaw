@@ -71,7 +71,16 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             async with asyncio.timeout(SETUP_DEADLINE):
                 await super().async_config_entry_first_refresh()
         except TimeoutError as err:
-            raise ConfigEntryNotReady("Transitous timetable timed out") from err
+            raise ConfigEntryNotReady(
+                "Transitous timetable timed out", translation_domain=DOMAIN, translation_key="timetable_timeout",
+            ) from err
+        except ConfigEntryNotReady as err:
+            # Early 2026 Core wraps UpdateFailed without copying its translation metadata.
+            cause = err.__cause__
+            if err.translation_key is None and isinstance(cause, UpdateFailed) and cause.translation_domain == DOMAIN:
+                err.translation_domain = DOMAIN
+                err.translation_key = cause.translation_key
+            raise
         self._started = True
 
     def start_without_timetable(self) -> None:
@@ -131,7 +140,11 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             self._api_error = True
             if self._started:
                 self._retry_soon()
-            raise UpdateFailed(f"Transitous timetable unavailable: {err}") from err
+            raise UpdateFailed(
+                f"Transitous timetable unavailable: {err}",
+                translation_domain=DOMAIN,
+                translation_key="timetable_unavailable",
+            ) from err
         self.last_update_success_time = dt_util.utcnow()
         self._api_error = False
         self._failures = 0

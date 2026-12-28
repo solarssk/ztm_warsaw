@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Сервіс Transitous не встиг передати розклад. Home Assistant автоматично повторить спробу."
+    },
+    "timetable_unavailable": {
+      "message": "Не вдалося отримати розклад із сервісу Transitous. Home Assistant автоматично повторить спробу."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Виберіть зупинку {stop} для маршруту {line} ще раз",

@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous ha tardado demasiado en enviar el horario. Home Assistant volverá a intentarlo automáticamente."
+    },
+    "timetable_unavailable": {
+      "message": "No se ha podido obtener el horario de Transitous. Home Assistant volverá a intentarlo automáticamente."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Vuelve a elegir la parada {stop} de la línea {line}",

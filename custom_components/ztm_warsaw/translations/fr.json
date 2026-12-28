@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous a mis trop de temps à envoyer les horaires. Home Assistant réessaiera automatiquement."
+    },
+    "timetable_unavailable": {
+      "message": "Impossible de récupérer les horaires auprès de Transitous. Home Assistant réessaiera automatiquement."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Sélectionnez à nouveau l’arrêt {stop} de la ligne {line}",

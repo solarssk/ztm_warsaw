@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-28
+
 ### Polski
 
 #### 🔄 Zmieniono
@@ -12,9 +14,12 @@
 
 #### 🔧 Naprawiono
 
-- **Autobusy i tramwaje.** Przy włączonych prognozach karta uzupełnia brakujące czasy z tablicy Zbiorkomu dla danego słupka, również przy wyłączonym GPS.
+- **Autobusy i tramwaje.** Przy włączonych prognozach karta uzupełnia brakujące czasy odjazdu danymi ze Zbiorkomu dla wybranego słupka, także przy wyłączonym GPS.
+- **Ruchliwe przystanki.** Karta uwzględnia spóźnione kursy z ostatnich 10 minut i nadal sprawdza prognozy oraz odwołania dla 20 nadchodzących odjazdów.
 - **Punktualność.** Karta pokazuje różnice poniżej minuty w sekundach i oznacza punktualny odjazd tylko wtedy, gdy prognoza zgadza się z rozkładem.
 - **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
+- **Dostępność prognoz.** Gdy jeden przystanek nie odpowiada na czas, karta nadal pobiera prognozy dla pozostałych przystanków.
+- **Uruchamianie integracji.** Gdy nie uda się pobrać rozkładu, komunikat o automatycznym ponowieniu próby pojawia się w języku interfejsu.
 
 ### English
 
@@ -25,8 +30,11 @@
 #### 🔧 Fixed
 
 - **Buses and trams.** With predictions enabled, the card fills gaps using Zbiorkom’s departures for the exact stop, even with GPS off.
+- **Busy stops.** The card checks for late trips from the past 10 minutes while keeping forecasts and cancellations for the next 20 departures.
 - **Punctuality.** The card shows differences of less than a minute in seconds and marks a trip on time only if the prediction matches the timetable.
 - **Rail and metro.** Trip details no longer report missing GPS for services without location support.
+- **Forecast availability.** If a forecast request times out at one stop, the card continues checking other stops.
+- **Setup.** If the timetable cannot be loaded, Home Assistant explains the automatic retry in the interface language.
 
 ## [2.0.3] - 2026-12-28
 

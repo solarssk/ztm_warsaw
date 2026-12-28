@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Сервис Transitous не успел передать расписание. Home Assistant автоматически повторит попытку."
+    },
+    "timetable_unavailable": {
+      "message": "Не удалось получить расписание от сервиса Transitous. Home Assistant автоматически повторит попытку."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Снова выберите остановку {stop} для маршрута {line}",

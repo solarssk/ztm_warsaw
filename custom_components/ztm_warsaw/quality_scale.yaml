@@ -129,16 +129,16 @@ rules:
     status: done
     comment: The names of all entities and the states of the Status sensor are translated. The entity ID is made from the English name, so it does not depend on the language.
   exception-translations:
-    status: todo
-    comment: "Check setup errors in the HA UI, including timeouts and missing stop locations. See #194."
+    status: done
+    comment: "Setup timeouts and timetable failures use translated exceptions. Missing locations have a translated Repairs notice."
   icon-translations:
     status: done
     comment: The icons of the Status, Next, Last update and calendar entities are in icons.json; the main sensor's icon follows the kind of line, so it is dynamic.
   reconfiguration-flow:
     status: done
   repair-issues:
-    status: todo
-    comment: "Duplicate entries have a notice. Verify missing locations, remapping and cleanup against #194."
+    status: done
+    comment: "Repairs covers duplicates and missing stop locations. HA tests verify remapping, sibling stops and removal."
   stale-devices:
     status: done
   # Platinum

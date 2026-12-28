@@ -83,6 +83,14 @@
       }
     }
   },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous ha impiegato troppo tempo a inviare gli orari. Home Assistant riproverà automaticamente."
+    },
+    "timetable_unavailable": {
+      "message": "Non è stato possibile recuperare gli orari da Transitous. Home Assistant riproverà automaticamente."
+    }
+  },
   "issues": {
     "missing_location": {
       "title": "Seleziona di nuovo la fermata {stop} della linea {line}",

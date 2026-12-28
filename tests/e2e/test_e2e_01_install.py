@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -101,6 +102,22 @@ async def test_optional_entities_follow_the_same_timetable(hass, enable_custom_i
         assert "Headsign" not in following.extra_state_attributes
         await following.async_will_remove_from_hass()
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_timetable_failure_exposes_a_translated_setup_retry(hass, enable_custom_integrations):
+    entry, ident = await install(hass)
+    with patch.object(timetable.TransitousSource, "get", side_effect=transitous.TransitousError("offline")):
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_RETRY
+        assert entry.error_reason_translation_key == "timetable_unavailable"
+    with patch.object(transitous, "_request", side_effect=respond):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.error_reason_translation_key is None
+        assert hass.states.get(ident).attributes["Upcoming, Headsign"] == "Test destination"
+    await hass.config_entries.async_remove(entry.entry_id)
 
 
 async def test_partial_outage_and_retry(hass):
