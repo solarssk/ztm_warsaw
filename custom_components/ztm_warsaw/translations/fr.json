@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Position des véhicules",
-        "description": "Les lignes partagent les données GPS de zbiorkom.live. La distance à vol d’oiseau est mesurée entre l’arrêt et le véhicule du prochain départ prévu. Sans position récente, elle reste inconnue.",
+        "description": "Les lignes partagent les données GPS de mkuran.pl. La distance à vol d’oiseau est mesurée entre l’arrêt et le véhicule du prochain départ prévu. Sans position récente, elle reste inconnue.",
         "data": {
           "gps_map": "Afficher les véhicules de cette ligne sur la carte",
           "gps_distance": "Afficher la distance entre le véhicule et l’arrêt"

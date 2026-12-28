@@ -37,7 +37,7 @@
 | 🚶 **Fußweg** | Gib für jede Haltestelle die Gehzeit an, um Abfahrten auszublenden, die du nicht mehr erreichst. |
 | 🔔 **Automatisierungen** | Lass dich über den Fahrplankalender acht Minuten vor der planmäßigen Abfahrt erinnern. |
 
-**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen; [zbiorkom.live](https://zbiorkom.live/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
+**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen; [mkuran.pl](https://mkuran.pl/gtfs/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
 ## 📱 Auf dem Dashboard
 
@@ -91,7 +91,7 @@ Ideen, Fehlermeldungen und Pull Requests sind willkommen. Hinweise zur Mitarbeit
 
 ## 🙌 Daten und Danksagung
 
-**Datenquellen** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [zbiorkom.live](https://zbiorkom.live/)
+**Datenquellen** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Projektgeschichte und Dank für Version 1.x</summary>

@@ -37,7 +37,7 @@
 | 🚶 **Walking time** | Set the minutes you need to reach each stop to skip departures you cannot catch. |
 | 🔔 **Automations** | Use the timetable calendar for a reminder eight minutes before a scheduled departure. |
 
-**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions; [zbiorkom.live](https://zbiorkom.live/) supplies optional Warsaw vehicle GPS only. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
+**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions; [mkuran.pl](https://mkuran.pl/gtfs/) supplies optional Warsaw vehicle GPS only. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
 
 ## 📱 On your dashboard
 
@@ -91,7 +91,7 @@ Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBU
 
 ## 🙌 Data and acknowledgments
 
-**Data sources** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [zbiorkom.live](https://zbiorkom.live/)
+**Data sources** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Project history and 1.x credits</summary>

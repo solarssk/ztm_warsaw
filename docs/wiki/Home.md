@@ -32,7 +32,7 @@ flowchart LR
   T["Transitous"] -->|Timetable| S["Sensor and calendar"]
   S -->|Scheduled departures| B["Board and tiles"]
   T -->|Estimates and cancellations| B
-  Z["zbiorkom.live"] -->|Optional positions| G["Vehicle GPS"]
+  Z["mkuran.pl"] -->|Optional positions| G["Vehicle GPS"]
   G -->|Matched trip| B
   G --> D["Map and distance"]
 ```

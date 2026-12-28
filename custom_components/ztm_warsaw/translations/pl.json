@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Pozycje pojazdów",
-        "description": "Dane GPS ze zbiorkom.live są wspólne dla wszystkich linii. Odległość w linii prostej dotyczy pojazdu z najbliższego kursu według rozkładu. Jeśli brakuje aktualnej pozycji, odległość pozostaje nieznana.",
+        "description": "Dane GPS z mkuran.pl są wspólne dla wszystkich linii. Odległość w linii prostej dotyczy pojazdu z najbliższego kursu według rozkładu. Jeśli brakuje aktualnej pozycji, odległość pozostaje nieznana.",
         "data": {
           "gps_map": "Pokaż pojazdy tej linii na mapie",
           "gps_distance": "Pokaż odległość pojazdu od przystanku"

@@ -4,6 +4,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from tests.compat.gps_fixture import TRIP, _event, _header
+
 PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_example"}
 
 
@@ -20,7 +22,7 @@ async def respond(_hass, url, params):
         "place": PLACE,
         "stopTimes": [{
             "place": {**PLACE, "scheduledDeparture": stamp.isoformat()},
-            "routeShortName": "151", "headsign": "Test destination", "tripId": "synthetic",
+            "routeShortName": "151", "headsign": "Test destination", "tripId": TRIP,
             "routeId": "synthetic_route", "agencyName": "Test operator", "agencyId": "synthetic_agency", "mode": "BUS", "wheelchairAccessible": "ACCESSIBLE",
             "pickupDropoffType": "NORMAL", "cancelled": False, "tripCancelled": False, "realTime": False,
         }],
@@ -56,14 +58,11 @@ async def exercise_gps(hass, entry, entity_id):
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     from custom_components.ztm_warsaw import gps
-    from custom_components.ztm_warsaw.vehicles import Vehicle
 
-    async def positions(_hass, lines):
-        """Return a single fresh position matching the scheduled synthetic trip."""
-        assert lines == {"151"}
-        now = datetime.now(UTC)
-        vehicle = Vehicle("TEST01", "151", "", PLACE["lat"] + 0.001, PLACE["lon"], now, "synthetic")
-        return gps.Snapshot(int(now.timestamp()) - 5, 1, 1, (vehicle,))
+    async def positions(_hass):
+        """Pass mkuran's two-field trip descriptor through the real decoder and feed."""
+        stamp = int(datetime.now(UTC).timestamp())
+        return _header(stamp - 5) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp - 6)
 
     async def select(enabled):
         """Commit both choices through the same options flow as the HA frontend."""
@@ -91,7 +90,7 @@ async def exercise_gps(hass, entry, entity_id):
     returning = register("TEST01", "Line 151 TEST01")
     stop_ids = set(entry.subentries)
     feed = gps.gps_feed(hass)
-    with patch.object(gps, "fetch", side_effect=positions) as fetch, patch(
+    with patch.object(gps, "_download", side_effect=positions) as fetch, patch(
         "custom_components.ztm_warsaw.transitous._request", side_effect=respond
     ):
         await select(True)
@@ -104,9 +103,11 @@ async def exercise_gps(hass, entry, entity_id):
         distance = hass.states.get(entity_id + "_vehicle_distance")
         assert distance and distance.attributes["Status"] == "tracking", distance
         assert round(float(distance.state)) == 111
+        assert "mkuran.pl" in distance.attributes["attribution"]
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
-        assert pins[0].attributes['Trip ID'] == 'synthetic'
+        assert pins[0].attributes['Trip ID'] == TRIP
+        assert pins[0].attributes["attribution"] == distance.attributes["attribution"]
         pin_id = pins[0].entity_id
         assert pin_id == returning
         (sid,) = set(entry.subentries) - stop_ids
@@ -172,11 +173,17 @@ async def exercise_gps(hass, entry, entity_id):
         feed._accept(gps.Snapshot(stamp + 3, 1, 1, saved), {"151"})
         feed._publish()
         await hass.async_block_till_done()
-        assert hass.states.get(pin_id).attributes["Trip ID"] == "synthetic"
+        assert hass.states.get(pin_id).attributes["Trip ID"] == TRIP
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         assert set(entry.subentries) == stop_ids | {sid}
         assert registry.async_get(pin_id).config_subentry_id == sid
+        # A reload drops old positions and respects the existing poll interval.
+        with patch.object(gps, "monotonic", return_value=feed._next + 1):
+            await feed.poll()
+        await hass.async_block_till_done()
+        assert hass.states.get(pin_id).attributes["Trip ID"] == TRIP
+        assert entry.options["gps_map"] and entry.options["gps_distance"]
         hass.config_entries.async_remove_subentry(entry, sid)
         await hass.async_block_till_done()
         assert not entry.options["gps_map"] and entry.options["gps_distance"]

@@ -37,7 +37,7 @@
 | 🚶 **Temps de marche** | Indiquez le temps de marche pour chaque arrêt afin de masquer les départs que vous ne pouvez plus prendre. |
 | 🔔 **Automatisations** | Utilisez le calendrier pour recevoir un rappel huit minutes avant le départ prévu. |
 
-**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles ; [zbiorkom.live](https://zbiorkom.live/) fournit les positions GPS facultatives des véhicules à Varsovie. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
+**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles ; [mkuran.pl](https://mkuran.pl/gtfs/) fournit les positions GPS facultatives des véhicules à Varsovie. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
 
 ## 📱 Tableau de bord
 
@@ -91,7 +91,7 @@ Les idées, signalements de bugs et pull requests sont les bienvenus. Les consig
 
 ## 🙌 Données et remerciements
 
-**Sources des données** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [zbiorkom.live](https://zbiorkom.live/)
+**Sources des données** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Historique du projet et remerciements pour la version 1.x</summary>

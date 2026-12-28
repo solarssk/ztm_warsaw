@@ -21,7 +21,7 @@ from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, parse
 from .vehicles import POLL_EVERY, Vehicle, Wanted
 
 _LOGGER = logging.getLogger(__name__)
-URL = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions"
+URL = "https://mkuran.pl/gtfs/warsaw/vehicles.pb"
 KEY = f"{DOMAIN}_gps"
 
 
@@ -170,12 +170,12 @@ class GPSFeed:
         delay = max(err.delay, min(600, 30 * 2 ** min(self._failures - 1, 5)))
         self._next = max(self._next, monotonic() + delay)
         if self._failures == 1:
-            _LOGGER.warning("zbiorkom.live GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)
+            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)
 
     def _accept(self, snapshot: Snapshot, lines: set[str]) -> None:
         """Record counts and the last provider timestamp for native HA diagnostics."""
         if self.failed:
-            _LOGGER.info("zbiorkom.live GPS recovered after %d failed requests", self._failures)
+            _LOGGER.info("mkuran.pl GPS recovered after %d failed requests", self._failures)
         self._reason = None
         self._failures = 0
         self._last = snapshot.timestamp
@@ -183,7 +183,7 @@ class GPSFeed:
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
         self._polled = lines
         self._members = {(v.line, v.number) for v in self._positions}
-        _LOGGER.debug("zbiorkom.live GPS received %d positions, %d usable, %d on requested lines",
+        _LOGGER.debug("mkuran.pl GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 
     def has_polled(self, line: str) -> bool:
@@ -223,7 +223,7 @@ class GPSFeed:
     def diagnostics(self, line: str) -> dict[str, Any]:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
         return {
-            "provider": "zbiorkom.live", "last_feed_timestamp": self._last,
+            "provider": "mkuran.pl", "last_feed_timestamp": self._last,
             "received": self._received, "usable": self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
             "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self.failed else 0,

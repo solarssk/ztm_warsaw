@@ -1,6 +1,6 @@
 """How far the vehicle of the next departure is from the stop, in metres: a sensor, for automations ("the bus is 500 m away").
 
-Transitous uses the exact trip instance from the timetable and zbiorkom.live.
+Match the Transitous departure to the exact mkuran.pl service instance.
 """
 
 from __future__ import annotations
@@ -41,7 +41,6 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
         line, stop_id, stop_nr = coordinator.line, coordinator.stop_id, coordinator.stop_nr
         super().__init__(coordinator, line, stop_nr)
         self._feed = feed
-        self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"line_{line}_from_{stop_id}_{stop_nr}_vehicle_distance"
         self._attr_translation_key = "vehicle_distance"  # its icon is in icons.json
 
@@ -59,6 +58,12 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
     def _feed_changed(self) -> None:
         """The positions (or the time) changed: show them."""
         self.async_write_ha_state()
+
+    @property
+    def attribution(self) -> str:
+        """Credit the city and the snapshot used for the displayed distance."""
+        vehicle = self._shown()
+        return vehicle.attribution if vehicle else GPS_ATTRIBUTION
 
     def _walk(self) -> timedelta:
         """The time the user needs to walk to the stop (none when no walking time is set)."""

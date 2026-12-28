@@ -19,6 +19,7 @@
 
 #### 🔄 Zmieniono
 
+- **GPS autobusów i tramwajów.** Pozycje z mkuran.pl znów można powiązać z kursami w Transitous. Dotychczasowe ustawienia mapy i odległości pozostają bez zmian.
 - **Szczegóły kursu.** Przed startem karta pokazuje planową godzinę rozpoczęcia kursu, jeśli jest znana. Po starcie pokazuje potwierdzoną pozycję z godziną pomiaru albo informację o braku pozycji.
 - **Operator linii.** Gdy identyfikator zapisanego operatora nie pasuje już do kursów linii miejskiej, czujnik zgłasza błąd aktualizacji zamiast pustego rozkładu.
 
@@ -37,7 +38,7 @@
 
 #### ℹ️ Znane ograniczenia
 
-- **GPS konkretnego kursu.** Gdy Transitous i zbiorkom.live używają różnych identyfikatorów kursu, pozycja i odległość dla tego odjazdu są niedostępne. Pojazdy nadal widać na mapie linii.
+- **GPS konkretnego kursu.** Jeśli brakuje aktualnej pozycji lub nie da się jednoznacznie przypisać pojazdu do odjazdu, karta nie pokazuje jego odległości. Mapa linii nadal pokazuje pojazdy z aktualną pozycją.
 
 ### English
 
@@ -52,6 +53,7 @@
 
 #### 🔄 Changed
 
+- **Bus and tram GPS.** Positions from mkuran.pl can now be matched to Transitous trips again. Existing map and distance settings are preserved.
 - **Trip details.** Before a trip starts, the card shows its scheduled start time when known. Once the trip starts, it shows a confirmed position with its timestamp or indicates that no position is available.
 - **Line operator.** If the saved operator ID no longer matches a city line’s trips, the sensor reports an update error instead of showing an empty timetable.
 
@@ -70,7 +72,7 @@
 
 #### ℹ️ Known limitations
 
-- **GPS for individual trips.** When Transitous and zbiorkom.live use different trip IDs, the selected departure has no confirmed position or distance. Vehicles still appear on the line map.
+- **GPS for individual trips.** If the position is stale or no single vehicle matches a departure, the distance is unavailable. The line map still shows vehicles with recent positions.
 
 ## [2.0.1] - 2026-12-27
 
