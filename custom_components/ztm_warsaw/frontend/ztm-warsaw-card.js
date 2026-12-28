@@ -602,7 +602,10 @@ const styles = `
     .card-content[data-source] .fixed .ztm-entry { min-height:42px; }
     .tile[data-source] { position:relative; }
     .tile > .provider-link { position:absolute; bottom:1px; left:50%; transform:translateX(-50%); white-space:nowrap; }
-    .tile[data-source] .tile-button:not(.large) { padding-bottom:14px; }
+    .tile[data-source] .tile-button:not(.large) {
+      padding-block:0 15px; grid-template-rows:20px 18px; row-gap:0;
+    }
+    .tile[data-source] .tile-button:not(.large) :is(.tile-time,.ztm-direction) { line-height:1.05; }
     .tile[data-source] .tile-button.large {
       padding-block:4px 18px; grid-template-rows:25px minmax(0,1fr) 36px;
     }
@@ -1115,7 +1118,8 @@ function positionNotice(row, now, language, t) {
 function streetService(row, attrs) {
   const mode = attrs["Line, Transport Mode"];
   if (modeCodes.has(mode) && mode !== "TRAM") return false;
-  return !/_pl-(?:Polish-Trains|Warszawska-Kolej-Dojazdowa)_/.test(row.trip);
+  const rail = /(?:^|_)pl-(?:Polish-Trains|Warszawska-Kolej-Dojazdowa)_/;
+  return !rail.test(row.trip) && !rail.test(attrs["Stop, Transitous ID"]);
 }
 
 function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
@@ -1509,14 +1513,15 @@ class ZtmWarsawCard extends HTMLElement {
     const rows = visible.slice(0, limit);
     const next = upcoming.find(row => !row.cancelled && localDate(row.at) > today);
     const t = translate(this._hass);
-    const credited = upcoming.some(row => row.zbiorkom || (this.config.show_gps && mapPin(this._hass, row, now)?.backup));
-    this.#applyLayout(credited);
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
+    const credited = Array.from(this.views.values()).some(({row, gps}) =>
+      row?.zbiorkom || (gps && mapPin(this._hass, row, now)?.backup));
+    this.#applyLayout(credited || (!rows.length && next?.zbiorkom));
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });

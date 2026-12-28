@@ -66,12 +66,16 @@ The example shows the last **N01** today at **23:52**, followed by **00:22** tom
 
 ## Stops on a map
 
-Add a Home Assistant **Map** card with this source. It shows stop pins and any vehicles enabled on your lines.
+The Home Assistant **Map** card shows stop pins and any vehicles enabled on your lines. Keep the linked credit visible next to the map whenever it can show backup positions. The bundled departure card adds its own credit. See the [provider terms](https://github.com/solarssk/ztm_warsaw/blob/main/NOTICE.md) for other views.
 
 ```yaml
-type: map
-geo_location_sources:
-  - ztm_warsaw
+type: vertical-stack
+cards:
+  - type: map
+    geo_location_sources:
+      - ztm_warsaw
+  - type: markdown
+    content: "[Data: zbiorkom.live](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) · [mkuran.pl](https://mkuran.pl/gtfs/)"
 ```
 
 ## Automations

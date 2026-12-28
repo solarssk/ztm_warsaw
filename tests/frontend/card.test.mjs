@@ -1847,9 +1847,10 @@ test("seconds do not become false punctuality, including the next departure", as
 
 test("rail and metro keep live times without a misleading GPS outage", async t => {
   t.mock.method(Date, "now", () => now);
-  for (const [mode,trip] of [["SUBWAY","metro"],["SUBURBAN","train"],[undefined,"20260103_08:15_pl-Polish-Trains_a"]]) {
+  for (const [mode,trip] of [["SUBWAY","metro"],["SUBURBAN","train"],[undefined,"20260103_08:15_pl-Polish-Trains_a"], [undefined,undefined]]) {
     const data = {demo:sensor("S4", at(10), "09:30")};
     data.demo.attributes["Line, Transport Mode"] = mode;
+    if (!trip) data.demo.attributes["Stop, Transitous ID"] = "pl-Polish-Trains_test";
     const card = await tripCard(t, {}, data, [{trip, scheduled:at(10), estimated:at(10), headsign:"Test A"}]);
     card.content.children[0].dispatchEvent(new Event("click"));
     assert.match(card.dialog.text(), /On time/);

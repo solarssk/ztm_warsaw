@@ -50,7 +50,7 @@ Use the internal values in automations. Home Assistant translates the labels you
 
 Home Assistant shares each stop’s two-day timetable for an hour. When Transitous returns HTTP 429, searches, stop selection and boards respect the same waiting period. A valid cached timetable can still be used. Retry the search later if the service is unavailable. GPS has a separate limit.
 
-A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A response covers up to 20 departures at the stop across lines, so later rows may have scheduled times only.
+A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A Warsaw street board asks for 40 departures across lines, starting ten minutes in the past so that late trips can still appear. Other boards ask for 20. Later rows may have scheduled times only.
 
 Lines using GPS share a Warsaw vehicle position request to [mkuran.pl](https://mkuran.pl/gtfs/) every 30 seconds during normal operation. During an outage, two citywide requests to [Zbiorkom](https://zbiorkom.live/) supply positions and trip assignments. The map, card and distance sensor always use the same source. The integration respects each provider’s retry interval and returns to mkuran.pl on recovery. No full GTFS archive is downloaded.
 
@@ -65,6 +65,8 @@ Existing map and distance options continue to work after upgrading. A departure 
 [See supported networks, connectors and search restrictions](03-Data-Coverage.md).
 
 Search uses the stop or station text you enter. Home Assistant sends public stop coordinates as a search area and stop or station IDs to [Transitous and its providers](https://transitous.org/sources/). Geographic data includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+When Transitous lacks a bus or tram forecast, the separate [stop forecast request](03-Data-Coverage.md) sends Zbiorkom a small area around the public stop and its public ID. To avoid it, disable predictions on each card. GPS has its own controls.
 
 The shared position request contains no home location, selected stops or lines. The snapshot stays in memory. Home Assistant can retain entity history according to your Recorder settings.
 

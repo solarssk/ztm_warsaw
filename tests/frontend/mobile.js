@@ -132,7 +132,7 @@ async function exercise({width, size, dark, largeText}) {
   check(source?.offsetHeight && source.href === "https://zbiorkom.live/", "Missing source");
   const top = source.getBoundingClientRect().top;
   for (const item of [direction, clock, button.querySelector(".tile-meta")].filter(Boolean)) {
-    check(item.getBoundingClientRect().bottom <= top + 1, "Source overlaps " + item.className);
+    check(item.getBoundingClientRect().bottom <= top + 1, "Source overlaps " + item.className + " at " + item.getBoundingClientRect().bottom + ", credit at " + top);
   }
   return height;
 }
