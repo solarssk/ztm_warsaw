@@ -69,7 +69,8 @@ async def test_e2e_33_an_entry_of_one_stop_becomes_a_line_with_that_stop(env):
     after = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)}
     assert after == before, "the unique IDs and the entity IDs are the ones the user already uses"
     assert all(
-        e.config_subentry_id == stop.subentry_id for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)
+        e.config_subentry_id == (None if e.unique_id.startswith("pole_") else stop.subentry_id)
+        for e in er.async_entries_for_config_entry(env.entity_registry, old.entry_id)
     )
     assert env.state().state not in ("unknown", "unavailable")
     (device,) = dr.async_entries_for_config_entry(env.device_registry, old.entry_id)
@@ -105,7 +106,12 @@ async def test_e2e_33_the_stops_of_one_line_become_one_entry_and_other_lines_sta
         "line_525_7009_02",
         "line_525_7013_01",
     ]
-    assert not [e for e in er.async_entries_for_config_entry(env.entity_registry, lines["525"].entry_id) if not e.config_subentry_id]
+    for entity in er.async_entries_for_config_entry(env.entity_registry, lines["525"].entry_id):
+        if entity.unique_id.startswith("pole_"):
+            assert entity.config_subentry_id is None
+            assert entity.device_id is None
+        else:
+            assert entity.config_subentry_id in lines["525"].subentries
 
 
 async def test_e2e_33_what_the_user_set_survives(env):

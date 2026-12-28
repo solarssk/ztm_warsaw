@@ -51,3 +51,66 @@ async def test_e2e_48_reloading_the_line_that_hosts_the_pin_does_not_double_it(e
 async def test_e2e_48_a_line_sensor_has_no_position_of_its_own(env):
     await env.add_entry()
     assert "latitude" not in env.state().attributes
+
+
+async def test_custom_stop_survives_host_removal_and_restart(env):
+    """The registry record follows the physical stop, including user edits."""
+    from custom_components.ztm_warsaw.geo_location import LAYERS_KEY
+
+    first = await env.add_entry(line="525")
+    second = await env.add_entry(line="151")
+    manager = env.hass.config_entries
+    registry = env.entity_registry
+    (pin,) = _poles(env)
+    record = registry.async_get(pin.entity_id)
+    assert record is not None
+    assert record.has_entity_name
+    assert record.device_id is None
+    custom = "geo_location.my_stop"
+    registry.async_update_entity(pin.entity_id, new_entity_id=custom, name="Home stop", icon="mdi:star")
+    await env.settle()
+    await manager.async_remove(first.entry_id)
+    await env.settle()
+    (remaining,) = _poles(env)
+    assert remaining.entity_id == custom
+    assert remaining.attributes["Lines"] == "151"
+    assert registry.async_get(custom).config_entry_id == second.entry_id
+    assert await manager.async_unload(second.entry_id)
+    env.hass.data.pop(LAYERS_KEY)
+    assert await manager.async_setup(second.entry_id)
+    await env.settle()
+    (restored,) = _poles(env)
+    assert restored.entity_id == custom
+    assert restored.attributes["friendly_name"] == "Home stop"
+    assert restored.attributes["icon"] == "mdi:star"
+    assert registry.async_get(custom).id == record.id
+    await manager.async_remove(second.entry_id)
+    await env.settle()
+    assert registry.async_get(custom) is None
+    assert env.hass.states.get(custom) is None
+    assert not _poles(env)
+
+
+async def test_reversed_setup_order_reuses_the_original_marker(env):
+    """Simulate a cold map setup with a different line becoming the first host."""
+    from custom_components.ztm_warsaw.geo_location import LAYERS_KEY
+
+    first = await env.add_entry(line="151")
+    second = await env.add_entry(line="525")
+    (pin,) = _poles(env)
+    registry = env.entity_registry
+    original = registry.async_get(pin.entity_id)
+    manager = env.hass.config_entries
+    for entry in (second, first):
+        assert await manager.async_unload(entry.entry_id)
+        await env.settle()
+    env.hass.data.pop(LAYERS_KEY)
+    for entry in (second, first):
+        assert await manager.async_setup(entry.entry_id)
+        await env.settle()
+    (restored,) = _poles(env)
+    assert restored.entity_id == pin.entity_id
+    current = registry.async_get(restored.entity_id)
+    assert current.id == original.id
+    assert current.config_entry_id == second.entry_id
+    assert restored.attributes["Lines"] == "151, 525"

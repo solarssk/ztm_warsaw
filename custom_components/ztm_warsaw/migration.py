@@ -218,6 +218,10 @@ def _move_entities_and_devices(
         subentry_id = stops[member.entry_id]
         unit = units[member.entry_id]
         for entity in er.async_entries_for_config_entry(entity_registry, member.entry_id):
+            # Shared stop pins follow their host entry, never a line-specific device.
+            if entity.domain == "geo_location" and entity.unique_id.startswith("pole_"):
+                entity_registry.async_update_entity(entity.entity_id, config_entry_id=parent.entry_id, config_subentry_id=None)
+                continue
             device_id = new_devices.get(subentry_id)
             if device_id is None:
                 device = device_registry.async_get_or_create(

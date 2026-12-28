@@ -4,12 +4,19 @@
 
 ## [Unreleased]
 
+### Adopter action
+
+- **Własne karty mapy.** Jeśli karta wskazuje konkretny identyfikator znacznika przystanku, po aktualizacji sprawdź, czy nadal pasuje.
+- **Custom map cards.** If a card references a stop marker by entity ID, check that ID after upgrading.
+
 ### Polski
 
+- **Własna nazwa przystanku na mapie.** Nazwa i ikona znacznika zostają po usunięciu jednej z kilku linii na tym samym przystanku.
 - **Mniejsze zużycie pamięci.** Po wyszukaniu wielu przystanków Home Assistant automatycznie zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
 
 ### English
 
+- **Custom stop names on the map.** A stop marker keeps its name and icon when one of several lines serving the stop is removed.
 - **Lower memory use.** After a search across many stops, Home Assistant automatically frees the memory used by expired timetables.
 
 ## [2.0.1] - 2026-12-27

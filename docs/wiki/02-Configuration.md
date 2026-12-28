@@ -65,6 +65,14 @@ Both options start off on new lines. A 1.2 vehicle setting carries over to both.
 
 [Show a map](05-Examples.md#stops-on-a-map), [Check a missing vehicle](06-Troubleshooting.md#vehicle-distance-in-20)
 
+## Shared stop markers
+
+A stop has one map marker even when several lines or operators serve it. Open the marker’s entity settings to change its name or icon. A custom name replaces the automatic label. The **Lines** attribute still lists the lines serving the stop.
+
+Removing one line keeps the marker and its settings while another configured line still serves the stop. Removing the last line removes the marker. Sensors and calendars keep their existing IDs.
+
+Earlier versions had no registry record for stop markers. On the first upgrade, check any cards that reference a specific `geo_location` ID if the lines loaded in a different order. Maps using `geo_location_sources: [ztm_warsaw]` need no changes.
+
 ## Optional entities
 
 In the stop’s entity settings, enable any of these if needed.
