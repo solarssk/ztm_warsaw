@@ -279,7 +279,9 @@ async def _copy_store(hass: HomeAssistant, entry_id: str, subentry_id: str) -> N
             ]})
 
 
-async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit) -> Stop | None:
+async def async_stop_location(
+    hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit, *, persist: bool = True,
+) -> Stop | None:
     """Carry the last known public boarding place forward without calling either city host.
 
     Old numeric IDs have no inverse in Transitous. Keep the IDs for entity continuity
@@ -292,7 +294,7 @@ async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: Sto
         except TransitousError:
             return None
     cached = await Store[dict[str, Any]](hass, 1, store_key(unit.ref)).async_load()
-    return _restore_location(hass, entry, sub, unit, cached)
+    return _restore_location(hass, entry, sub if persist else None, unit, cached)
 
 
 def _restore_location(

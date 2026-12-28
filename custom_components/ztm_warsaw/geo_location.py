@@ -39,7 +39,8 @@ from .const import CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
 from .gps import GPSFeed, gps_feed
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
-from .entries import SUBENTRY_VEHICLES, runtimes, vehicles_id
+from .entries import SUBENTRY_VEHICLES, runtimes, stop_units, vehicles_id
+from .migration import async_stop_location
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
 from .vehicles import Vehicle, bearing_deg, distance_m
@@ -248,6 +249,41 @@ def _pole_id(stop: Stop) -> str:
     return f"pole_city_{stop.lat:.5f}_{stop.lon:.5f}_{stop.pole}"
 
 
+async def _configured_hosts(hass: HomeAssistant, host_id: str) -> dict[str, str]:
+    """Find hosts from stored configuration even when no coordinator has loaded."""
+    owners: dict[str, str] = {}
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.entry_id == host_id:
+            continue
+        for unit in stop_units(entry):
+            if stop := await async_stop_location(hass, entry, unit, persist=False):
+                owners.setdefault(_pole_id(stop), entry.entry_id)
+    return owners
+
+
+async def async_rehome_poles(hass: HomeAssistant, host_id: str, keep: set[str]) -> None:
+    """Transfer obsolete pins before HA clears the host, even if a sibling is awaiting setup."""
+    registry = er.async_get(hass)
+    pending = {
+        record.unique_id: record.entity_id
+        for record in er.async_entries_for_config_entry(registry, host_id)
+        if record.platform == DOMAIN and record.domain == "geo_location"
+        and record.unique_id.startswith("pole_") and record.unique_id not in keep
+    }
+    if not pending:
+        return
+
+    owners = await _configured_hosts(hass, host_id)
+    # Legacy storage reads may have yielded to another line taking ownership.
+    for record in er.async_entries_for_config_entry(registry, host_id):
+        if pending.get(record.unique_id) != record.entity_id:
+            continue
+        if owner := owners.get(record.unique_id):
+            registry.async_update_entity(record.entity_id, config_entry_id=owner, config_subentry_id=None)
+        else:
+            registry.async_remove(record.entity_id)
+
+
 @dataclass
 class _Place:
     """Keep the original stop attributes and the current host separate from registry identity."""
@@ -274,13 +310,6 @@ class MapLayers:
 
     def add_entry(self, entry: ZtmConfigEntry, adder: AddConfigEntryEntitiesCallback) -> None:
         """A line has loaded: its poles are on the map (if they are not already), and the map follows what its coordinators learn."""
-        # A subentry can disappear while the line stays. Ignore temporary loss of live metadata.
-        configured = {_pole_id(stop) for rt in runtimes(entry).values() if (stop := rt["client"].stop) is not None}
-        registry = er.async_get(self._hass)
-        for record in er.async_entries_for_config_entry(registry, entry.entry_id):
-            if (record.platform == DOMAIN and record.domain == "geo_location"
-                    and record.unique_id.startswith("pole_") and record.unique_id not in configured):
-                registry.async_remove(record.entity_id)
         self._entries[entry.entry_id] = entry
         self._adders[entry.entry_id] = adder
         self._unsubs[entry.entry_id] = [r["coordinator"].async_add_listener(self.refresh) for r in runtimes(entry).values()]
@@ -487,10 +516,11 @@ def _fleet_group(hass: HomeAssistant, entry: ZtmConfigEntry, line: str) -> str:
     return sid
 
 
-# Home Assistant awaits the platform's setup function, so it has to be a coroutine function although it awaits nothing.
-async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:  # NOSONAR
+async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     """Show stops and optionally the live vehicle layer."""
     layers: MapLayers = hass.data.setdefault(LAYERS_KEY, MapLayers(hass))
+    configured = {_pole_id(stop) for rt in runtimes(config_entry).values() if (stop := rt["client"].stop) is not None}
+    await async_rehome_poles(hass, config_entry.entry_id, configured)
     layers.add_entry(config_entry, async_add_entities)
     config_entry.async_on_unload(lambda: layers.drop_entry(config_entry.entry_id))
     if not config_entry.options.get(CONF_GPS_MAP) or not runtimes(config_entry):

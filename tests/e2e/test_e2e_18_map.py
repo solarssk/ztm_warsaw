@@ -1,6 +1,7 @@
 """Stop grouping, ownership transfer and cleanup with the native HA registry."""
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from custom_components.ztm_warsaw.utils import get_stop_badge
 
 pytestmark = pytest.mark.e2e
@@ -114,3 +115,61 @@ async def test_reversed_setup_order_reuses_the_original_marker(env):
     assert current.id == original.id
     assert current.config_entry_id == second.entry_id
     assert restored.attributes["Lines"] == "151, 525"
+
+
+@pytest.mark.parametrize("remove_line", [False, True])
+async def test_unloaded_line_inherits_shared_marker(env, remove_line):
+    """Preserve edits when the last remaining line cannot host a live pin yet."""
+    from custom_components.ztm_warsaw.migration import async_migrate_to_lines
+
+    manager = env.hass.config_entries
+    registry = env.entity_registry
+    host = await env.add_entry(line="151", setup=False)
+    other = await env.add_entry(line="525", setup=False)
+    await async_migrate_to_lines(env.hass)
+    assert await manager.async_setup(host.entry_id)
+    await env.settle()
+    if other.state is ConfigEntryState.NOT_LOADED:
+        assert await manager.async_setup(other.entry_id)
+        await env.settle()
+    (pin,) = _poles(env)
+    custom = "geo_location.my_transfer"
+    record = registry.async_update_entity(pin.entity_id, new_entity_id=custom, name="Transfer", icon="mdi:star")
+    await env.settle()
+    assert await manager.async_unload(other.entry_id)
+    await env.settle()
+    assert registry.async_get(custom).config_entry_id == host.entry_id
+    if remove_line:
+        await manager.async_remove(host.entry_id)
+    else:
+        (stop,) = host.subentries.values()
+        manager.async_remove_subentry(host, stop.subentry_id)
+    await env.settle()
+    inherited = registry.async_get(custom)
+    assert inherited is not None
+    assert inherited.config_entry_id == other.entry_id
+    assert inherited.config_subentry_id is None
+    assert await manager.async_setup(other.entry_id)
+    await env.settle()
+    (restored,) = _poles(env)
+    assert restored.entity_id == custom
+    assert registry.async_get(custom).id == record.id
+    assert restored.attributes["friendly_name"] == "Transfer"
+    assert restored.attributes["icon"] == "mdi:star"
+    await manager.async_remove(other.entry_id)
+    await env.settle()
+    assert registry.async_get(custom) is None
+
+
+async def test_unmapped_line_does_not_inherit_removed_marker(env):
+    """The same old pole number alone cannot confirm a physical match."""
+    from homeassistant.helpers.storage import Store
+    from custom_components.ztm_warsaw.coordinator import store_key
+
+    host = await env.add_entry(line="151")
+    (pin,) = _poles(env)
+    other = await env.add_entry(line="525", setup=False)
+    await Store(env.hass, 1, store_key(other.entry_id)).async_remove()
+    await env.hass.config_entries.async_remove(host.entry_id)
+    await env.settle()
+    assert env.entity_registry.async_get(pin.entity_id) is None
