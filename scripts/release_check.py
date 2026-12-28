@@ -101,12 +101,13 @@ def check(root: Path, tag: str | None) -> str:
     if not version.startswith("1."):
         return bilingual_notes(root, changelog, version)
 
-    section = "Unreleased" if BETA_VERSION.fullmatch(version) else version
-    notes = extract_section(changelog, section)
+    notes = extract_section(changelog, version)
+    if not notes and BETA_VERSION.fullmatch(version):
+        notes = extract_section(changelog, "Unreleased")
     if not notes:
         raise ReleaseCheckError(
             "CHANGELOG.md has no section with real content for the manifest.json version "
-            "(a beta uses [Unreleased]). Move the Unreleased notes under the version heading."
+            "(a legacy beta can use [Unreleased]). Move the Unreleased notes under the version heading."
         )
     if notes.startswith("### Polski\n"):
         return _render_notes(root, notes, version)

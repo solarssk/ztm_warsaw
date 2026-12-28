@@ -1,0 +1,78 @@
+name: Align historical release descriptions
+
+# One-time migration. Only adding the reviewed list on main triggers writes.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/archive-2026.sha256']
+
+permissions: {}
+
+jobs:
+  archive:
+    name: Update historical release descriptions
+    if: github.repository == 'solarssk/ztm_warsaw' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate all descriptions before updating any release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import subprocess
+          import time
+          from pathlib import Path
+          from scripts.release_check import bilingual_notes
+
+          def api(path, body=None):
+              """Only send a body field to the existing release ID."""
+              command = ["gh", "api", "repos/solarssk/ztm_warsaw/releases" + path]
+              if body is not None:
+                  command.extend(["--method", "PATCH", "--raw-field", "body=" + body])
+              return json.loads(subprocess.check_output(command))
+
+          def description(release):
+              """Ignore GitHub's newline conversion."""
+              return (release["body"] or "").replace("\r\n", "\n").strip()
+
+          root = Path(".")
+          manifest = Path("docs/releases/archive-2026.sha256")
+          if not manifest.exists():
+              raise SystemExit(0)
+          text = Path("CHANGELOG.md").read_text()
+          releases = {str(r["id"]): r for r in api("?per_page=100")}
+          pending = {}
+          for line in manifest.read_text().splitlines():
+              tag, key, digest = line.split()
+              current = releases[key]
+              if current["tag_name"] != tag or current["draft"] or tag == "v2.0.2":
+                  raise SystemExit(f"Unexpected release for {tag}")
+              version = tag.removeprefix("v").lstrip(".")
+              notes = bilingual_notes(root, text, version)
+              old = description(current)
+              if old != notes and hashlib.sha256(old.encode()).hexdigest() != digest:
+                  raise SystemExit(f"Description changed on GitHub for {tag}")
+              pending[key] = (tag, old, notes)
+          if len(pending) != 38:
+              raise SystemExit("Expected 38 distinct releases")
+          for key, (tag, old, notes) in pending.items():
+              print(tag, len(notes), "characters")
+              if old == notes:
+                  continue
+              path = "/" + key
+              latest = api(path)
+              if latest["tag_name"] != tag or latest["draft"] or description(latest) != old:
+                  raise SystemExit(f"Concurrent edit for {tag}")
+              api(path, notes)
+              if description(api(path)) != notes:
+                  raise SystemExit(f"Verification failed for {tag}")
+              time.sleep(1)
+          PY
