@@ -59,9 +59,11 @@ def test_upstream_comparison_detects_moved_and_missing_rules():
     rows = [f'Rule("{rule}", ScaledQualityScaleTiers.{tier.upper()}, validator)' for tier in RULES for rule in RULES[tier]]
     source = "ALL_RULES = [" + ",\n".join(rows) + "]"
     verify_core(source)
+    moved = source.replace("BRONZE", "GOLD", 1)
+    renamed = source.replace("action-setup", "new-check")
     with pytest.raises(ValueError, match="action-setup"):
-        verify_core(source.replace("BRONZE", "GOLD", 1))
+        verify_core(moved)
     with pytest.raises(ValueError, match="new-check"):
-        verify_core(source.replace("action-setup", "new-check"))
+        verify_core(renamed)
     with pytest.raises(ValueError, match="ALL_RULES"):
         verify_core("OTHER = []")
