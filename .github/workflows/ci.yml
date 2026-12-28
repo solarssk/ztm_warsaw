@@ -111,6 +111,12 @@ jobs:
           python -m pip install --no-deps --only-binary=:all: --require-hashes \
             -r tests/frontend/requirements.txt --target "$RUNNER_TEMP/lovelace"
           node tests/frontend/lovelace.mjs "$RUNNER_TEMP/lovelace/hass_frontend"
+      - name: Check phone and tablet layouts in Chromium and WebKit
+        run: |
+          set -euo pipefail
+          npm ci --prefix tests/frontend --ignore-scripts --no-audit --no-fund
+          node tests/frontend/node_modules/playwright-core/cli.js install --with-deps webkit
+          node tests/frontend/lovelace.mjs "$RUNNER_TEMP/lovelace/hass_frontend" --mobile
       # pytest-socket (part of the plugin) blocks real network access, so the suite
       # cannot reach Transitous or zbiorkom.live.
       - name: pytest

@@ -25,10 +25,11 @@ if (!chunks.length) throw new Error("No native Lovelace chunks");
 const loader = bundle.replace(boot, "globalThis.loadPanel = async () => { await Promise.all(" +
   JSON.stringify(chunks) + ".map(id => r.e(id))); await r(" + entry[1] + "); };");
 
+const mobile = process.argv[3] === "--mobile";
 const files = new Map([
   ["/panel.js", loader],
   ["/card.js", readFileSync("custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js")],
-  ["/smoke.js", readFileSync("tests/frontend/smoke.js")],
+  ["/smoke.js", mobile ? readFileSync("tests/frontend/mobile.js") : readFileSync("tests/frontend/smoke.js")],
 ]);
 // Only names enumerated from the pinned frontend can reach the filesystem.
 // Keep the bytes lazy since Lovelace needs only a fraction of the chunks.
@@ -49,7 +50,6 @@ for (const dir of readdirSync(locales, { withFileTypes: true })) {
   }
 }
 
-const profile = mkdtempSync(join(tmpdir(), "lovelace-"));
 let resolve, reject;
 const done = new Promise((ok, fail) => { resolve = ok; reject = fail; });
 const server = createServer((req, res) => {
@@ -68,7 +68,7 @@ const server = createServer((req, res) => {
   if (path === "/") {
     res.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
     res.setHeader("Content-Type", "text/html");
-    res.end('<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><script type="module" src="/smoke.js"></script>');
+    res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><script type="module" src="/smoke.js"></script>');
     return;
   }
   if (files.has(path)) {
@@ -92,23 +92,38 @@ const server = createServer((req, res) => {
 
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
-const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
-  "--headless", "--no-first-run", "--disable-background-networking", "--disable-dev-shm-usage",
-  "--user-data-dir=" + profile, "http://127.0.0.1:" + server.address().port + "/",
-], { stdio: "inherit" });
-chrome.once("error", reject);
-chrome.once("exit", code => reject(new Error("Chrome exited early: " + code)));
-const timeout = setTimeout(() => reject(new Error("Lovelace did not finish in 45 s")), 45000);
+const origin = "http://127.0.0.1:" + server.address().port;
+
+async function chromeSmoke() {
+  const profile = mkdtempSync(join(tmpdir(), "lovelace-"));
+  const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+    "--headless", "--no-first-run", "--disable-background-networking", "--disable-dev-shm-usage",
+    "--user-data-dir=" + profile, origin + "/",
+  ], { stdio: "inherit" });
+  chrome.once("error", reject);
+  chrome.once("exit", code => reject(new Error("Chrome exited early: " + code)));
+  const timeout = setTimeout(() => reject(new Error("Lovelace did not finish in 45 s")), 45000);
+  try {
+    await done;
+    console.log("Native Lovelace rendered the board and editor in Chrome.");
+  } finally {
+    clearTimeout(timeout);
+    const closed = once(chrome, "close");
+    if (chrome.kill()) await closed;
+    // A Chrome helper can finish writing after the parent exits. Retry the whole
+    // profile asynchronously and still fail the job if cleanup never succeeds.
+    await rm(profile, { recursive:true, force:true, maxRetries:7, retryDelay:200 });
+  }
+}
+
 try {
-  await done;
-  console.log("Native Lovelace rendered the board and editor in Chrome.");
+  if (mobile) {
+    const { runMobile } = await import("./mobile.mjs");
+    await Promise.race([runMobile(origin), done]);
+  } else {
+    await chromeSmoke();
+  }
 } finally {
-  clearTimeout(timeout);
   server.close();
   server.closeAllConnections();
-  const closed = once(chrome, "close");
-  if (chrome.kill()) await closed;
-  // A Chrome helper can finish writing after the parent exits. Retry the whole
-  // profile asynchronously and still fail the job if cleanup never succeeds.
-  await rm(profile, { recursive:true, force:true, maxRetries:7, retryDelay:200 });
 }
