@@ -649,8 +649,9 @@ async def test_metro_interchange_scopes_picker_and_live_board(monkeypatch, code,
 
 
 def test_missing_metro_platform_is_not_no_service():
+    payload = {"stopTimes": [_row("pl-Warszawa_test")]}
     with pytest.raises(api.TransitousError, match="platform code"):
-        api.parse_board({"stopTimes": [_row("pl-Warszawa_test")]}, "pl-Warszawa_test", station=True)
+        api.parse_board(payload, "pl-Warszawa_test", station=True)
 
 
 async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
@@ -673,8 +674,9 @@ async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
 async def test_oversize_retries_are_bounded(monkeypatch, seconds, calls):
     fetch = AsyncMock(side_effect=api._ResponseTooLarge())
     monkeypatch.setattr(api, "_request", fetch)
+    end = NOW + timedelta(seconds=seconds)
     with pytest.raises(api._ResponseTooLarge):
-        await api.async_schedule(None, "pole", False, NOW, NOW + timedelta(seconds=seconds))
+        await api.async_schedule(None, "pole", False, NOW, end)
     assert fetch.await_count == calls
 
 

@@ -30,6 +30,25 @@ const files = new Map([
   ["/card.js", readFileSync("custom_components/ztm_warsaw/frontend/ztm-warsaw-card.js")],
   ["/smoke.js", readFileSync("tests/frontend/smoke.js")],
 ]);
+// Only names enumerated from the pinned frontend can reach the filesystem.
+// Keep the bytes lazy since Lovelace needs only a fraction of the chunks.
+const assets = new Map();
+function indexAssets(directory, prefix, pattern, type) {
+  for (const file of readdirSync(directory, { withFileTypes: true })) {
+    if (!file.isFile() || !pattern.test(file.name)) continue;
+    const filename = join(directory, file.name);
+    assets.set(prefix + file.name, { type, read: () => readFileSync(filename) });
+  }
+}
+indexAssets(latest, "/", /^[a-z0-9_-]+\.[a-f0-9]+\.js$/, "application/javascript");
+indexAssets(join(root, "static", "mdi"), "/static/mdi/", /^[a-f0-9]+\.json$/, "application/json");
+const locales = join(root, "static", "locale-data");
+for (const dir of readdirSync(locales, { withFileTypes: true })) {
+  if (dir.isDirectory() && /^intl-[a-z]+$/.test(dir.name)) {
+    indexAssets(join(locales, dir.name), "/static/locale-data/" + dir.name + "/", /^en\.json$/, "application/json");
+  }
+}
+
 const profile = mkdtempSync(join(tmpdir(), "lovelace-"));
 let resolve, reject;
 const done = new Promise((ok, fail) => { resolve = ok; reject = fail; });
@@ -57,15 +76,11 @@ const server = createServer((req, res) => {
     res.end(files.get(path));
     return;
   }
+  const asset = assets.get(path);
   try {
-    if (/^\/[a-z0-9_-]+\.[a-f0-9]+\.js$/.test(path)) {
-      res.setHeader("Content-Type", "application/javascript");
-      res.end(readFileSync(join(latest, path)));
-      return;
-    }
-    if (/^\/static\/(mdi\/[a-f0-9]+|locale-data\/intl-[a-z]+\/en)\.json$/.test(path)) {
-      res.setHeader("Content-Type", "application/json");
-      res.end(readFileSync(join(root, path)));
+    if (asset) {
+      res.setHeader("Content-Type", asset.type);
+      res.end(asset.read());
       return;
     }
   } catch {
