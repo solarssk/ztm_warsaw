@@ -8,127 +8,231 @@
 
 ### Polski
 
-Po zmianie formatu danych w Transitous rozkłady zapisanych przystanków znów się wczytują bez ponownej konfiguracji. Przystanek można wyszukać po nazwie lub pełnym numerze słupka, np. `1146/03`.
+#### Przy aktualizacji
 
-- 📌 **Własne karty mapy.** Jeśli karta odwołuje się do znacznika przystanku po identyfikatorze encji, po aktualizacji sprawdź ten identyfikator. Usunięcie jednej z kilku linii nie zmienia już nazwy ani ikony wspólnego znacznika.
-- 🗺️ **Mapa linii.** W szczegółach odjazdu można zobaczyć pojazdy linii w obu kierunkach. Gdy brakuje pozycji GPS, widać planową godzinę rozpoczęcia kursu.
-- 📍 **Pozycja pojazdu.** Gdy rozkład i GPS używają różnych identyfikatorów kursu, pojazdy widać na mapie linii, ale przy konkretnym odjeździe brakuje pozycji i odległości.
-- 🚇 **Metro.** Na Świętokrzyskiej po wybraniu A14 widać tylko M1, a po wybraniu C11 tylko M2. Duże rozkłady wczytują się teraz w mniejszych częściach, jeśli przekroczą limit rozmiaru.
-- 🗓️ **Zapisane rozkłady.** Zmiana identyfikatora operatora linii miejskiej powoduje błąd aktualizacji zamiast pustego rozkładu. Home Assistant zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
+- **Własne karty mapy.** Jeśli karta wskazuje znacznik przystanku po identyfikatorze encji, sprawdź, czy identyfikator nadal się zgadza.
+
+#### Dodano
+
+- **Mapa całej linii.** W szczegółach odjazdu można wyświetlić pojazdy z aktualną pozycją GPS w obu kierunkach.
+- **Wyszukiwanie po numerze.** Wpisanie pełnego numeru, np. `1146/03`, pozwala wybrać konkretny słupek.
+
+#### Zmieniono
+
+- **Szczegóły kursu.** Przed startem karta pokazuje planową godzinę rozpoczęcia kursu, jeśli jest znana. Po starcie pokazuje potwierdzoną pozycję z godziną pomiaru albo informację o braku pozycji.
+- **Operator linii.** Gdy identyfikator zapisanego operatora nie pasuje już do kursów linii miejskiej, czujnik zgłasza błąd aktualizacji zamiast pustego rozkładu.
+
+#### Naprawiono
+
+- **Zapisane przystanki.** Po zmianie formatu danych w Transitous rozkłady znów się wczytują bez ponownego dodawania przystanków.
+- **Wyszukiwanie po nazwie.** Po wyborze przystanku znów widać dostępne słupki i perony metra.
+- **Metro Świętokrzyska.** Wybór A14 pokazuje odjazdy M1, a C11 odjazdy M2. Każda lista obejmuje oba kierunki.
+- **Duże rozkłady.** Zapytania o metro pomijają pobliskie przystanki uliczne. Jeśli rozkład przekracza limit rozmiaru, integracja pobiera go w dwóch częściach i zapisuje dopiero po otrzymaniu obu.
+- **Wspólne znaczniki.** Usunięcie jednej z kilku linii na przystanku nie zmienia już identyfikatora, własnej nazwy ani ikony wspólnego znacznika.
+- **Zużycie pamięci.** Home Assistant zwalnia pamięć po nieudanych wyszukiwaniach i usuwa nieaktualne rozkłady również po zamknięciu pulpitu.
+
+#### Bezpieczeństwo
+
+- **Testy kart.** Serwer testowy Lovelace udostępnia tylko pliki z listy utworzonej przy starcie. Zmiana dotyczy wyłącznie testów.
+
+#### Znane ograniczenia
+
+- **GPS konkretnego kursu.** Gdy Transitous i zbiorkom.live używają różnych identyfikatorów kursu, pozycja i odległość dla tego odjazdu są niedostępne. Pojazdy nadal widać na mapie linii.
 
 ### English
 
-Saved timetables load again after a change to the Transitous data format. There’s no need to add stops again. Search by stop name or the full boarding point number, such as `1146/03`.
+#### Adopter action
 
-- 📌 **Custom map cards.** If your card uses a stop marker’s entity ID, check that ID after updating. Removing one of several lines at a stop now preserves the shared marker’s name and icon.
-- 🗺️ **Line map.** Open a departure to see vehicles in both directions. When GPS is unavailable, the details show the scheduled start of the trip.
-- 📍 **Vehicle location.** When the timetable and GPS use different trip IDs, vehicles still appear on the line map, but the selected departure has no position or distance.
-- 🚇 **Metro.** At Świętokrzyska, choosing A14 shows only M1 and choosing C11 shows only M2. Timetables that exceed the size limit now load in smaller parts.
-- 🗓️ **Saved timetables.** A change to a city line’s operator ID triggers an update error instead of showing an empty timetable. Home Assistant frees the memory used by expired timetables.
+- **Custom map cards.** If a card references a stop marker by entity ID, check that the ID still matches after updating.
+
+#### Added
+
+- **Line map.** Open a departure to see vehicles with recent GPS positions in both directions.
+- **Search by number.** Enter the full boarding point number, such as `1146/03`, to select a specific stop pole.
+
+#### Changed
+
+- **Trip details.** Before a trip starts, the card shows its scheduled start time when known. Once the trip starts, it shows a confirmed position with its timestamp or indicates that no position is available.
+- **Line operator.** If the saved operator ID no longer matches a city line’s trips, the sensor reports an update error instead of showing an empty timetable.
+
+#### Fixed
+
+- **Saved stops.** Timetables load again after the Transitous data format change without having to add stops again.
+- **Search by name.** Selecting a stop once again lists its boarding points and metro platforms.
+- **Świętokrzyska metro station.** Selecting A14 shows M1 departures and C11 shows M2 departures. Each list covers both directions.
+- **Large timetables.** Metro requests exclude nearby street stops. If a timetable exceeds the size limit, the integration fetches it in two parts and saves it only after both arrive.
+- **Shared markers.** Removing one of several lines at a stop now preserves the shared marker’s entity ID, custom name and icon.
+- **Memory use.** Home Assistant frees memory after unsuccessful searches and clears expired timetables even after the dashboard closes.
+
+#### Security
+
+- **Card tests.** The Lovelace test server serves only files listed at startup. This change affects tests only.
+
+#### Known limitations
+
+- **GPS for individual trips.** When Transitous and zbiorkom.live use different trip IDs, the selected departure has no confirmed position or distance. Vehicles still appear on the line map.
 
 ## [2.0.1] - 2026-12-27
 
 ### Polski
 
-Po aktualizacji do 2.0 na części przystanków mogło zabraknąć odjazdów. Teraz Home Assistant podpowiada, jak je przywrócić.
+#### Zmieniono
 
-- 🛠️ **Przywracanie odjazdów.** Jeśli brakuje lokalizacji przystanku, w sekcji Naprawy pojawia się instrukcja ponownego wyboru przystanku.
-- 🕒 **Przerwa w wyszukiwaniu.** Po przekroczeniu limitu zapytań wyszukiwanie przystanków zostaje wstrzymane na czas wskazany przez Transitous.
+- **Przerwa w wyszukiwaniu.** Po przekroczeniu limitu zapytań wyszukiwanie przystanków zostaje wstrzymane na czas wskazany przez Transitous.
+
+#### Naprawiono
+
+- **Przywracanie odjazdów.** Jeśli brakuje lokalizacji przystanku, w sekcji Naprawy pojawia się instrukcja ponownego wyboru przystanku.
 
 ### English
 
-Departures could disappear from some stops after the upgrade to 2.0. Home Assistant now explains how to restore them.
+#### Changed
 
-- 🛠️ **Restoring departures.** If a stop has no location, Repairs shows how to select the stop again.
-- 🕒 **Stop searches pause automatically.** When Transitous limits requests, Home Assistant waits as long as the service recommends before searching again.
+- **Stop searches pause automatically.** When Transitous limits requests, Home Assistant waits as long as the service recommends before searching again.
+
+#### Fixed
+
+- **Restoring departures.** If a stop has no location, Repairs shows how to select the stop again.
 
 ## [2.0.0] - 2026-12-27
 
 ### Polski
 
-- **Przeniosłem rozkłady do Transitous.** Integracja działa bez klucza miejskiego API i pobierania plików GTFS. Obejmuje też połączenia KM i WKD w aglomeracji warszawskiej.
-- **Zachowałem identyfikatory encji z 1.2.1.** Jeśli nie uda się dopasować przystanku, wybierz go ponownie w ustawieniach linii.
-- **Dodałem tablicę odjazdów i kafelki** z edytorem w Home Assistant. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
-- **Dodałem pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
+#### Dodano
+
+- **Tablica odjazdów i kafelki.** Karty można skonfigurować w edytorze Home Assistanta. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
+- **Pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
+
+#### Zmieniono
+
+- **Rozkłady z Transitous.** Integracja działa bez klucza miejskiego API i pobierania plików GTFS. Obejmuje też połączenia KM i WKD w aglomeracji warszawskiej.
+- **Identyfikatory encji z 1.2.1 pozostają bez zmian.** Jeśli nie uda się dopasować przystanku, wybierz go ponownie w ustawieniach linii.
 
 ### English
 
-- **I moved timetables to Transitous.** The integration works without a city API key or GTFS downloads. It also covers KM and WKD services in the Warsaw area.
-- **I kept entity IDs from 1.2.1.** If a stop cannot be matched, select it again in the line settings.
-- **I added a departure board and tiles** with a visual editor in Home Assistant. Trip details show later departures, predictions and confirmed wheelchair access.
-- **I added GPS positions from zbiorkom.live.** You can enable the map and vehicle distance separately for each line.
+#### Added
+
+- **Departure board and tiles.** Configure both in the Home Assistant visual editor. Trip details show later departures, predictions and confirmed wheelchair access.
+- **GPS positions from zbiorkom.live.** You can enable the map and vehicle distance separately for each line.
+
+#### Changed
+
+- **Timetables from Transitous.** The integration works without a city API key or GTFS downloads. It also covers KM and WKD services in the Warsaw area.
+- **Entity IDs from 1.2.1 stay the same.** If a stop cannot be matched, select it again in the line settings.
 
 ## [2.0.0b6] - 2026-12-26
 
 ### Polski
 
-- **Usunąłem dwa ostrzeżenia** pojawiające się przy starcie Home Assistanta podczas grupowania pojazdów. Ustawienia linii pozostają bez zmian.
+#### Naprawiono
+
+- **Start Home Assistanta.** Grupowanie pojazdów nie powoduje już dwóch ostrzeżeń. Ustawienia linii pozostają bez zmian.
 
 ### English
 
-- **I fixed two startup warnings** that Home Assistant logged when grouping vehicles. Your line settings stay the same.
+#### Fixed
+
+- **Startup warnings.** Home Assistant no longer logs two warnings when grouping vehicles. Your line settings stay the same.
 
 ## [2.0.0b5] - 2026-12-26
 
 ### Polski
 
+#### Dodano
+
 - **Każda linia z włączoną mapą** ma osobną grupę pojazdów. Możesz wyłączyć pinezki i nadal mierzyć odległość.
+- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
+
+#### Zmieniono
+
 - **Pinezka pojazdu** pokazuje numer taborowy i znany kierunek. Jeśli dostawca potwierdzi przydział brygady, jej numer zastąpi numer taborowy.
 - **Wyszukiwanie przystanków** obejmuje aglomerację warszawską, a na wspólnych stacjach kolejowych znajdziesz SKM i KM. Zapisane przystanki zachowują identyfikatory.
-- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
 
 ### English
 
+#### Added
+
 - **Each line with map pins** has its own vehicle group. You can turn off pins and keep distance tracking on.
+- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
+
+#### Changed
+
 - **Vehicle pins** show the fleet number and the destination when known. A confirmed brigade number replaces the fleet number.
 - **Stop search** covers the Warsaw metropolitan area and offers SKM and KM at shared mainline stations. Saved stops keep their IDs.
-- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
 
 ## [2.0.0b4] - 2026-12-25
 
 ### Polski
 
-- **Rozszerzyłem testy** kart, czujników i obsługi dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
+#### Zmieniono
+
+- **Testy kart i czujników.** Dodatkowe testy obejmują też dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
 
 ### English
 
-- **I expanded tests** for cards, sensors and days without departures. Card layouts and settings stay the same.
+#### Changed
+
+- **Card and sensor tests.** Additional tests cover days without departures. Card layouts and settings stay the same.
 
 ## [2.0.0b3] - 2026-12-25
 
 ### Polski
 
+#### Dodano
+
 - **Wybierz przewoźnika**, gdy kilku operatorów używa tego samego numeru linii na przystanku. Jeśli po aktualizacji przystanek jest niedostępny, wyszukaj go ponownie w ustawieniach.
+
+#### Naprawiono
+
 - **Status linii** pozostaje widoczny, nawet gdy brakuje części danych przewoźnika.
 
 ### English
 
+#### Added
+
 - **Choose the operator** when several operators use the same line number at a stop. If a stop becomes unavailable after upgrading, search for it again in its settings.
+
+#### Fixed
+
 - **Service status** stays visible when some operator details are missing.
 
 ## [2.0.0b2] - 2026-12-25
 
 ### Polski
 
+#### Dodano
+
 - **Symbol wózka** pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
-- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Usunąłem puste pola po miejskim API.
+
+#### Zmieniono
+
+- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Puste pola po miejskim API zniknęły.
 - **W Marketplace** znajdziesz integrację w kategorii transportu publicznego.
 
 ### English
 
+#### Added
+
 - **The wheelchair symbol** appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
-- **Departure attributes** show the operator, transport mode and route ID when available. I removed empty fields from the former city API.
+
+#### Changed
+
+- **Departure attributes** show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
 - **In Marketplace**, find the integration under Public transport.
 
 ## [2.0.0b1] - 2026-12-25
 
 ### Polski
 
+#### Dodano
+
 - **Transitous** dostarcza rozkłady i prognozy bez klucza miejskiego API. Możesz wyszukać również połączenia SKM, KM i WKD.
 - **W edytorze pulpitu** wybierz tablicę odjazdów lub kafelek. Dotknij odjazdu, żeby zobaczyć kolejne kursy i mapę, jeśli pojazd ma potwierdzoną pozycję.
 - **Mapa i odległość do pojazdu** działają niezależnie dla każdej linii. Pozycje pochodzą ze zbiorkom.live, bez pobierania pełnego rozkładu GTFS.
 
 ### English
+
+#### Added
 
 - **Transitous** provides timetables and predictions without a city API key. You can also search for SKM, KM and WKD services.
 - **In the dashboard editor**, choose a departure board or tile. Tap a departure to see later trips and a map when the vehicle position is confirmed.

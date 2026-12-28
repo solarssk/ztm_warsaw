@@ -142,63 +142,73 @@ def _lists(text: str) -> tuple[list[str], list[str]]:
     return polish, english
 
 
-CHANGE = re.compile(r"- ([\U0001F300-\U0001FAFF\u2600-\u27BF]\uFE0F?) \*\*[^*]+\*\*.*")
+CATEGORIES = (
+    ("Przy aktualizacji", "Adopter action"),
+    ("Dodano", "Added"),
+    ("Zmieniono", "Changed"),
+    ("Wycofywane", "Deprecated"),
+    ("Usunięto", "Removed"),
+    ("Naprawiono", "Fixed"),
+    ("Bezpieczeństwo", "Security"),
+    ("Znane ograniczenia", "Known limitations"),
+)
+ENTRY = re.compile(r"- \*\*[^*]{2,70}\*\*.*\S")
 
 
-def _story(lines: list[str]) -> tuple[str, list[str], list[str]]:
-    """Require a short opening and a compact list of illustrated benefits."""
-    intro, *items = lines or [""]
-    if not intro or intro.startswith(("-", "#", "* ", "+ ")) or len(intro) > 240:
-        raise ReleaseCheckError("Open each language with a short message for the reader.")
-    if not 1 <= len(items) <= 5:
-        raise ReleaseCheckError("Provide one to five changes after each introduction.")
-    icons = []
-    for item in items:
-        match = CHANGE.fullmatch(item)
-        if not match or len(item) > 240:
-            raise ReleaseCheckError("Use a topic emoji and a bold title for each short change.")
-        icons.append(match[1])
-    return intro, items, icons
+def _groups(lines: list[str], language: int) -> dict[int, list[str]]:
+    """Keep Markdown bullets in source order and reject empty, repeated or unknown sections."""
+    headings = {f"#### {pair[language]}": index for index, pair in enumerate(CATEGORIES)}
+    groups: dict[int, list[str]] = {}
+    current = -1
+    for line in lines:
+        if line in headings:
+            if headings[line] <= current:
+                raise ReleaseCheckError("Use each category once in the documented order.")
+            current = headings[line]
+            groups[current] = []
+        elif current < 0 or len(line) > 240 or not ENTRY.fullmatch(line):
+            raise ReleaseCheckError("Use a category and a short bullet with a bold title for each change.")
+        else:
+            groups[current].append(line)
+    if not groups or not all(groups.values()):
+        raise ReleaseCheckError("Omit empty categories and provide at least one change.")
+    return groups
 
 
-def _render_stories(version: str, polish: list[str], english: list[str]) -> str:
-    """Build the public body for both GitHub release paths, with links pinned to the tag."""
-    pl_intro, pl_items, pl_icons = _story(polish)
-    en_intro, en_items, en_icons = _story(english)
-    if pl_icons != en_icons:
-        raise ReleaseCheckError("Match each change and its emoji in Polish and English.")
-    base = f"https://github.com/solarssk/ztm_warsaw/blob/v{version}"
-    title = f"ZTM Warsaw {version}"
-    if BETA_VERSION.fullmatch(version):
-        pl_title, en_title = f"{title} do testów 🧪", f"{title} is ready to test 🧪"
-    elif version.endswith(".0.0"):
-        pl_title, en_title = f"Jest już {title}! 🎉", f"{title} is here! 🎉"
-    else:
-        pl_title = en_title = f"{title} 🚏"
-    return "\n".join([
-        f"## 🇵🇱 {pl_title}", "", pl_intro, "", *pl_items, "",
-        f"[📖 Instrukcja]({base}/README.pl.md)", "", "---", "",
-        f"## 🇬🇧 {en_title}", "", en_intro, "", *en_items, "",
-        f"[📖 Setup guide]({base}/README.md)",
-    ])
+def _render_language(groups: dict[int, list[str]], language: int) -> str:
+    """Preserve every category and entry from the changelog in the GitHub release."""
+    return "\n\n".join(
+        f"#### {CATEGORIES[key][language]}\n\n" + "\n".join(items)
+        for key, items in groups.items()
+    )
 
 
-def bilingual_notes(root: Path, changelog: str, version: str) -> str:
-    """Format only this tag's changes, keeping shared upgrade advice separate."""
-    section = extract_section(changelog, version)
-    if version.split("b")[0] != "2.0.0":
-        polish, english = _languages(section)
-        check_voice(" ".join(polish), " ".join(english))
-        return _render_stories(version, polish, english)
-    polish, english = _lists(section)
+def _upgrade_steps(root: Path) -> tuple[list[str], list[str]]:
+    """Keep the original rollback instructions available for 2.0.0 and its betas."""
     try:
         guide = (root / INTRO_DIR / "upgrade-2.0.md").read_text(encoding="utf-8")
     except OSError as err:
         raise ReleaseCheckError("Missing 2.0 upgrade instructions.") from err
-    pl_steps, en_steps = _lists(guide)
-    polish.extend(pl_steps)
-    english.extend(en_steps)
-    return "\n".join(["### Polski", "", *polish, "", "### English", "", *english])
+    return _lists(guide)
+
+
+def bilingual_notes(root: Path, changelog: str, version: str) -> str:
+    """Check the same bilingual Markdown for pending changes, betas and stable releases."""
+    polish, english = _languages(extract_section(changelog, version))
+    check_voice(" ".join(polish), " ".join(english))
+    pl = _groups(polish, 0)
+    en = _groups(english, 1)
+    if pl.keys() != en.keys() or any(len(pl[key]) != len(en[key]) for key in pl):
+        raise ReleaseCheckError("Match the categories and number of changes in both languages.")
+    if version.split("b")[0] == "2.0.0":
+        pl_steps, en_steps = _upgrade_steps(root)
+        pl = {0: pl_steps + pl.pop(0, []), **pl}
+        en = {0: en_steps + en.pop(0, []), **en}
+    base = f"https://github.com/solarssk/ztm_warsaw/blob/v{version}"
+    return "\n\n".join([
+        "### Polski", _render_language(pl, 0), f"[Instrukcja]({base}/README.pl.md)",
+        "---", "### English", _render_language(en, 1), f"[Setup guide]({base}/README.md)",
+    ])
 
 
 def _with_intro(root: Path, version: str, notes: str) -> str:
