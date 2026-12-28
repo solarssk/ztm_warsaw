@@ -159,6 +159,7 @@ async def test_removing_the_last_stop_keeps_the_line(hass, enable_custom_integra
         hass.config_entries.async_remove_subentry(entry, stop.subentry_id)
         await hass.async_block_till_done()
     assert not entry.subentries
+    assert er.async_get(hass).async_get_entity_id("geo_location", DOMAIN, "pole_city_52.23000_21.01000_01") is None
     assert await integration.async_remove_config_entry_device(hass, entry, device)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -270,6 +271,11 @@ async def test_transitous_golden_public_contract(hass, enable_custom_integration
     assert dict(entry.data) == {"api_key": "", "provider": "transitous", "line": "151", "departures": 3}
     (sub,) = entry.subentries.values()
     assert set(sub.data) == {"busstop_id", "busstop_nr", "transitous"}
+    registry = er.async_get(hass)
+    pin_id = registry.async_get_entity_id("geo_location", DOMAIN, "pole_city_52.23000_21.01000_01")
+    assert pin_id == "geo_location.test_01_151"
+    assert registry.async_get(pin_id).config_entry_id == entry.entry_id
+    assert registry.async_get(pin_id).device_id is None
     state = hass.states.get(entity_id)
     assert state is not None
     retired = {"Line, Full Timetable", "Stop, Street ID", "Upcoming, Route ID", "Upcoming, Brigade"}

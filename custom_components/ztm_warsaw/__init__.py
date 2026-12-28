@@ -305,6 +305,9 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the answers stored for a removed entry, and the notice about it or about its twin."""
+    from .geo_location import async_rehome_poles
+
+    await async_rehome_poles(hass, entry.entry_id, set())
     for ref in (entry.entry_id, *entry.subentries):
         await Store(hass, 1, store_key(ref)).async_remove()
         ir.async_delete_issue(hass, DOMAIN, silent_issue_id(ref))

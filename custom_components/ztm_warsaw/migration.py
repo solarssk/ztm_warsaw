@@ -218,6 +218,10 @@ def _move_entities_and_devices(
         subentry_id = stops[member.entry_id]
         unit = units[member.entry_id]
         for entity in er.async_entries_for_config_entry(entity_registry, member.entry_id):
+            # Shared stop pins follow their host entry, never a line-specific device.
+            if entity.domain == "geo_location" and entity.unique_id.startswith("pole_"):
+                entity_registry.async_update_entity(entity.entity_id, config_entry_id=parent.entry_id, config_subentry_id=None)
+                continue
             device_id = new_devices.get(subentry_id)
             if device_id is None:
                 device = device_registry.async_get_or_create(
@@ -275,7 +279,9 @@ async def _copy_store(hass: HomeAssistant, entry_id: str, subentry_id: str) -> N
             ]})
 
 
-async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit) -> Stop | None:
+async def async_stop_location(
+    hass: HomeAssistant, entry: ConfigEntry, unit: StopUnit, *, persist: bool = True,
+) -> Stop | None:
     """Carry the last known public boarding place forward without calling either city host.
 
     Old numeric IDs have no inverse in Transitous. Keep the IDs for entity continuity
@@ -288,7 +294,7 @@ async def async_stop_location(hass: HomeAssistant, entry: ConfigEntry, unit: Sto
         except TransitousError:
             return None
     cached = await Store[dict[str, Any]](hass, 1, store_key(unit.ref)).async_load()
-    return _restore_location(hass, entry, sub, unit, cached)
+    return _restore_location(hass, entry, sub if persist else None, unit, cached)
 
 
 def _restore_location(
