@@ -90,9 +90,21 @@ const fields = ["title", "stops", "entities", "direction", "limit", "compact", "
   "trip_details", "detail_count", "detail_direction", "detail_plan", "detail_map", "detail_no_gps", "next_trips", "detail_accessibility", "accessible",
   "loading", "automatic", "partial", "checkFilters", "noResults"];
 
+const mapLabels = {
+  en: "Scheduled start|Scheduled start has passed · No confirmed GPS position|All vehicles on line|Selected trip",
+  pl: "Planowy początek kursu|Minęła planowa godzina startu · Brak potwierdzonej pozycji GPS|Wszystkie pojazdy linii|Wybrany kurs",
+  de: "Geplanter Fahrtbeginn|Geplanter Fahrtbeginn vorbei · Keine bestätigte GPS-Position|Alle Fahrzeuge der Linie|Ausgewählte Fahrt",
+  fr: "Départ prévu du terminus|Heure de départ prévue dépassée · Position GPS non confirmée|Tous les véhicules de la ligne|Trajet sélectionné",
+  es: "Inicio previsto del servicio|Ya pasó la hora de inicio prevista · Sin posición GPS confirmada|Todos los vehículos de la línea|Viaje seleccionado",
+  it: "Partenza prevista dal capolinea|Ora di partenza prevista superata · Posizione GPS non confermata|Tutti i veicoli della linea|Corsa selezionata",
+  uk: "Плановий початок рейсу|Час початку рейсу за розкладом минув · Немає підтвердженої GPS-позиції|Усі транспортні засоби лінії|Вибраний рейс",
+  ru: "Начало рейса по расписанию|Время начала рейса по расписанию прошло · Нет подтверждённых GPS-координат|Весь транспорт линии|Выбранный рейс",
+};
+
 function translate(hass) {
   const values = (labels[hass.language?.split("-")[0]] || labels.en).split("|");
-  return Object.fromEntries(fields.map((key, index) => [key, values[index]]));
+  const [start, started, fleet, single] = (mapLabels[hass.language?.split("-")[0]] || mapLabels.en).split("|");
+  return {start, started, fleet, single, ...Object.fromEntries(fields.map((key, index) => [key, values[index]]))};
 }
 
 function configured(config) {
@@ -593,6 +605,8 @@ const styles = `
     .next-name { flex:1 1 8em; min-width:0; }
     .vehicle-info, .no-pin { padding-top:14px; border-top:1px solid var(--divider-color,#8883);
       font-size:15px; color:var(--secondary-text-color); }
+    .fleet-toggle { display:block; min-height:44px; width:100%; padding:8px; border:0; border-radius:12px;
+      background:var(--secondary-background-color,#8881); color:var(--primary-color); cursor:pointer; font:inherit; }
     .vehicle-info { justify-content:space-between; }
     .vehicle-field { flex-wrap:wrap; }
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
@@ -893,6 +907,33 @@ function setText(node, value) {
   if (node.textContent !== value) node.textContent = value;
 }
 
+// Transitous uses the service day and an extended Warsaw clock, e.g. 24:45.
+// A stop departure or an estimate alone says nothing about the trip origin.
+function scheduledStart(row) {
+  const match = /^(\d{4})(\d{2})(\d{2})_([0-4]\d):([0-5]\d)_pl-Warszawa_./.exec(row.trip);
+  if (!match) return Infinity;
+  const [, year, month, day, hour, minute] = match;
+  const date = year + "-" + month + "-" + day;
+  const midnight = Date.parse(date + "T00:00Z");
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== date) return Infinity;
+  const local = midnight + (Number(hour) * 60 + Number(minute)) * 60000;
+  const wall = new Date(local).toISOString().slice(0, 16).replace("T", " ");
+  const matches = [local - 3600000, local - 7200000].filter(at => warsaw.format(at) === wall);
+  return matches.length === 1 && matches[0] <= row.planned ? matches[0] : Infinity;
+}
+
+function linePins(hass, line, now) {
+  const pins = [];
+  for (const id of Object.keys(hass.states)) {
+    if (!id.startsWith("geo_location.")) continue;
+    const {state, attributes:a} = hass.states[id];
+    if (a?.source !== "ztm_warsaw" || a.Line !== line || !a["Vehicle number"] || state === "unavailable") continue;
+    const seen = Date.parse(a["Position time"]);
+    if (seen <= now && now - seen < 90000) pins.push({id, seen});
+  }
+  return pins;
+}
+
 function mapPin(hass, row, now) {
   const link = row.gps;
   if (row.cancelled || !link?.trip || !link.entity?.startsWith("geo_location.")) return null;
@@ -1014,6 +1055,23 @@ function accessIcon(row, config, t) {
   return [access];
 }
 
+function positionNotice(row, now, language, t) {
+  const start = scheduledStart(row);
+  const icon = element("ha-icon", "");
+  icon.icon = "mdi:map-marker-off-outline";
+  icon.ariaHidden = "true";
+  let message = t.noPin;
+  if (Number.isFinite(start)) {
+    if (start > now) {
+      icon.icon = "mdi:clock-outline";
+      message = t.start + " · " + clockAt(start, now, language);
+    } else message = t.started;
+  }
+  const notice = element("div", "no-pin");
+  notice.append(icon, element("span", "", message));
+  return notice;
+}
+
 function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   const box = element("div", "details");
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
@@ -1035,12 +1093,7 @@ function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(row, detailRows, config, now, language, t));
   if (pin) box.append(vehicleDetails(pin, t));
   else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
-    const notice = element("div", "no-pin");
-    const icon = element("ha-icon", "");
-    icon.icon = "mdi:map-marker-off-outline";
-    icon.ariaHidden = "true";
-    notice.append(icon, element("span", "", t.noPin));
-    box.append(notice);
+    box.append(positionNotice(row, now, language, t));
   }
   return box;
 }
@@ -1049,7 +1102,7 @@ async function prepareMap(id) {
   // Start loading HA's map module on intent. No connected map or tile request before the tap.
   try {
     const helpers = await window.loadCardHelpers();
-    return helpers.createCardElement({type:"map", entities:[id], auto_fit:true,
+    return helpers.createCardElement({type:"map", entities:id.split(","), auto_fit:true,
       default_zoom:15, hours_to_show:0, aspect_ratio:"16:9"});
   } catch {
     return null;
@@ -1281,12 +1334,19 @@ class ZtmWarsawCard extends HTMLElement {
       return;
     }
     if (!this.inView || document.hidden) return;
-    if (starting(old) !== starting(value) || old.language !== value.language ||
+    if (this.lineChanged(old, value) ||
+        starting(old) !== starting(value) || old.language !== value.language ||
         this.config?.entities.some(id => old.states[id] !== value.states[id]) ||
         Array.from(this.views.values()).some(v => {
           const id = v.row?.gps?.entity;
           return id && old.states[id] !== value.states[id];
         })) this.render();
+  }
+
+  lineChanged(old, value) {
+    if (!this.selected || !this.config.detail_map || old.states === value.states) return false;
+    const line = this.selected.view.row.line;
+    return [old, value].some(hass => linePins(hass, line, Date.now()).some(p => old.states[p.id] !== value.states[p.id]));
   }
 
   setConfig(config) {
@@ -1408,7 +1468,7 @@ class ZtmWarsawCard extends HTMLElement {
     this.refreshTrip(now, t);
     const expiry = Array.from(this.views.values(), view =>
       view.row && mapPin(this._hass, view.row, now)?.seen + 90000).filter(Number.isFinite);
-    const wake = Math.min(deadline, this.nextTick(now, rows.length, upcoming.length), ...expiry,
+    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, this.nextTick(now, rows.length, upcoming.length), ...expiry,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
@@ -1563,12 +1623,13 @@ class ZtmWarsawCard extends HTMLElement {
     }
     // A tile and same-time board rows reuse their DOM across different trips.
     this.selected = {view, trip:view.row.trip};
-    this.refreshTrip(Date.now(), translate(this._hass));
+    this.render();
     this.dialog.open = true;
   }
 
   clearTrip() {
     this.selected = undefined;
+    this.toggle = undefined;
     this.prepared = undefined;
     this.map?.stopWatching?.();
     this.map = undefined;
@@ -1590,19 +1651,46 @@ class ZtmWarsawCard extends HTMLElement {
     const attrs = this._hass.states[row.entity].attributes;
     this.dialog.headerTitle = row.line + " → " + row.headsign;
     const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this);
-    if (this.map?.id !== pin?.id) {
+    const pins = this.config.detail_map && !row.cancelled ? linePins(this._hass, row.line, now) : [];
+    this.updateToggle(pins, row, t);
+    const id = this.selected.fleet ? pins.map(p => p.id).sort().join(",") : pin?.id;
+    this.showMap(id, summary);
+  }
+
+  showMap(id, summary) {
+    if (this.map?.id !== id) {
       this.map?.stopWatching?.();
       this.map = undefined;
-      if (pin && window.loadCardHelpers) {
+      if (id && window.loadCardHelpers) {
         const slot = element("div", "map-slot");
         slot.dataset.loading = "true";
         slot.inert = true;
-        this.map = { id:pin.id, slot };
+        this.map = { id, slot };
         void this.loadMap(this.map);
       }
     }
     if (this.map?.card) this.map.card.hass = this._hass;
-    reconcile(this.dialog, this.map ? [summary, this.map.slot] : [summary]);
+    reconcile(this.dialog, [summary, this.toggle, this.map?.slot].filter(Boolean));
+  }
+
+  updateToggle(pins, row, t) {
+    const now = Date.now();
+    const start = scheduledStart(row);
+    const wake = Math.min(start > now ? start : Infinity, ...pins.map(p => p.seen + 90000));
+    this.selected.wake = wake;
+    if (!pins.length) {
+      this.selected.fleet = false;
+      this.toggle = undefined;
+      return;
+    }
+    if (!this.toggle) {
+      this.toggle = element("button", "fleet-toggle");
+      this.toggle.addEventListener("click", () => {
+        this.selected.fleet = !this.selected.fleet;
+        this.refreshTrip(Date.now(), translate(this._hass));
+      });
+    }
+    setText(this.toggle, this.selected.fleet ? t.single : t.fleet + " " + row.line + " (" + pins.length + ")");
   }
 
   warmMap(view) {
@@ -1623,7 +1711,10 @@ class ZtmWarsawCard extends HTMLElement {
     const card = await pending;
     clearTimeout(timeout);
     if (target !== this.map) return;
-    if (!card || mapPin(this._hass, this.selected.view.row, Date.now())?.id !== target.id) {
+    const row = this.selected.view.row;
+    const current = this.selected.fleet ? linePins(this._hass, row.line, Date.now()).map(p => p.id).sort().join(",") :
+      mapPin(this._hass, row, Date.now())?.id;
+    if (!card || current !== target.id) {
       target.slot.remove();
       this.map = undefined;
       return;
