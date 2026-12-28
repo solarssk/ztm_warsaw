@@ -126,11 +126,12 @@ async def test_fixed_request_without_user_location_or_redirects(http):
     hass = MagicMock(async_add_executor_job=asyncio.to_thread)
     assert (await gps.fetch(hass, {"151"})).positions[0].trip_id == TRIP
     session.get.assert_called_once_with(
-        "https://mkuran.pl/gtfs/warsaw/vehicles.pb", headers={"User-Agent": "synthetic", "Accept-Encoding": "identity"},
+        "https://mkuran.pl/gtfs/warsaw/vehicles.pb",
+        headers={"User-Agent": "synthetic", "Accept-Encoding": "identity", "Cache-Control": "no-cache"},
         allow_redirects=False, auto_decompress=False,
     )
     response.content.iter_chunked.return_value.__aiter__.return_value = [b"invalid"]
-    with pytest.raises(gps.FeedError, match="invalid or stale"):
+    with pytest.raises(gps.FeedError, match="invalid snapshot"):
         await gps.fetch(hass, {"151"})
     response.content.iter_chunked.return_value.__aiter__.return_value = [bytes(wire.MAX_BYTES), b"x"]
     with pytest.raises(gps.FeedError, match="too large"):
@@ -207,6 +208,29 @@ async def test_subscriptions_coalesce_expire_and_stop(runtime, monkeypatch):
     assert feed._unsub is None
     await feed.poll()
     fetch.assert_awaited_once()
+
+
+async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, http):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    _, response = http
+    chunks = response.content.iter_chunked.return_value.__aiter__
+    chunks.return_value = [_header(STAMP - 1348), _event(stamp=STAMP - 1348)]
+    feed._wants[lambda: "151"] = MagicMock()
+    for elapsed in (0, 30, 90, 150):
+        clock[0] = elapsed
+        await feed.poll()
+        assert not feed.vehicles_of("151")
+        assert not feed.has_polled("151")
+    report = feed.diagnostics("151")
+    assert report["consecutive_failures"] == 4
+    assert report["last_error"] == "snapshot is 1348s old (limit 90s)"
+    assert report["retry_in_seconds"] == 60
+    chunks.return_value = [_header(), _event()]
+    clock[0] = 210
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert not feed.failed
 
 
 async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog):

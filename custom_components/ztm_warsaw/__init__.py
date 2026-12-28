@@ -294,13 +294,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool
 
 # Home Assistant awaits this function with these three arguments, so it has to be a coroutine function that takes all three.
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device_entry: dr.DeviceEntry) -> bool:  # NOSONAR
-    """Let the user delete a device of a stop that the entry no longer has; refuse one that is still in use.
-
-    A device of a line entry belongs to one of its stops (``line_<line>_<id>_<nr>``), the device of a 1.1.x entry to its line
-    (``line_<line>``). Home Assistant calls this from the *Delete* button of the device page.
-    """
-    live = {f"line_{unit.line}_{unit.stop_id}_{unit.stop_nr}" if is_line_entry(entry) else f"line_{unit.line}" for unit in stop_units(entry)}
-    return not any(domain == DOMAIN and identifier in live for domain, identifier in device_entry.identifiers)
+    """Remove only the stop that owns this device, leaving the line and sibling stops intact."""
+    matches = []
+    for unit in stop_units(entry):
+        identifier = f"line_{unit.line}"
+        if unit.subentry_id is not None:
+            identifier += f"_{unit.stop_id}_{unit.stop_nr}"
+        if (DOMAIN, identifier) in device_entry.identifiers:
+            matches.append(unit.subentry_id)
+    if not matches:
+        return True  # Orphan device, no configured stop to remove.
+    sid = matches[0]
+    if sid is None or len(matches) != 1:
+        return False  # Never remove a legacy line or guess between stops.
+    if hasattr(device_entry, "config_subentry_id"):
+        owned = device_entry.config_entry_id == entry.entry_id and device_entry.config_subentry_id == sid
+    else:
+        owned = device_entry.config_entries_subentries.get(entry.entry_id) == {sid}
+    return owned and hass.config_entries.async_remove_subentry(entry, sid)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

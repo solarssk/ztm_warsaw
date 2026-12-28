@@ -25,6 +25,14 @@ class InvalidFeed(ValueError):
     """Stop parsing an unsafe or structurally invalid snapshot."""
 
 
+class StaleFeed(InvalidFeed):
+    """Report the age of a complete but expired feed without exposing any vehicle data."""
+
+    def __init__(self, age: int) -> None:
+        """Keep the age for diagnostics without trusting provider-supplied text."""
+        super().__init__(f"snapshot is {age}s old (limit {MAX_AGE_SECONDS}s)")
+
+
 def _varint(data: bytes, offset: int) -> tuple[int, int]:
     """Accept only a terminated unsigned 64-bit protobuf integer."""
     value = 0
@@ -153,8 +161,10 @@ def _header(raw: bytes, now: float) -> int:
     stamp = fields.get(3)
     if _bytes(fields, 1) not in (b"1.0", b"2.0") or fields.get(2, 0) != 0:
         raise InvalidFeed
-    if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS:
+    if not isinstance(stamp, int) or stamp > now:
         raise InvalidFeed
+    if now - stamp >= MAX_AGE_SECONDS:
+        raise StaleFeed(int(now - stamp))
     return stamp
 
 
