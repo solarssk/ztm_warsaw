@@ -610,7 +610,7 @@ const styles = `
       padding-block:4px 18px; grid-template-rows:25px minmax(0,1fr) 36px;
     }
     .tile[data-source] .large .ztm-direction { -webkit-line-clamp:1; max-height:1.15em; }
-    .details { min-width:min(420px,68vw); padding-bottom:16px; display:grid; gap:16px;
+    .details { box-sizing:border-box; min-width:min(420px,68vw); max-width:100%; padding-bottom:12px; display:grid; gap:16px;
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
     .stop { font-size:18px; font-weight:550; line-height:1.35; }
@@ -637,10 +637,17 @@ const styles = `
     .next-name { flex:1 1 8em; min-width:0; }
     .vehicle-info, .no-pin { padding-top:14px; border-top:1px solid var(--divider-color,#8883);
       font-size:15px; color:var(--secondary-text-color); }
-    .fleet-toggle { display:block; min-height:44px; width:100%; padding:8px; border:0; border-radius:12px;
-      background:var(--secondary-background-color,#8881); color:var(--primary-color); cursor:pointer; font:inherit; }
+    .fleet-toggle { box-sizing:border-box; display:block; min-height:44px; width:100%; min-width:0;
+      padding:8px 12px; border:0; border-radius:12px; background:var(--secondary-background-color,#8881);
+      color:var(--primary-color); cursor:pointer; font:inherit; font-size:13px; font-weight:500;
+      line-height:1.35; overflow-wrap:anywhere; }
+    .fleet-toggle + .map-slot { margin-block-start:12px; }
     .vehicle-info { justify-content:space-between; }
     .vehicle-field { flex-wrap:wrap; }
+    .map-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; min-width:0;
+      font-size:12px; font-weight:400; line-height:1.35; color:var(--secondary-text-color); overflow-wrap:anywhere; }
+    .vehicle-info .map-meta { flex:0 0 100%; }
+    .map-meta .provider-link { font-size:inherit; }
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
     .no-pin { border:0; border-radius:12px; line-height:1.4; gap:10px; padding:12px 14px;
       background:var(--secondary-background-color,#8881); }
@@ -653,9 +660,11 @@ const styles = `
       .change { gap:3px 6px; }
       .punctual { padding:4px 8px; }
     }
-    .map-slot { position:relative; display:block; aspect-ratio:16/9; border-radius:14px; overflow:hidden;
-      background:var(--secondary-background-color); --ha-card-border-width:0px; }
-    .map-slot > * { transition:opacity 140ms ease-out; }
+    .map-slot { box-sizing:border-box; position:relative; display:block; width:100%; min-width:0; max-width:100%;
+      aspect-ratio:16/9; border-radius:14px; overflow:hidden; isolation:isolate;
+      background:var(--secondary-background-color); --ha-card-border-width:0px; --ha-card-border-radius:0px; }
+    .map-slot > * { position:absolute; inset:0; display:block; width:100%; height:100%; min-width:0;
+      max-width:100%; transition:opacity 140ms ease-out; }
     .map-slot[data-loading] > * { opacity:0; pointer-events:none; }
     .map-slot[data-loading]::before { content:""; position:absolute; inset:0; margin:auto; width:22px; height:22px;
       border-radius:50%; border:2px solid var(--divider-color); border-top-color:var(--primary-color);
@@ -1122,7 +1131,7 @@ function streetService(row, attrs) {
   return !rail.test(row.trip) && !rail.test(attrs["Stop, Transitous ID"]);
 }
 
-function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
+function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}, showSource) {
   const box = element("div", "details");
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
   if (stop) {
@@ -1141,11 +1150,17 @@ function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
     box.append(heading);
   }
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(row, detailRows, config, now, language, t));
-  if (pin) {
-    box.append(vehicleDetails(pin, t));
-    if (pin.bySchedule) box.append(element("div", "next-label", t.bySchedule));
+  const facts = pin ? vehicleDetails(pin, t) : null;
+  if (facts) {
+    box.append(facts);
   } else if (!row.cancelled && config.detail_map && config.detail_no_gps && streetService(row, attrs)) {
     box.append(positionNotice(row, now, language, t));
+  }
+  if (pin?.bySchedule || showSource) {
+    const meta = element("div", "map-meta");
+    if (pin?.bySchedule) meta.append(element("span", "map-match", t.bySchedule));
+    if (showSource) meta.append(sourceLink(language));
+    (facts ?? box).append(meta);
   }
   return box;
 }
@@ -1712,11 +1727,9 @@ class ZtmWarsawCard extends HTMLElement {
     const pin = this.config.detail_map ? mapPin(this._hass, row, now) : null;
     const attrs = this._hass.states[row.entity].attributes;
     this.dialog.headerTitle = row.line + " → " + row.headsign;
-    const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this);
     const pins = this.config.detail_map && !row.cancelled && streetService(row, attrs) ? linePins(this._hass, row.line, now) : [];
-    if (pins.some(p => p.backup) || pin?.backup || this.detailRows.some(d => d.entity === row.entity && d.zbiorkom)) {
-      summary.append(sourceLink(this._hass.language));
-    }
+    const showSource = pins.some(p => p.backup) || pin?.backup || this.detailRows.some(d => d.entity === row.entity && d.zbiorkom);
+    const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this, showSource);
     this.updateToggle(pins, row, t);
     const id = this.selected.fleet ? fleetKey(pins) : pin?.id;
     this.showMap(id, summary);

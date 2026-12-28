@@ -27,6 +27,7 @@
 - **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
 - **Dostępność prognoz.** Gdy jeden przystanek nie odpowiada na czas, karta nadal pobiera prognozy dla pozostałych przystanków.
 - **Uruchamianie integracji.** Gdy nie uda się pobrać rozkładu, komunikat o automatycznym ponowieniu próby pojawia się w języku interfejsu.
+- **Mapa kursu.** Przycisk wszystkich pojazdów ma osobny odstęp od mapy, a informacja o dopasowaniu i link do źródła zajmują mniej miejsca.
 
 ### English
 
@@ -49,6 +50,7 @@
 - **Rail and metro.** Trip details no longer report missing GPS for services without location support.
 - **Forecast availability.** If a forecast request times out at one stop, the card continues checking other stops.
 - **Setup.** If the timetable cannot be loaded, Home Assistant explains the automatic retry in the interface language.
+- **Trip map.** The all-vehicles button has space above the map, and the trip-match note and source link take up less room.
 
 ## [2.0.3] - 2026-12-28
 

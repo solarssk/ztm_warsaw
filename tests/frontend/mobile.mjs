@@ -116,7 +116,7 @@ async function screen(browser, origin, viewport) {
           const height = await page.evaluate(options => window.lab.exercise(options), scenario);
           assert.ok(height > 0);
           if (phone && browser.browserType() === chromium && !largeText) await capture(page, size, dark);
-          if (!dark && !largeText) await keyboard(page, size);
+          await keyboard(page, size);
           await page.evaluate(() => window.lab.remove());
           assert.deepEqual(errors, []);
         }
