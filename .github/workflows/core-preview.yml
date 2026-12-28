@@ -1,0 +1,71 @@
+name: Home Assistant previews
+
+on:
+  schedule:
+    - cron: "31 4 * * 2,5"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/core-preview.yml"
+      - "tests/compat/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+# Disposable runners, no shared caches, secrets, write access or release dependencies.
+jobs:
+  preview:
+    name: Core preview (${{ matrix.channel }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [beta, dev]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Fetch the upstream development branch
+        if: matrix.channel == 'dev'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: home-assistant/core
+          ref: dev
+          path: upstream-core
+          persist-credentials: false
+      - name: Identify the exact preview
+        id: target
+        env:
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          set -euo pipefail
+          version="$(python -m tests.compat.preview "$CHANNEL")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -z "$version" ]]; then
+            echo "No active Core beta on PyPI. Smoke test skipped." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$CHANNEL" == dev ]]; then
+            echo "Core $version at $(git -C upstream-core rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Core $version from PyPI" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Exercise setup, timetable, GPS, reload and unload offline
+        if: steps.target.outputs.version != ''
+        env:
+          CHANNEL: ${{ matrix.channel }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHANNEL" == dev ]]; then
+            python -m pip install --no-cache-dir ./upstream-core
+          else
+            python -m pip install --no-cache-dir "homeassistant==$VERSION"
+          fi
+          python -m tests.compat.preview smoke "$VERSION"

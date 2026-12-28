@@ -1,7 +1,7 @@
 """Geographic distance checks."""
 
 import math
-from custom_components.ztm_warsaw.vehicles import distance_m
+from custom_components.ztm_warsaw.providers.vehicles import distance_m
 
 
 def test_distances_are_in_metres():

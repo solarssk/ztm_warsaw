@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from .const import GPS_ATTRIBUTION
+GPS_ATTRIBUTION = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · mkuran.pl"
 
 POLL_EVERY = timedelta(seconds=30)  # how often the GPS feed is asked while a vehicle is wanted
 MAX_AGE = timedelta(minutes=3)  # a position older than this is not shown (the median is ten seconds on a day)

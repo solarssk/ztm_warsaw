@@ -6,7 +6,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.ztm_warsaw import transitous as api
+from custom_components.ztm_warsaw import client as adapter, transitous as api
+from custom_components.ztm_warsaw.providers import transport
+from custom_components.ztm_warsaw.providers.transitous import parse_board
 
 
 def _row(stop: str = "pole", **changes):
@@ -32,19 +34,19 @@ def _row(stop: str = "pole", **changes):
 @pytest.mark.parametrize("flag", ["ACCESSIBLE", "NOT_ACCESSIBLE", "UNKNOWN", None, True, 1, {}])
 def test_wheelchair_access_needs_positive_trip_evidence(flag):
     calls = [_row(wheelchairAccessible=flag), _row(), _row(wheelchairAccessible=flag, tripCancelled=True)]
-    page = api.parse_board({"stopTimes": calls}, "pole")
+    page = parse_board({"stopTimes": calls}, "pole")
     assert [trip.wheelchair_confirmed for trip in page.departures] == [flag == "ACCESSIBLE", False, False]
 
 
 
 @pytest.mark.parametrize("value", [None, "", " ", 42, {}])
 def test_optional_metadata_does_not_invalidate_timetable(value):
-    (event,) = api.parse_board({"stopTimes": [_row(routeId=value, agencyName=value, mode=value, agencyId=value)]}, "pole").departures
+    (event,) = parse_board({"stopTimes": [_row(routeId=value, agencyName=value, mode=value, agencyId=value)]}, "pole").departures
     assert (event.route_id, event.agency_name, event.mode, event.agency_id) == (None, None, None, None)
 
 
 def test_only_the_requested_pole_and_no_false_zero_delay():
-    page = api.parse_board(
+    page = parse_board(
         {"stopTimes": [_row("other"), _row(), _row(pickupDropoffType="NOT_ALLOWED")], "nextPageCursor": "later"},
         "pole",
     )
@@ -60,7 +62,7 @@ def test_only_the_requested_pole_and_no_false_zero_delay():
 def test_departure_specific_realtime(reason):
     row = _row(realTime=True)
     row["place"]["departureTimestampReason"] = reason
-    (event,) = api.parse_board({"stopTimes": [row]}, "pole").departures
+    (event,) = parse_board({"stopTimes": [row]}, "pole").departures
     if reason in {"INCONSISTENT_RT", "NO_RT_DATA"}:
         assert event.estimated is None
     else:
@@ -71,7 +73,7 @@ def test_departure_specific_realtime(reason):
 def test_preserve_cancelled_calls_without_offering_departure(flag):
     row = _row(realTime=True, pickupDropoffType="NOT_ALLOWED", **{flag: True})
     row["place"]["departureTimestampReason"] = "PREDICTED"
-    (event,) = api.parse_board({"stopTimes": [row]}, "pole").departures
+    (event,) = parse_board({"stopTimes": [row]}, "pole").departures
     assert event.cancelled
     assert event.estimated is None
 
@@ -92,15 +94,15 @@ def test_preserve_cancelled_calls_without_offering_departure(flag):
 )
 def test_bad_data_is_never_an_empty_timetable(payload):
     with pytest.raises(api.TransitousError):
-        api.parse_board(payload, "pole")
+        parse_board(payload, "pole")
 
 
 @pytest.fixture
 def session(monkeypatch):
     """Replace the shared HA session and component version lookup without opening sockets."""
     client = MagicMock()
-    monkeypatch.setattr(api, "async_get_clientsession", lambda hass: client)
-    monkeypatch.setattr(api, "user_agent", AsyncMock(return_value="ztm_warsaw/test"))
+    monkeypatch.setattr(adapter, "async_get_clientsession", lambda hass: client)
+    monkeypatch.setattr(adapter, "user_agent", AsyncMock(return_value="ztm_warsaw/test"))
     response = client.get.return_value.__aenter__.return_value
     response.status = 200
     response.json = AsyncMock(return_value={"stopTimes": []})
@@ -199,7 +201,7 @@ async def test_reject_unexpected_representation(session, encoding, content_type,
 
 async def test_streaming_limit_rejects_large_chunked_json(session, monkeypatch):
     _, response = session
-    monkeypatch.setattr(api, "_MAX_BYTES", 16)
+    monkeypatch.setattr(transport, "_MAX_BYTES", 16)
 
     async def chunks(_size):
         """A response without Content-Length can still exceed the byte limit."""

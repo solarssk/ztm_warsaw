@@ -10,10 +10,11 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_notice, gps_wire as wire, vehicle_sensor
+from custom_components.ztm_warsaw import client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
+from custom_components.ztm_warsaw.providers import gps_wire as wire
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
-from custom_components.ztm_warsaw.gps_backup import POSITIONS, UPDATES, parse_backup
+from custom_components.ztm_warsaw.providers.gps_backup import POSITIONS, UPDATES, parse_backup
 from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _header, _later
 
 
@@ -116,8 +117,8 @@ def http(monkeypatch):
     response.status = 200
     response.headers = {}
     response.content.iter_chunked.return_value.__aiter__.return_value = [_header(), _event()]
-    monkeypatch.setattr(gps, "async_get_clientsession", lambda _: session)
-    monkeypatch.setattr(gps, "user_agent", AsyncMock(return_value="synthetic"))
+    monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
     monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     return session, response
 
@@ -177,8 +178,8 @@ def portal(monkeypatch):
     response.content_type = "text/html"
     response.headers = {}
     response.content.iter_chunked.return_value.__aiter__.return_value = [_MAINTENANCE[:57], _MAINTENANCE[57:]]
-    monkeypatch.setattr(gps_notice, "async_get_clientsession", lambda _: session)
-    monkeypatch.setattr(gps_notice, "user_agent", AsyncMock(return_value="synthetic"))
+    monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
     return session, response
 
 

@@ -96,6 +96,9 @@ function layout(size, label) {
 async function exercise({width, size, dark, largeText}) {
   const style = document.documentElement.style;
   style.colorScheme = dark ? "dark" : "light";
+  style.fontFamily = "Arial, sans-serif";
+  style.setProperty("--secondary-text-color", dark ? "#bdbdbd" : "#555");
+  style.setProperty("--primary-color", dark ? "#80caff" : "#0063ad");
   style.setProperty("--primary-text-color", dark ? "#fff" : "#101010");
   style.setProperty("--ha-card-background", dark ? "#101010" : "#fff");
   await mount({width, size});

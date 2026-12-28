@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from copy import replace
 from dataclasses import dataclass
@@ -12,31 +11,21 @@ from typing import Any
 
 import aiohttp
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .board import _retry_seconds
-from .client import user_agent
+from .client import transport
+from .providers.transport import FeedError as FeedError
 from .const import DOMAIN
 from .entries import runtimes
-from .gps_backup import POSITIONS, UPDATES, UPDATE_LIMIT, Schedule, parse_backup
+from .providers.gps_backup import POSITIONS, UPDATES, UPDATE_LIMIT, Schedule, parse_backup
 from .gps_notice import CityNotice
-from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
-from .vehicles import POLL_EVERY, Vehicle, Wanted
+from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
+from .providers.vehicles import POLL_EVERY, Vehicle, Wanted
 
 _LOGGER = logging.getLogger(__name__)
 URL = "https://mkuran.pl/gtfs/warsaw/vehicles.pb"
 KEY = f"{DOMAIN}_gps"
-
-
-class FeedError(Exception):
-    """Expose a short, controlled reason and an optional server-requested pause."""
-
-    def __init__(self, reason: str, delay: float = 0) -> None:
-        """Never retain the response body, headers, URL or native exception text."""
-        super().__init__(reason)
-        self.delay = delay
 
 
 class ExpiredSnapshot(FeedError):
@@ -45,22 +34,8 @@ class ExpiredSnapshot(FeedError):
 
 async def _download(hass: HomeAssistant, url: str = URL, limit: int = MAX_BYTES) -> bytes:
     """Use HA's TLS session and a fixed URL with no credentials, redirects or compression."""
-    headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity", "Cache-Control": "no-cache"}
-    session = async_get_clientsession(hass)
-    async with asyncio.timeout(12), session.get(
-        url, headers=headers, allow_redirects=False, auto_decompress=False,
-    ) as response:
-        if response.status != 200:
-            delay = _retry_seconds(response.headers.get("Retry-After")) if response.status in (429, 503) else 0
-            raise FeedError(f"HTTP {response.status}", delay)
-        if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-            raise FeedError("unexpected encoding")
-        body = bytearray()
-        async for part in response.content.iter_chunked(32768):
-            if len(body) + len(part) > limit:
-                raise FeedError("response too large")
-            body.extend(part)
-        return bytes(body)
+    client = await transport(hass)
+    return await client.download(url, limit)
 
 
 def _schedule(hass: HomeAssistant, lines: set[str]) -> Schedule:

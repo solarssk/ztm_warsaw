@@ -7,17 +7,18 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
+from datetime import datetime
+from functools import partial
 from time import monotonic
 from typing import Any, Mapping
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
-from . import predictions
+from .providers import predictions
+from .providers.transport import retry_seconds as _retry_seconds
 from . import transitous as api
-from .vehicles import distance_m
+from .providers.vehicles import distance_m
 
 
 # Per cache, independent of the number of lines or dashboards sharing a stop.
@@ -107,18 +108,6 @@ class Stop:
         if len(ids) != 1:
             raise api.TransitousError("No unique boarding place")
         return ids.pop()
-
-
-def _retry_seconds(value: str | None) -> float:
-    """Accept both Retry-After formats and back off for a minute on malformed input."""
-    if value:
-        try:
-            if value.isascii() and value.isdigit():
-                return max(1, float(value))
-            return max(1, (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds())
-        except (TypeError, ValueError, OverflowError):
-            pass
-    return 60
 
 
 def _retry_deadline(value: str | None) -> float:
@@ -290,7 +279,7 @@ class Boards:
         cached = self._poles.get(stop)
         if cached and now - cached[0] < LOCATION_TTL:
             return cached[1]
-        code = await predictions.locate(hass, stop.name, stop.pole, stop.lat, stop.lon)
+        code = await predictions.locate(partial(api._request, hass), stop.name, stop.pole, stop.lat, stop.lon)
         if code:
             self._poles[stop] = now, code
         return code
@@ -304,7 +293,7 @@ class Boards:
             async with asyncio.timeout(3):
                 code = await self._forecast_pole(hass, stop)
                 if code and monotonic() >= self._predictions_after:
-                    return await predictions.enrich(hass, code, page)
+                    return await predictions.enrich(partial(api._request, hass), code, page)
         except api.RateLimited as err:
             self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
         except api.ServiceUnavailable as err:

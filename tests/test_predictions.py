@@ -9,7 +9,8 @@ from unittest.mock import AsyncMock, call
 
 import pytest
 
-from custom_components.ztm_warsaw import board, predictions, transitous as api
+from custom_components.ztm_warsaw import board, transitous as api
+from custom_components.ztm_warsaw.providers import predictions
 
 AT = datetime(2026, 12, 28, 23, 12, tzinfo=UTC)
 POLE = board.Stop(52.23, 21.01, "Test", "05", False)

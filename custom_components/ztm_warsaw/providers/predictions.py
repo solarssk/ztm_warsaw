@@ -8,9 +8,8 @@ from copy import replace
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-
 from . import transitous as api
+from .transport import Fetch
 from .vehicles import distance_m
 
 _STOPS = "https://api.zbiorkom.live/api6-open/warsaw/stops"
@@ -39,10 +38,10 @@ def _pole(row: Any, name: str, pole: str, lat: float, lon: float) -> str | None:
     return None
 
 
-async def locate(hass: HomeAssistant, name: str, pole: str, lat: float, lon: float) -> str | None:
+async def locate(fetch: Fetch, name: str, pole: str, lat: float, lon: float) -> str | None:
     """Query a small public stop area and decline ambiguous boarding places."""
     bbox = f"{lon-0.00055:.6f},{lat-0.00035:.6f},{lon+0.00055:.6f},{lat+0.00035:.6f}"
-    data = await api._request(hass, _STOPS, {"bbox": bbox})
+    data = await fetch(_STOPS, {"bbox": bbox})
     if not isinstance(data, dict) or not isinstance(rows := data.get("stops"), list):
         return None
     ids = {code for row in rows if (code := _pole(row, name, pole, lat, lon))}
@@ -100,6 +99,6 @@ def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
     return replace(page, departures=tuple(result))
 
 
-async def enrich(hass: HomeAssistant, code: str, page: api.BoardPage) -> api.BoardPage:
+async def enrich(fetch: Fetch, code: str, page: api.BoardPage) -> api.BoardPage:
     """One response covers all lines at the verified stop. Never send a user's line selection."""
-    return merge(page, await api._request(hass, f"{_STOPS}/{code}", {"limit": "50"}))
+    return merge(page, await fetch(f"{_STOPS}/{code}", {"limit": "50"}))

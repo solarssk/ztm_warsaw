@@ -13,11 +13,10 @@ from homeassistant.const import UnitOfLength
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
-from .const import GPS_ATTRIBUTION
 from .gps import GPSFeed
 from .coordinator import ZTMStopCoordinator
 from .entity import ZtmStopEntity, stop_place
-from .vehicles import MAX_AGE, WANTED_WITHIN, Vehicle, distance_m
+from .providers.vehicles import GPS_ATTRIBUTION, MAX_AGE, WANTED_WITHIN, Vehicle, distance_m
 
 # What ``Status`` can say (the attribute is for a card or a template, in English like the other attributes).
 TRACKING = "tracking"

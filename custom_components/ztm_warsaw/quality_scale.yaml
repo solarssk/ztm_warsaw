@@ -147,7 +147,7 @@ rules:
     comment: "The bundled Transitous and GPS clients use async I/O. There is no separate client dependency."
   inject-websession:
     status: exempt
-    comment: "Both bundled clients call async_get_clientsession directly. There is no external client to inject it into."
+    comment: "The bundled provider package takes a borrowed aiohttp session from client.py. An isolated test exercises it without HA and verifies ownership. No external library is installed."
   strict-typing:
     status: done
     comment: mypy --strict with an empty list of known errors; the runtime data is typed (runtime.py) and the entry points, the platforms and the diagnostics use ZtmConfigEntry.
