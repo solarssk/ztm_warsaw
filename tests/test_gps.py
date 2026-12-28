@@ -171,8 +171,8 @@ _MAINTENANCE = (
 @pytest.fixture
 def portal(monkeypatch):
     """Keep municipal traffic separate from both mocked GPS downloads."""
-    session = MagicMock()
-    response = session.get.return_value.__aenter__.return_value
+    session, response = MagicMock(), MagicMock()
+    session.get.return_value.__aenter__.return_value = response
     response.status = 200
     response.content_type = "text/html"
     response.headers = {}
