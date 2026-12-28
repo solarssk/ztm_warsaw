@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from copy import replace
+from dataclasses import dataclass
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -74,15 +75,44 @@ def _schedule(hass: HomeAssistant, lines: set[str]) -> Schedule:
     }
 
 
-async def fetch(hass: HomeAssistant, lines: set[str], *, backup: bool = False) -> Snapshot:
+@dataclass
+class _TripUpdates:
+    """An assignment outage must neither stop map polling nor bypass Retry-After."""
+
+    retry_at: float = 0.0
+    error: str | None = None
+
+    async def read(self, hass: HomeAssistant) -> bytes | None:
+        """Never reuse an earlier assignment after an unsuccessful download."""
+        if monotonic() < self.retry_at:
+            return None
+        self.error = None
+        try:
+            return await _download(hass, UPDATES, UPDATE_LIMIT)
+        except FeedError as err:
+            self.error = str(err)
+            self.retry_at = monotonic() + err.delay
+        except TimeoutError:
+            self.error = "timeout"
+        except aiohttp.ClientError:
+            self.error = "connection error"
+        return None
+
+
+async def fetch(
+    hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _TripUpdates | None = None,
+) -> Snapshot:
     """Classify failures for logs and keep protobuf work off the event loop."""
     try:
         if backup:
-            updates = await _download(hass, UPDATES, UPDATE_LIMIT)
             positions = await _download(hass, POSITIONS)
+            source = assignments or _TripUpdates()
+            updates = await source.read(hass)
             snapshot = await hass.async_add_executor_job(
                 parse_backup, positions, updates, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
+            if snapshot.assignment_error:
+                source.error = snapshot.assignment_error
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(parse, data, lines, dt_util.utcnow().timestamp())
@@ -125,6 +155,7 @@ class GPSFeed:
         self._pending_lines: set[str] | None = None
         self._next = 0.0
         self._backup_next = 0.0
+        self._assignments = _TripUpdates()
         self._backup = False
         self._backup_error: str | None = None
         self._polled: set[str] = set()
@@ -222,7 +253,10 @@ class GPSFeed:
         else:
             self._next = due
         try:
-            snapshot = await fetch(self.hass, lines, backup=True) if backup else await fetch(self.hass, lines)
+            if backup:
+                snapshot = await fetch(self.hass, lines, backup=True, assignments=self._assignments)
+            else:
+                snapshot = await fetch(self.hass, lines)
         except FeedError as err:
             if backup:
                 self._backup_error = str(err)
@@ -302,6 +336,7 @@ class GPSFeed:
         return {
             "provider": "zbiorkom.live" if self._backup else "mkuran.pl", "last_feed_timestamp": self._last,
             "backup_error": self._backup_error, "primary_error": self._reason,
+            "assignment_error": self._assignments.error if self._reason else None,
             "matched_on_line": sum(bool(v.trip_id and self.find(line, v.trip_id)) for v in self.vehicles_of(line)),
             "received": self._received, "usable": self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,

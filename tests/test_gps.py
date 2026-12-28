@@ -591,6 +591,27 @@ def test_unproven_assignment_keeps_only_the_line_pin(position, updates, schedule
     assert vehicle.trip_id is vehicle.assignment_time is None
 
 
+@pytest.mark.parametrize(("last_id", "expected"), [
+    (b"third", TRIP), (b"first", None), (b"second", None),
+])
+def test_trip_ids_must_be_unique_across_all_three_starts(last_id, expected):
+    third = LATER.replace("14:00", "15:00").replace("1400", "1500")
+    updates = _header() + _assignment() + _later() + _assignment(start=b"15:00:00", key=last_id)
+    positions = _header() + _assignment(position=True)
+    schedule = SCHEDULE | {(third, "Centre")}
+    vehicle, = parse_backup(positions, updates, {"151"}, STAMP, schedule).positions
+    assert vehicle.trip_id == expected
+    assert vehicle.assignment_time == (STAMP if expected else None)
+
+
+def test_trip_ids_from_colliding_starts_cannot_corroborate_another_trip():
+    updates = _header() + _assignment() + _later()
+    updates += _assignment(start=b"15:00:00", key=b"second") + _assignment(start=b"15:00:00", key=b"other")
+    positions = _header() + _assignment(position=True)
+    vehicle, = parse_backup(positions, updates, {"151"}, STAMP, SCHEDULE).positions
+    assert vehicle.trip_id is None
+
+
 def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
     first = "20261223_24:45_pl-Warszawa_2026-12-23:N64:PcS:132:2445"
     following = first.replace("24:45", "26:00").replace("2445", "2600")
@@ -604,6 +625,50 @@ def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
     other = {(first, "Centre"), (wrong_day, "Centre")}
     pin, = parse_backup(positions, updates, {"N64"}, STAMP, other).positions
     assert pin.trip_id is None
+
+
+@pytest.mark.parametrize(("failure", "reason"), [
+    (TimeoutError("private"), "timeout"),
+    (aiohttp.ClientConnectionError("private"), "connection error"),
+    (gps.FeedError("HTTP 503", 120), "HTTP 503"),
+    (_header(STAMP - 90) + _assignment() + _later(), "snapshot is 90s old (limit 90s)"),
+    (b"invalid", "invalid trip updates"),
+])
+async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatch, failure, reason):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    coordinator = MagicMock(line="151")
+    coordinator.known.return_value = [ZTMDepartureDataReading(dt=NOW, trip_id=key, kierunek="Centre") for key in (TRIP, LATER)]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
+    feed._wants[lambda: "151"] = MagicMock()
+    positions = _header() + _assignment(position=True)
+    download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 300), positions, failure])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert not feed.failed
+    assert not feed.has_polled("151")
+    assert feed.diagnostics("151")["assignment_error"] == reason
+    vehicle, = feed.vehicles_of("151")
+    assert vehicle.number == "TEST"
+    assert vehicle.trip_id is None
+    assert vehicle.assignment_time is None
+    assert feed.find("151", TRIP) is None
+    if isinstance(failure, gps.FeedError):
+        clock[0] = 30
+        download.side_effect = [_header() + _assignment(position=True, number=b"NEW")]
+        await feed.poll()
+        assert download.await_count == 4
+        assert feed.vehicles_of("151")[0].number == "NEW"
+        assert feed.diagnostics("151")["assignment_error"] == reason
+    clock[0] = 120
+    stamp = STAMP + 120
+    download.side_effect = [
+        _header(stamp) + _assignment(position=True, stamp=stamp),
+        _header(stamp) + _assignment(stamp=stamp) + _later(stamp=stamp),
+    ]
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.diagnostics("151")["assignment_error"] is None
 
 
 async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runtime, monkeypatch):
@@ -637,7 +702,7 @@ async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime
     frozen = _header(STAMP - 2) + _assignment(position=True, stamp=STAMP - 198)
     frozen += _assignment(position=True, stamp=STAMP - 197)
     restored = _header(STAMP + 60) + _event(stamp=STAMP + 60)
-    download = AsyncMock(side_effect=[primary, updates, frozen, primary, restored])
+    download = AsyncMock(side_effect=[primary, frozen, updates, primary, restored])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
     assert feed.outage("151")
@@ -672,10 +737,10 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     updates = _header() + bad + _assignment(stamp=STAMP - 10) + _later()
     positions = _header() + _assignment(position=True)
     primary = _header(STAMP + 90) + _event(stamp=STAMP + 90)
-    download = AsyncMock(side_effect=[expired, updates, positions, expired, updates, positions, updates, positions, primary])
+    download = AsyncMock(side_effect=[expired, positions, updates, expired, positions, updates, positions, updates, primary])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
-    assert [call.args[1:] for call in download.await_args_list] == [(), (UPDATES, gps.UPDATE_LIMIT), (POSITIONS,)]
+    assert [call.args[1:] for call in download.await_args_list] == [(), (POSITIONS,), (UPDATES, gps.UPDATE_LIMIT)]
     assert not feed.failed
     assert not feed.has_polled("151")
     assert not feed.outage("151")

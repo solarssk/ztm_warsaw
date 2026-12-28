@@ -74,7 +74,7 @@ def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure
     if not state or state.attributes.get("Trip ID") != departure.trip_id:
         return {}
     result: dict[str, Any] = {"gps": {"entity": pin, "trip": departure.trip_id}}
-    if vehicle.wheelchair:
+    if vehicle.wheelchair and vehicle.assignment_time is None:
         result["wheelchair"] = vehicle.wheelchair == 2
     return result
 

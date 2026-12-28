@@ -163,6 +163,7 @@ class Snapshot:
     received: int
     usable: int
     positions: tuple[Vehicle, ...]
+    assignment_error: str | None = None
 
 
 def _header(raw: bytes, now: float) -> int:

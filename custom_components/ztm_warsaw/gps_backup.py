@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
+from copy import replace
 from typing import NamedTuple
 
-from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, _bytes, _envelope, _fields, _text, parse
+from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, StaleFeed, _bytes, _envelope, _fields, _text, parse
 
 POSITIONS = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions"
 UPDATES = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/tripUpdates"
@@ -51,10 +53,11 @@ def _update(raw: bytes, now: float, lines: set[str]) -> tuple[Slot, Assignment, 
 
 
 def _updates(data: bytes, now: float, lines: set[str]) -> dict[Slot, tuple[Assignment, int]]:
-    """Exclude every repeated start, including collisions across opposite directions."""
+    """Reject repeated starts and IDs before using either end of a timetable match."""
     stamp, rows = _envelope(data, now, UPDATE_LIMIT, 20000)
     unique: dict[Slot, tuple[Assignment, int]] = {}
     seen: set[Slot] = set()
+    occurrences: Counter[str] = Counter()
     for raw in rows:
         try:
             item = _update(raw, now, lines)
@@ -62,12 +65,13 @@ def _updates(data: bytes, now: float, lines: set[str]) -> dict[Slot, tuple[Assig
             continue
         if item:
             slot, assignment, observed = item
+            occurrences[assignment.trip] += 1
             if slot in seen:
                 unique.pop(slot, None)
             else:
                 unique[slot] = assignment, min(stamp, observed)
                 seen.add(slot)
-    return unique
+    return {slot: pair for slot, pair in unique.items() if occurrences[pair[0].trip] == 1}
 
 
 def _slot(key: str) -> Slot | None:
@@ -96,7 +100,7 @@ def _matches(
         slot = _slot(key)
         if slot is not None and slot in updates:
             starts.setdefault(slot, []).append((key, destination))
-    later: dict[tuple[str, str, str, str, int], tuple[str, int]] = {}
+    later: dict[tuple[str, str, str, str, int], int] = {}
     result = {}
     for slot in sorted(starts, reverse=True):
         if len(starts[slot]) != 1:
@@ -105,15 +109,21 @@ def _matches(
         assignment, stamp = updates[slot]
         duty = key.rsplit("_", 1)[-1].rsplit(":", 1)[0]
         group = duty, destination, assignment.vehicle, assignment.number, assignment.direction
-        if group in later and later[group][0] != assignment.trip:
-            result[slot] = assignment, key, min(stamp, later[group][1])
-        later[group] = assignment.trip, stamp
+        if group in later:
+            result[slot] = assignment, key, min(stamp, later[group])
+        later[group] = stamp
     return result
 
 
-def parse_backup(data: bytes, updates: bytes, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
+def parse_backup(data: bytes, updates: bytes | None, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
     """Keep unassigned vehicles on the line map without guessing a departure or distance."""
-    matches = _matches(schedule, _updates(updates, now, lines))
+    problem = None
+    try:
+        assignments = _updates(updates, now, lines) if updates is not None else {}
+    except InvalidFeed as err:
+        problem = str(err) if isinstance(err, StaleFeed) else "invalid trip updates"
+        assignments = {}
+    matches = _matches(schedule, assignments)
 
     def resolve(trip: Fields, vehicle: Fields) -> tuple[str, str | None, int | None]:
         """Only the live position's own trip may claim a corroborated departure."""
@@ -127,4 +137,7 @@ def parse_backup(data: bytes, updates: bytes, lines: set[str], now: float, sched
             return line, match[1], match[2]
         return line, None, None
 
-    return parse(data, lines, now, resolve, SOURCE)
+    snapshot = parse(data, lines, now, resolve, SOURCE)
+    if problem:
+        snapshot = replace(snapshot, assignment_error=problem)
+    return snapshot

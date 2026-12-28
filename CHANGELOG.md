@@ -10,12 +10,13 @@
 
 #### 🔄 Zmieniono
 
-- **Zapasowe źródło GPS.** Jeśli masz włączony GPS i mkuran.pl przestanie dostarczać aktualne dane, karta, mapa i czujnik odległości skorzystają ze Zbiorkomu.
+- **Zapasowe źródło GPS.** Przy włączonym GPS karta, mapa i czujnik odległości korzystają ze Zbiorkomu, gdy mkuran.pl przestaje dostarczać aktualne dane.
 - **Szczegóły odjazdu.** Karta informuje o awarii GPS i oznacza kursy dopasowane według rozkładu.
 
 #### 🔧 Naprawiono
 
 - **Usuwanie urządzenia przystanku.** Opcja „Usuń urządzenie” usuwa powiązany przystanek z danej linii i zachowuje linię oraz pozostałe przystanki.
+- **Mapa linii.** Gdy brakuje przydziałów do kursów, na mapie nadal widać pojazdy z aktualną pozycją GPS.
 - **Przerwa w aktualizacji GPS.** Diagnostyka odróżnia stary plik, nieaktualne pozycje i brak danych dla całej Warszawy.
 
 ### English
@@ -28,6 +29,7 @@
 #### 🔧 Fixed
 
 - **Removing a stop device.** Choosing “Remove device” removes the associated stop from that line and keeps the line and its other stops.
+- **Line map.** Vehicles with fresh GPS positions remain visible when trip assignments are unavailable.
 - **Stalled GPS updates.** Diagnostics distinguish an outdated file, expired vehicle positions and a citywide loss of GPS data.
 
 ## [2.0.2] - 2026-12-28

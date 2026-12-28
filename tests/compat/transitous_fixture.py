@@ -68,7 +68,7 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     following = replace(current, trip_id=LATER, dt=current.dt + timedelta(minutes=75))
     with (
         patch.object(coordinator, "data", replace(coordinator.data, departures=[current, following])),
-        patch.object(gps, "_download", side_effect=[stale, updates, positions]),
+        patch.object(gps, "_download", side_effect=[stale, positions, updates]),
         patch.object(gps, "monotonic", return_value=feed._next + 1),
     ):
         await feed.poll()
@@ -82,6 +82,19 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     trip = transitous.Departure("test", TRIP, "151", "Test destination", datetime.now(UTC), None, False)
     connection = MagicMock()
     assert card._pin(hass, connection, trip)["gps"] == {"entity": pin_id, "trip": TRIP}
+    with (
+        patch.object(gps, "_download", side_effect=[stale, positions, gps.FeedError("HTTP 503", 120)]),
+        patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
+    ):
+        await feed.poll()
+    await hass.async_block_till_done()
+    line_pin = hass.states.get(pin_id)
+    assert line_pin.attributes["Vehicle number"] == "TEST01"
+    assert "Trip ID" not in line_pin.attributes
+    assert "Trip match" not in line_pin.attributes
+    assert card._pin(hass, connection, trip) == {}
+    assert hass.states.get(entity_id + "_vehicle_distance").state == "unknown"
+    assert not feed.has_polled("151")
     with patch.object(gps, "monotonic", return_value=feed._next + 1):
         await feed.poll()
     await hass.async_block_till_done()
