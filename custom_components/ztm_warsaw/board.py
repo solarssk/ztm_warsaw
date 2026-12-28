@@ -6,18 +6,24 @@ import asyncio
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from time import monotonic
 from typing import Any, Mapping
 
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
 
 from . import transitous as api
 from .vehicles import distance_m
 
 
+# Per cache, independent of the number of lines or dashboards sharing a stop.
+MAX_STOPS = 128
+LIVE_TTL = 60
+SCHEDULE_TTL = 3600
+LOCATION_TTL = 86400
 WKD_PREFIX = "pl-Warszawska-Kolej-Dojazdowa_"
 
 
@@ -96,18 +102,83 @@ def _retry_seconds(value: str | None) -> float:
     return 60
 
 
+@dataclass
+class _Gate:
+    """Count waiters as well as the owner, including the handoff between them."""
+
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    users: int = 0
+
+
 class Boards:
     """Share short-lived pages across lines and dashboards, without a periodic task."""
 
-    def __init__(self) -> None:
+    def __init__(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
         """Keep data in memory for this HA instance only."""
+        self._loop = loop
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
-        self._locks: dict[Stop, asyncio.Lock] = {}
+        self._locks: dict[Stop, _Gate] = {}
+        self._expiry: asyncio.TimerHandle | None = None
         self._schedules: dict[Stop, tuple[float, tuple[datetime, datetime], api.BoardPage]] = {}
         self.lookup_lock = asyncio.Lock()
         self._blocked_until = 0.0
         self._live_blocked_until = 0.0
+
+    @contextmanager
+    def _gate(self, stop: Stop) -> Iterator[asyncio.Lock]:
+        """Reserve a lock before awaiting it and release the reservation even on cancellation."""
+        gate = self._locks.setdefault(stop, _Gate())
+        gate.users += 1
+        try:
+            yield gate.lock
+        finally:
+            gate.users -= 1
+            if not gate.users:
+                del self._locks[stop]
+                self._expire()
+
+    def _trim[*Fields](
+        self, cache: dict[Stop, tuple[float, *Fields]], ttl: int, now: float, keep_until: float = 0,
+    ) -> float:
+        """Drop expired idle entries and evict the oldest excess entries before scheduling cleanup."""
+        deadline = float("inf")
+        keys = list(cache)
+        if len(keys) > MAX_STOPS:
+            keys.sort(key=lambda key: cache[key][0])
+        for key in keys:
+            if key in self._locks:
+                continue
+            expires = max(cache[key][0] + ttl, keep_until)
+            if expires <= now or len(cache) > MAX_STOPS:
+                del cache[key]
+            else:
+                deadline = min(deadline, expires)
+        return deadline
+
+    @callback
+    def shutdown(self, _event: Event) -> None:
+        """Prevent an in-flight fetch from rearming cleanup during HA shutdown."""
+        self._loop = None
+        self._cancel_expiry()
+
+    def _cancel_expiry(self) -> None:
+        """Keep at most one callback attached to the event loop."""
+        if self._expiry is not None:
+            self._expiry.cancel()
+            self._expiry = None
+
+    def _expire(self) -> None:
+        """Keep one wakeup for the next expiry, even if the last dashboard has closed."""
+        self._cancel_expiry()
+        now = monotonic()
+        deadline = min(
+            self._trim(self._pages, LIVE_TTL, now),
+            self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
+            self._trim(self._locations, LOCATION_TTL, now),
+        )
+        if self._loop is not None and deadline < float("inf"):
+            self._expiry = self._loop.call_later(deadline - now, self._expire)
 
     def _check_limit(self) -> None:
         """Reject new requests while any Transitous endpoint is cooling down."""
@@ -141,11 +212,11 @@ class Boards:
         """Keep live estimates for a minute and reuse the exact timetable during a live rate limit."""
         if window is None:
             cached = self._pages.get(stop)
-            if cached and now - cached[0] < 60:
+            if cached and now - cached[0] < LIVE_TTL:
                 return cached[1], now - cached[0]
         else:
             saved = self._schedules.get(stop)
-            if saved and saved[1] == window and (now - saved[0] < 3600 or now < self._live_blocked_until):
+            if saved and saved[1] == window and (now - saved[0] < SCHEDULE_TTL or now < self._live_blocked_until):
                 return saved[2], now - saved[0]
         return None
 
@@ -157,7 +228,7 @@ class Boards:
     async def _resolve(self, hass: HomeAssistant, stop: Stop, now: float) -> str:
         """Provider IDs can change with each timetable build. Revalidate daily."""
         saved = self._locations.get(stop)
-        if saved and now - saved[0] < 86400:
+        if saved and now - saved[0] < LOCATION_TTL:
             return saved[1]
         ident = stop.resolve(await api.async_nearby(hass, stop.lat, stop.lon))
         self._locations[stop] = (now, ident)
@@ -165,12 +236,13 @@ class Boards:
 
     async def _load(self, hass: HomeAssistant, stop: Stop, window: tuple[datetime, datetime] | None) -> tuple[api.BoardPage, float]:
         """Coalesce simultaneous requests and return the page with its actual age in seconds."""
-        async with self._locks.setdefault(stop, asyncio.Lock()):
-            now = monotonic()
-            if cached := self._cached(stop, now, window):
-                return cached
-            with self.request(live=window is None):
-                return await self._fetch(hass, stop, now, window)
+        with self._gate(stop) as lock:
+            async with lock:
+                now = monotonic()
+                if cached := self._cached(stop, now, window):
+                    return cached
+                with self.request(live=window is None):
+                    return await self._fetch(hass, stop, now, window)
 
     async def _fetch(
         self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,
@@ -194,5 +266,9 @@ class Boards:
 
 def shared_boards(hass: HomeAssistant) -> Boards:
     """Use one location cache, request lock and rate limit per Home Assistant instance."""
-    boards: Boards = hass.data.setdefault("ztm_warsaw_boards", Boards())
+    boards: Boards | None = hass.data.get("ztm_warsaw_boards")
+    if boards is None:
+        boards = Boards(hass.loop)
+        hass.data["ztm_warsaw_boards"] = boards
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, boards.shutdown)
     return boards
