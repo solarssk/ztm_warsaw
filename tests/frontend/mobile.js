@@ -102,7 +102,7 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "offline").textContent.includes(tile ? "No data" : "Departure data unavailable"), "Offline");
   await change("empty");
   const empty = layout(size, "no service");
-  check(empty.textContent.includes(tile ? "No departures" : "That’s all for today"), "No service: " + empty.textContent);
+  check(empty.textContent.includes(size === "small" ? "No departures" : "That’s all for today"), "No service: " + empty.textContent);
   await change("tomorrow");
   const next = layout(size, "tomorrow");
   check(next.textContent.includes("00:09"), "Missing next-day time: " + next.textContent);

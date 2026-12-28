@@ -7,7 +7,7 @@ from custom_components.ztm_warsaw.entries import runtimes
 from tests.compat.transitous_fixture import install
 
 
-async def test_identical_board_updates_leave_recorder_history_unchanged(hass, enable_custom_integrations, recorder_mock):
+async def test_identical_board_updates_leave_recorder_history_unchanged(recorder_mock, hass, enable_custom_integrations):
     entry, ident = await install(hass)
     (unit,) = runtimes(entry).values()
     coordinator = unit["coordinator"]
