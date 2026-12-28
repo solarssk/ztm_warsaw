@@ -755,15 +755,15 @@ const styles = `
       position:absolute; z-index:1; inset-block-start:3px; inset-inline-start:16px;
       white-space:nowrap; font-size:11px; line-height:17px; text-decoration:none;
     }
-    .card-content > .provider-link:is(:hover,:focus-visible) { text-decoration:underline; }
+    .card-content > .provider-link:is(:hover,:focus-visible) { color:var(--primary-color); }
     .card-content > h2:has(+ .provider-link) { padding-inline-end:112px; }
     .card-content > h2 + .provider-link { inset-inline:auto 16px; inset-block-start:16px; }
     .card-content:not(.tile) > .provider-link:first-child + .departures > :first-child {
       padding-block-start:13px; box-sizing:border-box;
     }
     .tile > .provider-link { inset-inline-start:8px; inset-block-start:2px; font-size:10px; }
-    .tile.tall > .provider-link { inset-inline:auto 12px; inset-block-start:5px; font-size:11px; }
-    .tile.tall .tile-origin { padding-block-start:14px; }
+    .tile.tall > .provider-link { inset-inline:auto 12px; inset-block-start:3px; font-size:11px; }
+    .tile.tall .tile-origin { padding-block-start:16px; }
     .tile > .provider-link + .departures .tile-button:not(.large) {
       grid-template-rows:17px minmax(0,1fr); padding:2px 8px 4px; column-gap:5px;
     }
