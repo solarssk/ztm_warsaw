@@ -1710,3 +1710,60 @@ test("the editor groups a migrated stop and a new line by resolved boarding ID",
   const grouped = sources({states:{"sensor.a":item("1234","place"),"sensor.b":item("t000","place"),"sensor.c":item("t001","other")}});
   assert.deepEqual(grouped.map(row=>row.stop),["place","place","other"]);
 });
+
+test("scheduled origin uses the service day after midnight and never invents a GPS fix", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const row = {scheduled:at(10), headsign:"Test A", trip:"20260103_08:16_pl-Warszawa_test"};
+  const card = await tripCard(t, {}, states, [row]);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(card.dialog.text(), /Scheduled start · 08:16/);
+  stamp += 60000;
+  card.render();
+  assert.match(card.dialog.text(), /Scheduled start has passed · No confirmed GPS/);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+  const night = await tripCard(t, {}, states, [{...row, trip:"20260102_24:45_pl-Warszawa_test"}]);
+  night.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(night.dialog.text(), /Scheduled start has passed/);
+  for (const trip of ["20260230_08:15_pl-Warszawa_test", "20260103_08:30_pl-Warszawa_test", "unknown"]) {
+    const other = await tripCard(t, {}, states, [{...row, trip}]);
+    other.content.children[0].dispatchEvent(new Event("click"));
+    assert.match(other.dialog.text(), /No confirmed GPS/);
+    assert.doesNotMatch(other.dialog.text(), /Scheduled start/);
+  }
+});
+
+test("line map includes both directions without borrowing a vehicle for the selected trip", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const maps = [];
+  window.loadCardHelpers = async () => ({createCardElement:config => {
+    maps.push(config.entities);
+    return document.createElement("hui-map-card");
+  }});
+  t.after(() => { delete window.loadCardHelpers; });
+  const marker = (extra = {}) => ({state:"1", attributes:{source:"ztm_warsaw", Line:"000",
+    "Vehicle number":"1", "Position time":at(0), ...extra}});
+  const data = {...states, "geo_location.removed":undefined, "geo_location.a":marker(), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
+    "geo_location.c":marker({Line:"001"}), "geo_location.d":marker({source:"other"}),
+    "geo_location.e":marker({"Position time":at(-2)}), "geo_location.f":{...marker(),state:"unavailable"}};
+  const card = await tripCard(t, {}, data, [{scheduled:at(45), headsign:"Test A"}]);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(card.dialog.text(), /All vehicles on line 000 \(2\)/);
+  const toggle = () => card.toggle.dispatchEvent(new Event("click"));
+  toggle();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(maps[0], ["geo_location.a","geo_location.b"]);
+  assert.match(card.dialog.text(), /Selected trip/);
+  assert.match(card.dialog.text(), /No confirmed GPS/);
+  toggle();
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+  toggle();
+  card.hass = {...card._hass, states:{...data,"geo_location.a":marker({Line:"001"})}};
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(maps.at(-1), ["geo_location.b"]);
+  stamp += 90000;
+  card.render();
+  assert.equal(card.toggle, undefined);
+  assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
+});
