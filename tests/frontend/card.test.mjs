@@ -1913,6 +1913,11 @@ test("a supplement changes only the selected departure in details and expires wi
     assert.equal(links.length, 1);
     assert.equal(links[0].text(), "Dane: zbiorkom.live");
     assert.equal(links[0].href, "https://zbiorkom.live/");
+    assert.equal(links[0].target, "_blank");
+    assert.equal(links[0].rel, "noopener noreferrer");
+    const [external] = links[0].querySelectorAll("ha-icon");
+    assert.equal(external.icon, "mdi:open-in-new");
+    assert.equal(external.ariaHidden, "true");
     stamp += 121000;
     card.render();
     assert.equal(card.dialog.querySelectorAll("a").length, 0);

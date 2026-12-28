@@ -503,11 +503,15 @@ function sourceLabel(language) {
   return language?.startsWith("pl") ? "Dane: zbiorkom.live" : "Data: zbiorkom.live";
 }
 
-function sourceLink(language) {
-  const link = element("a", "provider-link", sourceLabel(language));
-  link.href = "https://zbiorkom.live/";
+function externalLink(label, url, className = "") {
+  const link = element("a", className, label);
+  link.href = url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
+  const icon = element("ha-icon", "");
+  icon.icon = "mdi:open-in-new";
+  icon.ariaHidden = "true";
+  link.append(icon);
   return link;
 }
 
@@ -516,15 +520,7 @@ function attribution() {
   const links = element("span", "providers");
   credits.append(element("span", "source-label"), links);
   for (const [name, url] of [["Transitous", "https://transitous.org/sources/"], ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"]]) {
-    const a = element("a", "", name);
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    const icon = element("ha-icon", "");
-    icon.icon = "mdi:open-in-new";
-    icon.ariaHidden = "true";
-    a.append(icon);
-    links.append(a);
+    links.append(externalLink(name, url));
   }
   return credits;
 }
@@ -627,7 +623,6 @@ const styles = `
       border-radius:50%; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
       box-shadow:0 0 0 1px var(--ha-card-background,var(--card-background-color,#fff));
     }
-    .provider-link { color:var(--secondary-text-color); font-size:12px; text-underline-offset:2px; }
     .details { box-sizing:border-box; min-width:min(420px,68vw); max-width:100%; padding-bottom:12px; display:grid; gap:16px;
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
@@ -662,10 +657,14 @@ const styles = `
     .map-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; width:100%; min-width:0; }
     .vehicle-info { justify-content:space-between; }
     .vehicle-field { flex-wrap:wrap; }
-    .map-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; min-width:0;
+    .map-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-width:0;
       font-size:12px; font-weight:400; line-height:1.35; color:var(--secondary-text-color); overflow-wrap:anywhere; }
     .vehicle-info .map-meta { flex:0 0 100%; }
-    .map-meta .provider-link { font-size:inherit; }
+    .provider-link { display:inline-flex; align-items:center; gap:4px; min-height:28px; min-width:0;
+      color:inherit; font-weight:500; text-decoration:none; border-radius:4px; }
+    .provider-link ha-icon { flex:none; --mdc-icon-size:14px; }
+    .provider-link:is(:hover,:focus-visible,:active) { color:var(--primary-color); }
+    .provider-link:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
     .vehicle-field strong { color:var(--primary-text-color); font-size:16px; font-weight:550; }
     .no-pin { border:0; border-radius:12px; line-height:1.4; gap:10px; padding:12px 14px;
       background:var(--secondary-background-color,#8881); }
@@ -1195,7 +1194,7 @@ function tripSummary(row, attrs, pin, now, language, t, {config, following, show
   if (pin?.bySchedule || showSource) {
     const meta = element("div", "map-meta");
     if (pin?.bySchedule) meta.append(element("span", "map-match", t.bySchedule));
-    if (showSource) meta.append(sourceLink(language));
+    if (showSource) meta.append(externalLink(sourceLabel(language), "https://zbiorkom.live/", "provider-link"));
     (facts ?? box).append(meta);
   }
   return box;
