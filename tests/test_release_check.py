@@ -15,19 +15,19 @@ CHANGELOG = """# Changelog
 
 ## [Unreleased]
 
-### Fixed
+### 🔧 Fixed
 
 - Pending fix.
 
 ## [1.2.0] - 2026-10-30
 
-### Added
+### ➕ Added
 
 - Support for tokens from dane.um.warszawa.pl.
 
 ## [1.1.4] - 2026-05-19
 
-### Fixed
+### 🔧 Fixed
 
 - Options change no longer crashes.
 
@@ -74,7 +74,7 @@ def test_last_section_drops_link_references(release_check: ModuleType, tmp_path:
 
 def test_beta_takes_the_unreleased_section(release_check: ModuleType, tmp_path: Path) -> None:
     repo = make_repo(tmp_path, "1.3.0b1")
-    assert release_check.check(repo, "v1.3.0b1") == "### Fixed\n\n- Pending fix."
+    assert release_check.check(repo, "v1.3.0b1") == "### 🔧 Fixed\n\n- Pending fix."
 
 
 @pytest.mark.parametrize("tag", ["v1.1.1", "1.2.0", "v.1.2.0", "v1.2.0b1", "v1.2.0 ", ""])
@@ -122,7 +122,7 @@ def test_main_writes_notes_and_never_echoes_the_tag(
     repo = make_repo(tmp_path, "1.2.0")
     out = tmp_path / "notes.md"
     assert release_check.main({"RELEASE_TAG": "v1.2.0", "NOTES_OUT": str(out)}, repo) == 0
-    assert out.read_text(encoding="utf-8").startswith("### Added")
+    assert out.read_text(encoding="utf-8").startswith("### ➕ Added")
 
     hostile = "v1.2.0\n::error::pwned"
     assert release_check.main({"RELEASE_TAG": hostile}, repo) == 1
@@ -137,16 +137,16 @@ def test_main_writes_notes_and_never_echoes_the_tag(
 @pytest.mark.parametrize(
     "section",
     [
-        "### Added\n\n### Changed\n\n### Fixed\n",
+        "### ➕ Added\n\n### 🔄 Changed\n\n### 🔧 Fixed\n",
         "<!-- TODO: write the notes -->\n",
-        "<!--\nmulti-line\ncomment\n-->\n\n### Added\n",
+        "<!--\nmulti-line\ncomment\n-->\n\n### ➕ Added\n",
         "\n\n   \n",
         "[1.2.0]: https://example.invalid/releases/tag/v1.2.0\n",
         "[1.2.0]:https://example.invalid/releases/tag/v1.2.0\n",
         "   [1.2.0]: https://example.invalid/releases/tag/v1.2.0\n",
         '[1.2.0]: <https://example.invalid/releases/tag/v1.2.0> "Release"\n',
         "<!-- TODO: write the notes\n",
-        "### Added\n\n<!-- TODO: write the notes\n- looks like a note but is hidden\n",
+        "### ➕ Added\n\n<!-- TODO: write the notes\n- looks like a note but is hidden\n",
     ],
 )
 def test_a_skeleton_section_is_not_release_notes(release_check: ModuleType, tmp_path: Path, section: str) -> None:
@@ -156,7 +156,7 @@ def test_a_skeleton_section_is_not_release_notes(release_check: ModuleType, tmp_
 
 
 def test_a_section_with_one_real_line_is_enough(release_check: ModuleType, tmp_path: Path) -> None:
-    repo = make_repo(tmp_path, "1.2.0", "# Changelog\n\n## [1.2.0] - 2026-10-30\n\n### Added\n\n- One real line.\n")
+    repo = make_repo(tmp_path, "1.2.0", "# Changelog\n\n## [1.2.0] - 2026-10-30\n\n### ➕ Added\n\n- One real line.\n")
     assert release_check.check(repo, None).endswith("- One real line.")
 
 
@@ -287,8 +287,8 @@ def test_bilingual_notes_for_each_published_beta(release_check: ModuleType, tmp_
         (repo / guide).parent.mkdir(parents=True)
         (repo / guide).write_bytes((root / guide).read_bytes())
         body = release_check.check(repo, f"v{version}")
-        assert body.startswith("### Polski\n\n#### Przy aktualizacji\n\n- **")
-        assert body.count("\n\n### English\n\n#### Adopter action\n\n- **") == 1
+        assert body.startswith("### Polski\n\n#### ⚠️ Przy aktualizacji\n\n- **")
+        assert body.count("\n\n### English\n\n#### ⚠️ Adopter action\n\n- **") == 1
         assert body.count("Przed aktualizacją z 1.x") == body.count("Before upgrading from 1.x") == 1
         assert body.count("#### ") >= 4
         bodies.add(body)
@@ -298,8 +298,8 @@ def test_bilingual_notes_for_each_published_beta(release_check: ModuleType, tmp_
 @pytest.mark.parametrize("version", ["2.0.2", "2.1.0b1", "3.0.0"])
 def test_release_style(release_check: ModuleType, tmp_path: Path, version: str) -> None:
     """Preview and published notes preserve the full Markdown, including changes beyond five."""
-    pl = "#### Dodano\n\n- **Mapa.** Widać pojazdy.\n\n#### Naprawiono\n\n"
-    en = "#### Added\n\n- **Map.** Vehicles appear on the map.\n\n#### Fixed\n\n"
+    pl = "#### ➕ Dodano\n\n- **Mapa.** Widać pojazdy.\n\n#### 🔧 Naprawiono\n\n"
+    en = "#### ➕ Added\n\n- **Map.** Vehicles appear on the map.\n\n#### 🔧 Fixed\n\n"
     pl += "\n".join(f"- **Linia {i}.** Odjazdy wróciły." for i in range(6))
     en += "\n".join(f"- **Line {i}.** Departures are back." for i in range(6))
     section = f"### Polski\n\n{pl}\n\n### English\n\n{en}"
@@ -313,31 +313,35 @@ def test_release_style(release_check: ModuleType, tmp_path: Path, version: str) 
     )
 
 
-def test_all_bilingual_versions_render_in_full(release_check: ModuleType) -> None:
+def test_all_bilingual_versions_render_in_full(release_check: ModuleType, tmp_path: Path) -> None:
     """Keep earlier notes readable and prevent the release generator from dropping a change."""
     root = SCRIPT.parents[1]
     text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    versions = [line.split("]")[0][4:] for line in text.splitlines() if line.startswith("## [2.")]
-    assert {"2.0.0", "2.0.1", "2.0.2"}.issubset(versions)
+    versions = [line.split("]")[0][4:] for line in text.splitlines() if line.startswith(("## [1.", "## [2."))]
+    assert {"1.1.4", "1.2.0", "1.2.1", "2.0.0", "2.0.1", "2.0.2"}.issubset(versions)
     for version in versions:
         section = release_check.extract_section(text, version)
         body = release_check.bilingual_notes(root, text, version)
+        if version.startswith("1."):
+            repo = make_repo(tmp_path / version, version, text)
+            assert release_check.check(repo, f"v{version}") == body == section
         for line in section.splitlines():
             if line.startswith(("- ", "#### ")):
                 assert line in body.splitlines()
 
 
 @pytest.mark.parametrize("polish", [
-    "- **Mapa.** Zmiana.", "#### Inne\n- **Mapa.** Zmiana.", "#### Dodano",
-    "#### Dodano\n- 🚏 **Mapa.** Zmiana.", "#### Dodano\n- **Mapa.** " + "x" * 240,
-    "#### Naprawiono\n- **Mapa.** Zmiana.",
-    "#### Dodano\n- **Mapa.** Zmiana.\n- **Linia.** Zmiana.",
-    "#### Dodano\n- **Mapa.** Zmiana.\n#### Dodano\n- **Linia.** Zmiana.",
-    "#### Naprawiono\n- **Mapa.** Zmiana.\n#### Dodano\n- **Linia.** Zmiana.",
+    "#### Dodano\n- **Mapa.** Zmiana.", "#### 🔧 Dodano\n- **Mapa.** Zmiana.",
+    "- **Mapa.** Zmiana.", "#### Inne\n- **Mapa.** Zmiana.", "#### ➕ Dodano",
+    "#### ➕ Dodano\n- 🚏 **Mapa.** Zmiana.", "#### ➕ Dodano\n- **Mapa.** " + "x" * 240,
+    "#### 🔧 Naprawiono\n- **Mapa.** Zmiana.",
+    "#### ➕ Dodano\n- **Mapa.** Zmiana.\n- **Linia.** Zmiana.",
+    "#### ➕ Dodano\n- **Mapa.** Zmiana.\n#### ➕ Dodano\n- **Linia.** Zmiana.",
+    "#### 🔧 Naprawiono\n- **Mapa.** Zmiana.\n#### ➕ Dodano\n- **Linia.** Zmiana.",
 ])
 def test_reject_invalid_sections(release_check: ModuleType, tmp_path: Path, polish: str) -> None:
     """Reject malformed or unpaired pending notes before they reach a release branch."""
-    text = f"## [Unreleased]\n### Polski\n{polish}\n### English\n#### Added\n- **Map.** Follow your bus."
+    text = f"## [Unreleased]\n### Polski\n{polish}\n### English\n#### ➕ Added\n- **Map.** Follow your bus."
     with pytest.raises(release_check.ReleaseCheckError):
         release_check.bilingual_notes(tmp_path, text, "Unreleased")
 
@@ -354,7 +358,7 @@ def test_new_betas_require_a_matching_translation(release_check: ModuleType, tmp
 
 def test_missing_upgrade_instructions_block_release(release_check: ModuleType, tmp_path: Path) -> None:
     """The first stable 2.0 release also needs rollback instructions."""
-    repo = make_repo(tmp_path, "2.0.0", "## [2.0.0]\n### Polski\n#### Dodano\n- **Test** PL\n### English\n#### Added\n- **Test** EN")
+    repo = make_repo(tmp_path, "2.0.0", "## [2.0.0]\n### Polski\n#### ➕ Dodano\n- **Test** PL\n### English\n#### ➕ Added\n- **Test** EN")
     with pytest.raises(release_check.ReleaseCheckError, match="upgrade instructions"):
         release_check.check(repo, None)
 
@@ -372,8 +376,8 @@ def test_missing_upgrade_instructions_block_release(release_check: ModuleType, t
 def test_release_rejects_first_person(release_check: ModuleType, tmp_path: Path, pl: str, en: str) -> None:
     """Check each language independently with otherwise valid notes."""
     text = (
-        f"## [2.1.0]\n### Polski\n#### Dodano\n- **Mapa.** {pl}\n"
-        f"### English\n#### Added\n- **Map.** {en}"
+        f"## [2.1.0]\n### Polski\n#### ➕ Dodano\n- **Mapa.** {pl}\n"
+        f"### English\n#### ➕ Added\n- **Map.** {en}"
     )
     repo = make_repo(tmp_path, "2.1.0", text)
     with pytest.raises(release_check.ReleaseCheckError, match="first person"):

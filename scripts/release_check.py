@@ -12,7 +12,7 @@ Two callers:
   empty is an error, not a request to skip the tag check.
 
 From 2.0 onward each version, including each beta, has its own Polish and English
-section. Older 1.x releases keep the original intro and Unreleased conventions.
+section. Archived bilingual 1.x notes stand alone. Original English-only files still support release intros.
 
 Messages are built from constants only. The tag arrives from the environment and
 is never echoed, so nothing here can be turned into a workflow command.
@@ -108,6 +108,8 @@ def check(root: Path, tag: str | None) -> str:
             "CHANGELOG.md has no section with real content for the manifest.json version "
             "(a beta uses [Unreleased]). Move the Unreleased notes under the version heading."
         )
+    if notes.startswith("### Polski\n"):
+        return bilingual_notes(root, changelog, version)
     return _with_intro(root, version, notes)
 
 
@@ -143,14 +145,14 @@ def _lists(text: str) -> tuple[list[str], list[str]]:
 
 
 CATEGORIES = (
-    ("Przy aktualizacji", "Adopter action"),
-    ("Dodano", "Added"),
-    ("Zmieniono", "Changed"),
-    ("Wycofywane", "Deprecated"),
-    ("Usunięto", "Removed"),
-    ("Naprawiono", "Fixed"),
-    ("Bezpieczeństwo", "Security"),
-    ("Znane ograniczenia", "Known limitations"),
+    ("⚠️ Przy aktualizacji", "⚠️ Adopter action"),
+    ("➕ Dodano", "➕ Added"),
+    ("🔄 Zmieniono", "🔄 Changed"),
+    ("⏳ Wycofywane", "⏳ Deprecated"),
+    ("➖ Usunięto", "➖ Removed"),
+    ("🔧 Naprawiono", "🔧 Fixed"),
+    ("🔒 Bezpieczeństwo", "🔒 Security"),
+    ("ℹ️ Znane ograniczenia", "ℹ️ Known limitations"),
 )
 ENTRY = re.compile(r"- \*\*[^*]{2,70}\*\*.*\S")
 
@@ -204,6 +206,8 @@ def bilingual_notes(root: Path, changelog: str, version: str) -> str:
         pl_steps, en_steps = _upgrade_steps(root)
         pl = {0: pl_steps + pl.pop(0, []), **pl}
         en = {0: en_steps + en.pop(0, []), **en}
+    if version.startswith("1."):
+        return extract_section(changelog, version)
     base = f"https://github.com/solarssk/ztm_warsaw/blob/v{version}"
     return "\n\n".join([
         "### Polski", _render_language(pl, 0), f"[Instrukcja]({base}/README.pl.md)",

@@ -157,7 +157,7 @@ For automated reviewers. Treat these as the highest priority:
   notes of a Home Assistant integration, so it is for the people who use it: one line with a bold title and one short,
   friendly sentence about what the user gets (not how it was built, no pull request numbers).
   Group changes under the matching Polish and English categories in CONTRIBUTING.md, including in
-  `[Unreleased]` and betas. Keep one change per bullet without emoji. Use impersonal wording.
+  `[Unreleased]` and betas. Use the documented icon only in each category heading. Keep one change per bullet. Use impersonal wording.
   Describe the change from the passenger’s perspective. Avoid first-person verbs and pronouns in both languages.
   `tests/test_changelog_style.py` checks the newest section.
 

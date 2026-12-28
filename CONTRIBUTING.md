@@ -74,18 +74,18 @@ pytest
 
 | Polski | English |
 |---|---|
-| Przy aktualizacji | Adopter action |
-| Dodano | Added |
-| Zmieniono | Changed |
-| Wycofywane | Deprecated |
-| Usunięto | Removed |
-| Naprawiono | Fixed |
-| Bezpieczeństwo | Security |
-| Znane ograniczenia | Known limitations |
+| ⚠️ Przy aktualizacji | ⚠️ Adopter action |
+| ➕ Dodano | ➕ Added |
+| 🔄 Zmieniono | 🔄 Changed |
+| ⏳ Wycofywane | ⏳ Deprecated |
+| ➖ Usunięto | ➖ Removed |
+| 🔧 Naprawiono | 🔧 Fixed |
+| 🔒 Bezpieczeństwo | 🔒 Security |
+| ℹ️ Znane ograniczenia | ℹ️ Known limitations |
 
 - Write one change per bullet with a bold title and a short explanation, up to 240 characters per line.
-  Use impersonal wording in both languages and review both versions for meaning. Leave out emoji,
-  introductions and PR numbers. Keep all relevant entries even when a release has more than five.
+  Use impersonal wording in both languages and review both versions for meaning. Use the icon shown above once in each
+  category heading. Leave emoji out of bullets. Omit introductions and PR numbers. Keep all relevant entries even when a release has more than five.
 - GitHub Releases uses these same sections with links to the tagged setup guides. The original 2.0.0
   releases also include the shared migration instructions from `docs/releases/upgrade-2.0.md`.
 
@@ -96,21 +96,21 @@ Example for an illustrative patch:
 
 ### Polski
 
-#### Dodano
+#### ➕ Dodano
 
 - **Dzień odjazdu.** Obok godziny nocnego kursu widać dzień tygodnia.
 
-#### Naprawiono
+#### 🔧 Naprawiono
 
 - **Zmiana daty.** Po północy karta pokazuje właściwy dzień odjazdu.
 
 ### English
 
-#### Added
+#### ➕ Added
 
 - **Departure day.** Night departures show the day of the week next to the time.
 
-#### Fixed
+#### 🔧 Fixed
 
 - **Date change.** The card shows the correct departure day after midnight.
 ```
