@@ -39,6 +39,8 @@
 
 **Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles. [mkuran.pl](https://mkuran.pl/gtfs/) fournit les positions GPS facultatives des véhicules à Varsovie. Si le GPS est activé et que la source principale est indisponible, l’intégration récupère les positions des véhicules et leur affectation aux trajets auprès de [Zbiorkom](https://zbiorkom.live/). Si les deux sources GPS sont indisponibles, l’intégration vérifie si le [portail de données de Varsovie](https://dane.um.warszawa.pl/) signale une maintenance. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
 
+Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte envoie à Zbiorkom la zone autour du point d’arrêt public et son identifiant, même si le GPS est désactivé. Désactivez les prévisions sur la carte pour arrêter ces requêtes.
+
 ## 📱 Tableau de bord
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
@@ -120,4 +122,4 @@ Vous pouvez contribuer au projet en proposant des idées, en signalant des bugs 
 
 ## 📄 Licence
 
-Licence MIT
+Le code et la documentation du projet sont sous [licence MIT](LICENSE). Les données et l’accès aux API sont soumis à des [conditions distinctes](NOTICE.md). Gardez le lien [Data: zbiorkom.live](https://zbiorkom.live/) visible à côté des données de Zbiorkom, y compris sur vos propres cartes.

@@ -39,6 +39,8 @@
 
 **Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili. [mkuran.pl](https://mkuran.pl/gtfs/) fornisce le posizioni GPS opzionali dei veicoli a Varsavia. Se il GPS è attivo e la fonte principale non è disponibile, l’integrazione richiede a [Zbiorkom](https://zbiorkom.live/) le posizioni dei veicoli e le corse assegnate. Se entrambe le fonti GPS non sono disponibili, l’integrazione verifica se il [portale dei dati di Varsavia](https://dane.um.warszawa.pl/) segnala lavori di manutenzione. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/03-Data-Coverage.md) (in inglese).
 
+Se Transitous non fornisce una previsione per un autobus o un tram, la scheda invia a Zbiorkom la zona della fermata pubblica e il suo identificativo, anche con il GPS disattivato. Per interrompere queste richieste, disattiva le previsioni nella scheda.
+
 ## 📱 Sulla plancia
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
@@ -120,4 +122,4 @@ Puoi contribuire allo sviluppo del progetto con idee, segnalazioni di errori e p
 
 ## 📄 Licenza
 
-Licenza MIT
+Il codice e la documentazione del progetto sono distribuiti con [licenza MIT](LICENSE). I dati e l’accesso alle API sono soggetti a [condizioni separate](NOTICE.md). Mantieni visibile il link [Data: zbiorkom.live](https://zbiorkom.live/) accanto ai dati di Zbiorkom, anche sulle tue mappe.

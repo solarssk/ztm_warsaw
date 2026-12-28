@@ -380,6 +380,7 @@ function predictedRows(entity, attrs, departures, options, now) {
     if (!Number.isFinite(at) || !Number.isFinite(planned) || at < now) continue;
     if (dep.cancelled ? options.show_cancelled === false : at < now + walk * 60000) continue;
     rows.push({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? dep, gps:dep.gps, outage:dep.gps_unavailable === true,
+      zbiorkom:dep.prediction_source === "zbiorkom.live",
       maintenance:dep.city_maintenance === true, accessible:dep.wheelchair === true,
       cancelled: dep.cancelled, headsign: dep.headsign,
       line: String(attrs["Line, Number"]) });
@@ -477,6 +478,18 @@ function element(tag, className, value) {
   return node;
 }
 
+function sourceLabel(language) {
+  return language?.startsWith("pl") ? "Dane: zbiorkom.live" : "Data: zbiorkom.live";
+}
+
+function sourceLink(language) {
+  const link = element("a", "provider-link", sourceLabel(language));
+  link.href = "https://zbiorkom.live/";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
 function attribution() {
   const credits = element("nav", "credits");
   const links = element("span", "providers");
@@ -529,15 +542,19 @@ function durationText(minutes, language) {
   return minutes % 60 ? hours + " " + format(minutes % 60, "minute") : hours;
 }
 
-function deviation(delta, language, t) {
-  if (delta === 0) {
+function deviation(milliseconds, language, t) {
+  if (milliseconds === 0) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = t.onTime;
     return dot;
   }
-  const prefix = delta > 0 ? "+" : "-";
-  return element("small", delta > 0 ? "late" : "early", prefix + durationText(Math.abs(delta), language));
+  const absolute = Math.abs(milliseconds);
+  const label = absolute < 60000 ?
+    new Intl.NumberFormat(language, { style:"unit", unit:"second" }).format(Math.ceil(absolute / 1000)) :
+    durationText(Math.round(absolute / 60000), language);
+  const late = milliseconds > 0;
+  return element("small", late ? "late" : "early", (late ? "+" : "-") + label);
 }
 
 function tomorrowLabel(language) {
@@ -559,7 +576,7 @@ function departureTime(row, now, language, showPlan, t, config = {}) {
   const trip = element("span", "trip");
   const times = element("small", "detail");
   const clock = stamp => warsaw.format(stamp).slice(-5);
-  if (live) times.append(deviation(Math.round((at - planned) / 60000), language, t));
+  if (live) times.append(deviation(at - planned, language, t));
   if (showPlan && live && clock(at) !== clock(planned)) {
     times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
   }
@@ -579,6 +596,20 @@ const styles = `
       border-radius:50%; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
       box-shadow:0 0 0 1px var(--ha-card-background,var(--card-background-color,#fff));
     }
+    .provider-link { color:var(--secondary-text-color); font-size:12px; text-underline-offset:2px; }
+    .card-content > .provider-link { display:block; text-align:center; font-size:11px; line-height:14px; }
+    .card-content[data-source] .fixed { height:calc(var(--ztm-row) * var(--ztm-slots) - 14px); }
+    .card-content[data-source] .fixed .ztm-entry { min-height:42px; }
+    .tile[data-source] { position:relative; }
+    .tile > .provider-link { position:absolute; bottom:1px; left:50%; transform:translateX(-50%); white-space:nowrap; }
+    .tile[data-source] .tile-button:not(.large) {
+      padding-block:0 15px; grid-template-rows:20px 18px; row-gap:0;
+    }
+    .tile[data-source] .tile-button:not(.large) :is(.tile-time,.ztm-direction) { line-height:1.05; }
+    .tile[data-source] .tile-button.large {
+      padding-block:4px 18px; grid-template-rows:25px minmax(0,1fr) 36px;
+    }
+    .tile[data-source] .large .ztm-direction { -webkit-line-clamp:1; max-height:1.15em; }
     .details { min-width:min(420px,68vw); padding-bottom:16px; display:grid; gap:16px;
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
@@ -927,6 +958,10 @@ function fleetKey(pins) {
   return pins.map(p => p.id).sort((a, b) => a.localeCompare(b)).join(",");
 }
 
+function backupPosition(attrs) {
+  return attrs["Trip match"] === "schedule" || String(attrs.attribution).includes("zbiorkom.live");
+}
+
 function linePins(hass, line, now) {
   const pins = [];
   for (const id of Object.keys(hass.states)) {
@@ -934,7 +969,7 @@ function linePins(hass, line, now) {
     const {state, attributes:a} = hass.states[id] ?? {};
     if (a?.source !== "ztm_warsaw" || a.Line !== line || !a["Vehicle number"] || state === "unavailable") continue;
     const seen = Date.parse(a["Position time"]);
-    if (seen <= now && now - seen < 90000) pins.push({id, seen});
+    if (seen <= now && now - seen < 90000) pins.push({id, seen, backup:backupPosition(a)});
   }
   return pins;
 }
@@ -946,7 +981,7 @@ function mapPin(hass, row, now) {
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
   const seen = Date.parse(attrs["Position time"]);
-  return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], bySchedule:attrs["Trip match"] === "schedule" } : null;
+  return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], backup:backupPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
 }
 
 function clockAt(at, now, language) {
@@ -1010,7 +1045,7 @@ function detailTiming(row, now, language, t, config) {
   if (changed) {
     const status = element("div", "change");
     if (config.detail_plan) status.append(element("span", "", t.planned + " " + clockAt(row.planned, now, language)));
-    status.append(deviation(Math.round((row.at - row.planned) / 60000), language, t));
+    status.append(deviation(row.at - row.planned, language, t));
     panel.append(status);
   }
   if (localDate(row.at) === localDate(now)) {
@@ -1031,7 +1066,7 @@ function laterTrips(row, rows, config, now, language, t) {
     const item = element("div", "next-item");
     const clock = element("strong", "", clockAt(next.at, now, language));
     item.append(clock);
-    if (next.live) item.append(deviation(Math.round((next.at - next.planned) / 60000), language, t));
+    if (next.live) item.append(deviation(next.at - next.planned, language, t));
     if (!config.detail_direction) item.append(element("span", "next-name", next.headsign));
     list.append(item);
     if (list.children.length === count) break;
@@ -1080,6 +1115,13 @@ function positionNotice(row, now, language, t) {
   return notice;
 }
 
+function streetService(row, attrs) {
+  const mode = attrs["Line, Transport Mode"];
+  if (modeCodes.has(mode) && mode !== "TRAM") return false;
+  const rail = /(?:^|_)pl-(?:Polish-Trains|Warszawska-Kolej-Dojazdowa)_/;
+  return !rail.test(row.trip) && !rail.test(attrs["Stop, Transitous ID"]);
+}
+
 function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   const box = element("div", "details");
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
@@ -1101,8 +1143,8 @@ function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(row, detailRows, config, now, language, t));
   if (pin) {
     box.append(vehicleDetails(pin, t));
-    if (pin.bySchedule) box.append(element("div", "next-label", t.bySchedule + " · zbiorkom.live"));
-  } else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
+    if (pin.bySchedule) box.append(element("div", "next-label", t.bySchedule));
+  } else if (!row.cancelled && config.detail_map && config.detail_no_gps && streetService(row, attrs)) {
     box.append(positionNotice(row, now, language, t));
   }
   return box;
@@ -1180,7 +1222,7 @@ function tileTiming(row, now, hass, config, t, large) {
   if (parts) time.append(element("span", "tile-unit", " " + parts[2]));
   const meta = element("span", "tile-meta");
   const status = config.tile_status && row.live &&
-    deviation(Math.round((row.at - row.planned) / 60000), hass.language, t);
+    deviation(row.at - row.planned, hass.language, t);
   if (large && status) meta.append(status);
   meta.append(element("span", "tile-secondary", secondary));
   if (!large && status) meta.append(status);
@@ -1430,12 +1472,19 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   // Lovelace assigns the public layout property before it connects the card.
-  #applyLayout() {
+  #applyLayout(credited) {
+    const links = [];
+    if (credited) {
+      this.frame.dataset.source = "zbiorkom";
+      this.credit ??= sourceLink(this._hass.language);
+      setText(this.credit, sourceLabel(this._hass.language));
+      links.push(this.credit);
+    } else delete this.frame.dataset.source;
     const { compact, fixed_height: fixed, entities, limit, title } = this.config;
     if (this.config.tile) {
       this.frame.className = "card-content tile";
       this.content.className = "departures";
-      reconcile(this.frame, [this.content]);
+      reconcile(this.frame, [this.content, ...links]);
       return;
     }
     const frame = compact ? "card-content compact" : "card-content";
@@ -1448,7 +1497,7 @@ class ZtmWarsawCard extends HTMLElement {
       this.content.style.setProperty("--ztm-slots", slots);
     }
     if (title) setText(this.heading, title);
-    reconcile(this.frame, title ? [this.heading, this.content] : [this.content]);
+    reconcile(this.frame, [title && this.heading, this.content, ...links].filter(Boolean));
   }
 
   render() {
@@ -1464,13 +1513,16 @@ class ZtmWarsawCard extends HTMLElement {
     const rows = visible.slice(0, limit);
     const next = upcoming.find(row => !row.cancelled && localDate(row.at) > today);
     const t = translate(this._hass);
-    this.#applyLayout();
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
+    const credited = Array.from(this.views.values()).some(({row, gps, preview}) =>
+      row?.zbiorkom || preview?.zbiorkom || (gps && mapPin(this._hass, row, now)?.backup));
+    // The end-of-day panel can share the board with today's last departure.
+    this.#applyLayout(credited || (nodes.includes(this.finished) && next?.zbiorkom));
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1512,7 +1564,7 @@ class ZtmWarsawCard extends HTMLElement {
     }
     if (this.dayFinished(now)) {
       const time = next && tomorrowLabel(language) + " · " + warsaw.format(next.at).slice(-5);
-      return {icon:"weather-night", title:t.finished, short:t.noTrips, time, finished:true};
+      return {icon:"weather-night", title:t.finished, short:t.noTrips, time, preview:next, finished:true};
     }
     return {icon:"calendar-blank-outline", title:continuous ? strings[0] : t.noMatchToday, short:t.noTrips};
   }
@@ -1661,7 +1713,10 @@ class ZtmWarsawCard extends HTMLElement {
     const attrs = this._hass.states[row.entity].attributes;
     this.dialog.headerTitle = row.line + " → " + row.headsign;
     const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this);
-    const pins = this.config.detail_map && !row.cancelled ? linePins(this._hass, row.line, now) : [];
+    const pins = this.config.detail_map && !row.cancelled && streetService(row, attrs) ? linePins(this._hass, row.line, now) : [];
+    if (pins.some(p => p.backup) || pin?.backup || this.detailRows.some(d => d.entity === row.entity && d.zbiorkom)) {
+      summary.append(sourceLink(this._hass.language));
+    }
     this.updateToggle(pins, row, t);
     const id = this.selected.fleet ? fleetKey(pins) : pin?.id;
     this.showMap(id, summary);
@@ -1743,6 +1798,7 @@ class ZtmWarsawCard extends HTMLElement {
     if (this.selected && (view.row?.entity !== row?.entity ||
         (view.row?.planned ?? view.row?.at) !== (row?.planned ?? row?.at))) this.clearTrip();
     view.row = row;
+    view.preview = undefined;
     this.views = new Map([["tile", view]]);
     const {button, badge, direction} = view;
     const large = tileRows(this.config) === 2;
@@ -1753,7 +1809,11 @@ class ZtmWarsawCard extends HTMLElement {
     if (!row) {
       markVehicle(view, null, t);
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
-      else emptyTile(this.emptyState(next, unavailable, now, t), view, attrs, this.config, large);
+      else {
+        const state = this.emptyState(next, unavailable, now, t);
+        view.preview = state.preview;
+        emptyTile(state, view, attrs, this.config, large);
+      }
       return [button];
     }
     setText(direction, row.headsign);

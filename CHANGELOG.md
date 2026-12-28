@@ -4,6 +4,30 @@
 
 ## [Unreleased]
 
+### Polski
+
+#### 🔄 Zmieniono
+
+- **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji opisano zasady korzystania z każdego źródła.
+
+#### 🔧 Naprawiono
+
+- **Autobusy i tramwaje.** Przy włączonych prognozach karta uzupełnia brakujące czasy z tablicy Zbiorkomu dla danego słupka, również przy wyłączonym GPS.
+- **Punktualność.** Karta pokazuje różnice poniżej minuty w sekundach i oznacza punktualny odjazd tylko wtedy, gdy prognoza zgadza się z rozkładem.
+- **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
+
+### English
+
+#### 🔄 Changed
+
+- **Data sources.** A link appears alongside Zbiorkom data, and the documentation explains the terms for each source.
+
+#### 🔧 Fixed
+
+- **Buses and trams.** With predictions enabled, the card fills gaps using Zbiorkom’s departures for the exact stop, even with GPS off.
+- **Punctuality.** The card shows differences of less than a minute in seconds and marks a trip on time only if the prediction matches the timetable.
+- **Rail and metro.** Trip details no longer report missing GPS for services without location support.
+
 ## [2.0.3] - 2026-12-28
 
 ### Polski

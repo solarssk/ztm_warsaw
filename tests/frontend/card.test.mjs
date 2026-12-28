@@ -864,6 +864,43 @@ test("the last trip stays visible with the first running line and destination to
   assert.ok(card.content.text().includes("N02 Test A Tomorrow"));
 });
 
+test("credit follows a supplemented tomorrow preview alongside today's last trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const base = {entity:"demo", show_tomorrow:false, limit:2};
+  const data = {demo:sensor("101", at(5), "00:08", "tomorrow")};
+  const tomorrow = {scheduled:"2026-01-03T23:08Z", estimated:"2026-01-03T23:10Z",
+    headsign:"Test B", prediction_source:"zbiorkom.live"};
+  const card = await tripCard(t, base, data, [
+    {scheduled:at(5), estimated:at(5), headsign:"Test A"}, tomorrow,
+  ]);
+  const links = () => card.frame.querySelectorAll("a").map(link => link.href);
+  assert.match(card.content.text(), /Last departure today 101 Test B Tomorrow · 00:10/);
+  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+  card.setConfig({...base, limit:1});
+  assert.doesNotMatch(card.content.text(), /Tomorrow/);
+  assert.deepEqual(links(), []);
+  card.setConfig({...base, limit:1, fixed_height:false});
+  assert.match(card.content.text(), /Tomorrow · 00:10/);
+  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+});
+
+test("only a visible next-day time credits an empty tile or board", async t => {
+  t.mock.method(Date, "now", () => now);
+  const config = {entity:"demo", show_tomorrow:false};
+  const data = {demo:sensor("101", at(1440))};
+  const card = await tripCard(t, config, data, [
+    {scheduled:at(1440), estimated:at(1442), headsign:"Test A", prediction_source:"zbiorkom.live"},
+  ]);
+  for (const tile of [false,true]) {
+    card.setConfig({...config, tile});
+    assert.match(card.content.text(), /Tomorrow · 08:17/);
+    assert.deepEqual(card.frame.querySelectorAll("a").map(link => link.href), ["https://zbiorkom.live/"]);
+    card.setConfig({...config, tile, direction:"Test A"});
+    assert.doesNotMatch(card.content.text(), /08:17/);
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
+  }
+});
+
 test("no last-trip claim for truncated, filtered or incomplete boards", t => {
   t.mock.method(Date, "now", () => now);
   const card = document.createElement("ztm-warsaw-card");
@@ -1744,7 +1781,7 @@ test("line map includes both directions without borrowing a vehicle for the sele
   t.after(() => { delete window.loadCardHelpers; });
   const marker = (extra = {}) => ({state:"1", attributes:{source:"ztm_warsaw", Line:"000",
     "Vehicle number":"1", "Position time":at(0), ...extra}});
-  const data = {...states, "geo_location.removed":undefined, "geo_location.a":marker(), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
+  const data = {...states, "geo_location.removed":undefined, "geo_location.a":marker({attribution:"Data: zbiorkom.live"}), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
     "geo_location.c":marker({Line:"001"}), "geo_location.d":marker({source:"other"}),
     "geo_location.e":marker({"Position time":at(-2)}), "geo_location.f":{...marker(),state:"unavailable"}};
   const card = await tripCard(t, {}, data, [{scheduled:at(45), headsign:"Test A"}]);
@@ -1754,6 +1791,7 @@ test("line map includes both directions without borrowing a vehicle for the sele
   toggle();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(maps[0], ["geo_location.a","geo_location.b"]);
+  assert.equal(card.dialog.querySelectorAll("a")[0].href, "https://zbiorkom.live/");
   assert.match(card.dialog.text(), /Selected trip/);
   assert.match(card.dialog.text(), /No confirmed GPS/);
   toggle();
@@ -1805,6 +1843,55 @@ test("details distinguish a GPS outage from an indirect match and a missing trip
   data[markerId].attributes["Trip match"] = "schedule";
   const backup = await tripCard(t, {}, data, [gpsRow]);
   backup.content.children[0].dispatchEvent(new Event("click"));
-  assert.match(backup.dialog.text(), /Trip matched by schedule · zbiorkom.live/);
+  assert.match(backup.dialog.text(), /Trip matched by schedule/);
+  assert.equal(backup.dialog.querySelectorAll("a")[0].href, "https://zbiorkom.live/");
+  assert.equal(backup.frame.querySelectorAll("a")[0].text(), "Data: zbiorkom.live");
   assert.match(backup.dialog.text(), /TEST/);
+});
+
+test("live stop data carries a credit on boards, tiles and trip details until expiry", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const row = {scheduled:at(10), headsign:"Test A", prediction_source:"zbiorkom.live"};
+  for (const tile of [false,true]) {
+    stamp = now;
+    const card = await tripCard(t, {tile}, states, [{...row, estimated:at(10)},{...row, scheduled:at(15), estimated:at(15)}]);
+    assert.equal(card.frame.querySelectorAll("a")[0].text(), "Data: zbiorkom.live");
+    card.hass = {...card._hass, language:"pl-PL"};
+    const link = card.frame.querySelectorAll("a")[0];
+    assert.equal(link.text(), "Dane: zbiorkom.live");
+    assert.equal(link.href, "https://zbiorkom.live/");
+    card.content.children[0].dispatchEvent(new Event("click"));
+    assert.match(card.dialog.text(), /Dane: zbiorkom.live/);
+    stamp += 121000;
+    card.render();
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
+  }
+});
+
+test("seconds do not become false punctuality, including the next departure", async t => {
+  t.mock.method(Date, "now", () => now);
+  const first = {headsign:"Test A", scheduled:at(10), estimated:at(10 + 2/60), prediction_source:"zbiorkom.live"};
+  const next = {...first, scheduled:at(20), estimated:at(20 - 19/60)};
+  const card = await tripCard(t, {}, states, [first,next]);
+  card.content.children[0].dispatchEvent(new Event("click"));
+  for (const view of [card.content,card.dialog]) {
+    assert.match(view.text(), /\+2 s/);
+    assert.match(view.text(), /-19 s/);
+    assert.equal(view.all().some(n => n.className === "on-time"), false);
+  }
+});
+
+test("rail and metro keep live times without a misleading GPS outage", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const [mode,trip] of [["SUBWAY","metro"],["SUBURBAN","train"],[undefined,"20260103_08:15_pl-Polish-Trains_a"], [undefined,undefined]]) {
+    const data = {demo:sensor("S4", at(10), "09:30")};
+    data.demo.attributes["Line, Transport Mode"] = mode;
+    if (!trip) data.demo.attributes["Stop, Transitous ID"] = "pl-Polish-Trains_test";
+    const card = await tripCard(t, {}, data, [{trip, scheduled:at(10), estimated:at(10), headsign:"Test A"}]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    assert.match(card.dialog.text(), /On time/);
+    assert.doesNotMatch(card.dialog.text(), /GPS|zbiorkom/);
+    assert.equal(card.toggle, undefined);
+  }
 });

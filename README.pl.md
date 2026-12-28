@@ -39,6 +39,8 @@
 
 **Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [mkuran.pl](https://mkuran.pl/gtfs/) opcjonalne pozycje GPS pojazdów w Warszawie. Jeśli GPS jest włączony, podczas awarii głównego źródła integracja pobiera pozycje i przydziały pojazdów ze [Zbiorkomu](https://zbiorkom.live/). Gdy zawiodą oba źródła GPS, integracja sprawdzi, czy [miejski portal danych](https://dane.um.warszawa.pl/) informuje o pracach serwisowych. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/03-Data-Coverage.md) (po angielsku).
 
+Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi prognozami wysyła do Zbiorkomu współrzędne okolicy publicznego przystanku i identyfikator słupka, także przy wyłączonym GPS. Wyłączenie prognoz na karcie zatrzymuje te zapytania.
+
 ## 📱 Widok na pulpicie
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
@@ -120,4 +122,4 @@ Zapraszam do rozwijania projektu — zgłaszania pomysłów, błędów i propozy
 
 ## 📄 Licencja
 
-Licencja MIT
+Kod i dokumentacja projektu są dostępne na [licencji MIT](LICENSE). Dane i dostęp do API mają [osobne warunki korzystania](NOTICE.md). Przy danych ze Zbiorkomu zachowaj widoczny link [Dane: zbiorkom.live](https://zbiorkom.live/), również na własnej mapie.

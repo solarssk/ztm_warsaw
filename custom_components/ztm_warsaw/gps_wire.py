@@ -202,7 +202,7 @@ def parse(
 ) -> Snapshot:
     """Decode in an executor. A malformed response must never look like an empty fleet."""
     timestamp, entities = _envelope(data, now)
-    attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
+    attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()} · HA {datetime.fromtimestamp(int(now), UTC).isoformat()}"
     usable = 0
     expired: list[int] = []
     positions = []

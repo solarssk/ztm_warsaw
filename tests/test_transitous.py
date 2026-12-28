@@ -1,7 +1,7 @@
 """Exercise Transitous boarding rules offline using synthetic MOTIS responses."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -231,3 +231,69 @@ async def test_missing_sign_is_not_an_empty_timetable(session):
     assert await api.async_sign(None, "1146", "03") is None
     with pytest.raises(api.TransitousError):
         await api.async_board(None, "pl-Warszawa_114603")
+
+
+async def test_warsaw_live_window_keeps_late_trips_and_honours_busy_servers(session):
+    client, response = session
+    before = datetime.now(UTC).timestamp()
+    await api.async_board(None, "pl-Warszawa_test")
+    params = client.get.call_args.kwargs["params"]
+    assert params["n"] == "40"
+    assert before - 601 <= datetime.fromisoformat(params["time"]).timestamp() <= datetime.now(UTC).timestamp() - 600
+    response.status = 503
+    response.headers = {"Retry-After": "100"}
+    with pytest.raises(api.ServiceUnavailable) as error:
+        await api.async_board(None, "pl-Warszawa_test")
+    assert error.value.retry_after == "100"
+
+
+def _street_row(offset: int):
+    """Build a unique call near the page boundary, in seconds from the current time."""
+    row = _row("pl-Warszawa_test", tripId=str(offset))
+    at = datetime.now(UTC) + timedelta(seconds=offset)
+    row["place"]["scheduledDeparture"] = at.isoformat(timespec="seconds")
+    return row
+
+
+@pytest.mark.parametrize("cursor", [None, "more"])
+async def test_busy_pole_retains_late_trips_and_restores_upcoming_updates(session, cursor):
+    client, response = session
+    past = [_street_row(-10 * i) for i in range(25, 0, -1)]
+    upcoming = [_street_row(60 * i) for i in range(1, 21)]
+    current = [dict(upcoming[0], tripCancelled=True), *upcoming[1:]]
+    current[-1]["realTime"] = True
+    current[-1]["place"]["departureTimestampReason"] = "PREDICTED"
+    current[-1]["place"]["departure"] = current[-1]["place"]["scheduledDeparture"]
+    response.json.side_effect = [
+        {"stopTimes": past + upcoming[:15], "nextPageCursor": cursor},
+        {"stopTimes": current, "nextPageCursor": "after-current"},
+    ]
+    page = await api.async_board(None, "pl-Warszawa_test")
+    lookback, latest = [call.kwargs["params"] for call in client.get.call_args_list]
+    assert (lookback["n"], latest["n"]) == ("40", "20")
+    assert datetime.fromisoformat(latest["time"]) - datetime.fromisoformat(lookback["time"]) == timedelta(minutes=10)
+    assert page.next_cursor == "after-current"
+    assert [d.trip_id for d in page.departures] == [row["tripId"] for row in past + upcoming]
+    assert page.departures[25].cancelled
+    assert page.departures[-1].estimated == page.departures[-1].scheduled
+
+
+@pytest.mark.parametrize("count", [2, 20])
+async def test_no_extra_query_when_the_board_is_complete_or_has_twenty_upcoming(session, count):
+    client, response = session
+    rows = [_street_row(-120)] + [_street_row(i * 60) for i in range(1, count + 1)]
+    response.json.return_value = {"stopTimes": rows, "nextPageCursor": "later" if count == 20 else None}
+    page = await api.async_board(None, "pl-Warszawa_test")
+    client.get.assert_called_once()
+    assert len(page.departures) == count + 1
+
+
+async def test_excluded_calls_cannot_consume_the_live_window(session):
+    client, response = session
+    response.json.side_effect = [
+        {"stopTimes": [_row("pl-Warszawa_test", pickupDropoffType="NOT_ALLOWED") for _ in range(40)]},
+        {"stopTimes": [_street_row(180)]},
+    ]
+    page = await api.async_board(None, "pl-Warszawa_test")
+    assert client.get.call_count == 2
+    assert [trip.trip_id for trip in page.departures] == ["180"]

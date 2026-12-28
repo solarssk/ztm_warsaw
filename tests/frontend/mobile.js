@@ -32,6 +32,7 @@ function fixture(mode) {
   };
   const states = {[sensor]:{state, attributes}};
   const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
+  if (mode === "today") Object.assign(row, {estimated:at, prediction_source:"zbiorkom.live"});
   return {
     language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
     user:{id:"local"}, connection:{}, states,
@@ -127,6 +128,12 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
   check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
   check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
+  const source = card.shadowRoot.querySelector(".provider-link");
+  check(source?.offsetHeight && source.href === "https://zbiorkom.live/", "Missing source");
+  const top = source.getBoundingClientRect().top;
+  for (const item of [direction, clock, button.querySelector(".tile-meta")].filter(Boolean)) {
+    check(item.getBoundingClientRect().bottom <= top + 1, "Source overlaps " + item.className + " at " + item.getBoundingClientRect().bottom + ", credit at " + top);
+  }
   return height;
 }
 
