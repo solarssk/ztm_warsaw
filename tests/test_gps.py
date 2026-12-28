@@ -567,6 +567,7 @@ SCHEDULE = {(TRIP, "Centre"), (LATER, "Centre")}
 
 @pytest.mark.parametrize("position,updates,schedule", [
     ({}, _assignment(), SCHEDULE),
+    ({}, _assignment() + _assignment(start=b"14:00:00"), SCHEDULE),
     ({"vehicle": b"4:TEST"}, _assignment() + _later(), SCHEDULE),
     ({"key": b"other"}, _assignment() + _later(), SCHEDULE),
     ({"relationship": 3}, _assignment() + _later(), SCHEDULE),
@@ -588,6 +589,47 @@ def test_unproven_assignment_keeps_only_the_line_pin(position, updates, schedule
     vehicle, = snapshot.positions
     assert vehicle.number == "TEST"
     assert vehicle.trip_id is vehicle.assignment_time is None
+
+
+def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
+    first = "20261223_24:45_pl-Warszawa_2026-12-23:N64:PcS:132:2445"
+    following = first.replace("24:45", "26:00").replace("2445", "2600")
+    current = {"line": b"N64", "start": b"24:45:00"}
+    positions = _header() + _assignment(position=True, **current)
+    updates = _header() + _assignment(**current) + _assignment(line=b"N64", start=b"26:00:00", key=b"second")
+    schedule = {(first, "Centre"), (following, "Centre")}
+    pin, = parse_backup(positions, updates, {"N64"}, STAMP, schedule).positions
+    assert pin.trip_id == first
+    wrong_day = following.replace("20261223", "20261224").replace("2026-12-23", "2026-12-24")
+    other = {(first, "Centre"), (wrong_day, "Centre")}
+    pin, = parse_backup(positions, updates, {"N64"}, STAMP, other).positions
+    assert pin.trip_id is None
+
+
+async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "151"] = MagicMock()
+    primary = _header(STAMP - 3406)
+    updates = _header() + _assignment(stamp=STAMP - 197)
+    frozen = _header(STAMP - 2) + _assignment(position=True, stamp=STAMP - 198)
+    frozen += _assignment(position=True, stamp=STAMP - 197)
+    restored = _header(STAMP + 60) + _event(stamp=STAMP + 60)
+    download = AsyncMock(side_effect=[primary, updates, frozen, primary, restored])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert feed.outage("151")
+    assert feed.vehicles_of("151") == []
+    report = feed.diagnostics("151")
+    assert report["primary_error"] == "snapshot is 3406s old (limit 90s)"
+    assert report["backup_error"] == "newest position is 197s old (limit 90s)"
+    clock[0] = 30
+    await feed.poll()
+    assert download.await_count == 4
+    clock[0] = 90
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.diagnostics("151")["backup_error"] is None
 
 
 async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recovers(runtime, monkeypatch):
@@ -612,7 +654,8 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
     assert [call.args[1:] for call in download.await_args_list] == [(), (UPDATES, gps.UPDATE_LIMIT), (POSITIONS,)]
-    assert not feed.failed and not feed.has_polled("151")
+    assert not feed.failed
+    assert not feed.has_polled("151")
     assert not feed.outage("151")
     assert feed.diagnostics("151")["provider"] == "zbiorkom.live"
     assert feed.diagnostics("151")["matched_on_line"] == 1

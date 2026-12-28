@@ -96,7 +96,7 @@ def _matches(
         slot = _slot(key)
         if slot is not None and slot in updates:
             starts.setdefault(slot, []).append((key, destination))
-    later: dict[tuple[str, str, str, str, int], int] = {}
+    later: dict[tuple[str, str, str, str, int], tuple[str, int]] = {}
     result = {}
     for slot in sorted(starts, reverse=True):
         if len(starts[slot]) != 1:
@@ -105,9 +105,9 @@ def _matches(
         assignment, stamp = updates[slot]
         duty = key.rsplit("_", 1)[-1].rsplit(":", 1)[0]
         group = duty, destination, assignment.vehicle, assignment.number, assignment.direction
-        if group in later:
-            result[slot] = assignment, key, min(stamp, later[group])
-        later[group] = stamp
+        if group in later and later[group][0] != assignment.trip:
+            result[slot] = assignment, key, min(stamp, later[group][1])
+        later[group] = assignment.trip, stamp
     return result
 
 

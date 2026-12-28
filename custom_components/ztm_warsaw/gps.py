@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import replace
+from copy import replace
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -103,7 +103,7 @@ def _age(vehicle: Vehicle, now: datetime) -> float:
 def _current(vehicle: Vehicle, now: datetime) -> Vehicle:
     """An older assignment may expire before its position. Preserve just the line pin."""
     if vehicle.assignment_time is not None and now.timestamp() - vehicle.assignment_time >= MAX_AGE_SECONDS:
-        return replace(vehicle, trip_id=None, assignment_time=None)
+        vehicle = replace(vehicle, trip_id=None, assignment_time=None)
     return vehicle
 
 

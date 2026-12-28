@@ -29,9 +29,11 @@ class InvalidFeed(ValueError):
 class StaleFeed(InvalidFeed):
     """Report the age of a complete but expired feed without exposing any vehicle data."""
 
-    def __init__(self, age: int) -> None:
+    def __init__(self, age: int, *, observation: bool = False) -> None:
         """Keep the age for diagnostics without trusting provider-supplied text."""
-        super().__init__(f"snapshot is {age}s old (limit {MAX_AGE_SECONDS}s)")
+        self.age = age
+        subject = "newest position" if observation else "snapshot"
+        super().__init__(f"{subject} is {age}s old (limit {MAX_AGE_SECONDS}s)")
 
 
 def _varint(data: bytes, offset: int) -> tuple[int, int]:
@@ -131,8 +133,10 @@ def _position(raw: bytes, now: float, attribution: str, resolve: Resolver | None
         return None
     vehicle = dict(_fields(_bytes(entity, 4)))
     stamp = vehicle.get(5)
-    if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS or 1 not in vehicle:
+    if not isinstance(stamp, int) or stamp > now or 1 not in vehicle:
         return None
+    if now - stamp >= MAX_AGE_SECONDS:
+        raise StaleFeed(int(now - stamp), observation=True)
     journey = dict(_fields(_bytes(vehicle, 1)))
     pos = dict(_fields(_bytes(vehicle, 2)))
     lat, lon = _coordinate(pos, 1), _coordinate(pos, 2)
@@ -199,10 +203,14 @@ def parse(
     timestamp, entities = _envelope(data, now)
     attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
     usable = 0
+    youngest: int | None = None
     positions = []
     for raw in entities:
         try:
             vehicle = _position(raw, now, attribution, resolve)
+        except StaleFeed as err:
+            youngest = err.age if youngest is None else min(youngest, err.age)
+            continue
         except InvalidFeed:
             continue
         if vehicle:
@@ -210,5 +218,7 @@ def parse(
             if vehicle.line in lines:
                 positions.append(vehicle)
     if entities and not usable:
+        if youngest is not None:
+            raise StaleFeed(youngest, observation=True)
         raise InvalidFeed
     return Snapshot(timestamp, len(entities), usable, tuple(positions))
