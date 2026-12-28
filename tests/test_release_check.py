@@ -344,7 +344,8 @@ def test_all_bilingual_versions_render_in_full(release_check: ModuleType, tmp_pa
             assert release_check.check(repo, f"v{version}") == body == section
         for line in body.splitlines():
             if version in archive and line.startswith("- "):
-                assert line.startswith("- **") and line.split("**", 2)[1].endswith(".")
+                assert line.startswith("- **")
+                assert line.split("**", 2)[1].endswith(".")
         for line in section.splitlines():
             if line.startswith(("- ", "#### ")):
                 assert line in body.splitlines()
