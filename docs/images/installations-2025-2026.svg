@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="944" height="300" viewBox="0 0 944 300" role="img" aria-labelledby="title description">
+  <title id="title">Home Assistant Analytics · ztm_warsaw · 2025-04-23 – 2026-12-28</title>
+  <desc id="description">615 daily installation counts, from 1 to 38. Only installations sharing integration statistics are counted.</desc>
+  <!-- Daily totals from https://ha-analytics.vaskivskyi.com/history/ztm_warsaw/total.json. A horizontal segment lasts until the next change. -->
+  <style>
+    text { font: 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; fill: #475569 }
+    .surface { fill: #ffffff; stroke: #d7e1eb }
+    .grid { stroke: #dce5ef }
+    .series { stroke: #066fd1 }
+    .point { fill: #066fd1; stroke: #ffffff; stroke-width: 3 }
+    .value { font-weight: 700; font-size: 19px; fill: #075caa }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #bfd0e1 }
+      .surface { fill: #101923; stroke: #334455 }
+      .grid { stroke: #304357 }
+      .series { stroke: #55bfff }
+      .point { fill: #55bfff; stroke: #101923 }
+      .value { fill: #79ceff }
+    }
+  </style>
+  <defs>
+    <linearGradient id="wash" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#159bea" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#159bea" stop-opacity=".035"/>
+    </linearGradient>
+  </defs>
+  <rect class="surface" x=".5" y=".5" width="943" height="299" rx="14"/>
+  <g text-anchor="end">
+    <path class="grid" d="M58 42 H868"/><text x="43" y="47">40</text>
+    <path class="grid" d="M58 92 H868"/><text x="43" y="97">30</text>
+    <path class="grid" d="M58 142 H868"/><text x="43" y="147">20</text>
+    <path class="grid" d="M58 192 H868"/><text x="43" y="197">10</text>
+    <path class="grid" d="M58 242 H868"/><text x="43" y="247">0</text>
+  </g>
+  <g text-anchor="middle">
+    <text x="58" y="276">04.2025</text>
+    <text x="230.82" y="276">09.2025</text>
+    <text x="391.76" y="276">01.2026</text>
+    <text x="550.07" y="276">05.2026</text>
+    <text x="712.33" y="276">09.2026</text>
+    <text x="868" y="276">12.2026</text>
+  </g>
+  <path class="grid" stroke-dasharray="4 5" d="M391.76 30 V242"/>
+  <path fill="url(#wash)" d="M58 237 H61.96 V232 H152.98 V227 H170.13 V222 H200.48 V217 H213.67 V212 H222.9 V207 H241.37 V202 H245.33 V197 H246.65 V202 H259.84 V197 H299.42 V192 H303.37 V187 H324.48 V182 H333.72 V187 H337.67 V182 H341.63 V187 H348.23 V182 H350.87 V177 H352.19 V167 H354.82 V162 H356.14 V167 H369.34 V162 H393.08 V157 H395.72 V162 H397.04 V157 H398.36 V152 H402.32 V147 H415.51 V142 H424.74 V137 H430.02 V142 H439.25 V147 H452.45 V142 H455.08 V137 H459.04 V142 H461.68 V137 H468.28 V132 H476.19 V137 H477.51 V132 H522.36 V127 H540.83 V122 H550.07 V117 H579.09 V112 H612.07 V107 H635.82 V102 H641.09 V107 H655.61 V102 H693.86 V107 H697.82 V102 H705.74 V97 H709.69 V92 H712.33 V87 H713.65 V82 H729.48 V72 H743.99 V67 H751.91 V62 H773.02 V57 H774.34 V62 H780.93 V57 H784.89 V62 H787.53 V57 H788.85 V52 H791.49 V57 H792.8 V52 H806 V62 H807.32 V67 H815.23 V72 H823.15 V77 H828.42 V72 H835.02 V67 H844.25 V57 H857.45 V52 H868 V242 H58 Z"/>
+  <path class="series" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" d="M58 237 H61.96 V232 H152.98 V227 H170.13 V222 H200.48 V217 H213.67 V212 H222.9 V207 H241.37 V202 H245.33 V197 H246.65 V202 H259.84 V197 H299.42 V192 H303.37 V187 H324.48 V182 H333.72 V187 H337.67 V182 H341.63 V187 H348.23 V182 H350.87 V177 H352.19 V167 H354.82 V162 H356.14 V167 H369.34 V162 H393.08 V157 H395.72 V162 H397.04 V157 H398.36 V152 H402.32 V147 H415.51 V142 H424.74 V137 H430.02 V142 H439.25 V147 H452.45 V142 H455.08 V137 H459.04 V142 H461.68 V137 H468.28 V132 H476.19 V137 H477.51 V132 H522.36 V127 H540.83 V122 H550.07 V117 H579.09 V112 H612.07 V107 H635.82 V102 H641.09 V107 H655.61 V102 H693.86 V107 H697.82 V102 H705.74 V97 H709.69 V92 H712.33 V87 H713.65 V82 H729.48 V72 H743.99 V67 H751.91 V62 H773.02 V57 H774.34 V62 H780.93 V57 H784.89 V62 H787.53 V57 H788.85 V52 H791.49 V57 H792.8 V52 H806 V62 H807.32 V67 H815.23 V72 H823.15 V77 H828.42 V72 H835.02 V67 H844.25 V57 H857.45 V52 H868"/>
+  <circle class="point" cx="58" cy="237" r="6"/>
+  <text class="value" text-anchor="middle" x="58" y="223">1</text>
+  <circle class="point" cx="391.76" cy="162" r="6"/>
+  <text class="value" text-anchor="middle" x="373" y="144">16</text>
+  <circle class="point" cx="868" cy="52" r="6"/>
+  <text class="value" text-anchor="start" x="882" y="58">38</text>
+</svg>

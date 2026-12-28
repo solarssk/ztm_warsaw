@@ -108,6 +108,16 @@ You are welcome to help develop the project by suggesting ideas, reporting bugs 
 
 </details>
 
+### 📈 Installation history
+
+[![Reported installations](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=Reported%20installations&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
+
+![Reported installations rose from 1 on 23 April 2025 to 38 on 28 December 2026.](docs/images/installations-2025-2026.svg)
+
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) counts installations that opt in to sharing integration usage data. One installation can serve several people.
+
+[Daily totals](https://ha-analytics.vaskivskyi.com/history/ztm_warsaw/total.json) · 2025-04-23 – 2026-12-28
+
 ## 📄 License
 
 MIT License

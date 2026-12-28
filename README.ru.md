@@ -108,6 +108,16 @@ ChatGPT помогал мне с синтаксисом, поиском ошиб
 
 </details>
 
+### 📈 История установок
+
+[![Установки со статистикой](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B8%20%D1%81%D0%BE%20%D1%81%D1%82%D0%B0%D1%82%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%BE%D0%B9&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
+
+![Число установок выросло с 1 на 23 апреля 2025 года до 38 на 28 декабря 2026 года.](docs/images/installations-2025-2026.svg)
+
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) учитывает только установки, для которых включена отправка статистики использования интеграций. Одной установкой могут пользоваться несколько человек.
+
+[Данные по дням](https://ha-analytics.vaskivskyi.com/history/ztm_warsaw/total.json) · 2025-04-23 – 2026-12-28
+
 ## 📄 Лицензия
 
 Лицензия MIT
