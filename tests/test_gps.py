@@ -647,7 +647,8 @@ def test_exact_provider_key_survives_a_45_second_origin():
     schedule = {(key, "Centre"), (key, "Other"), ("unknown", "Centre")}
     primary = _header() + _event() + _event(number=b"X", day=b"20261222")
     first, other = parse_primary(primary, {"151"}, STAMP, schedule).positions
-    assert first.trip_id == key and other.trip_id is None
+    assert first.trip_id == key
+    assert other.trip_id is None
     conflict, _ = parse_primary(primary, {"151"}, STAMP, SCHEDULE | schedule).positions
     assert conflict.trip_id is None
     raw = _header() + _assignment(vehicle=b"0:TEST")
@@ -662,6 +663,15 @@ def test_duplicate_reports_never_certify_the_inventory_or_assign_a_trip():
     snapshot = parse_backup(raw, duties, {"151"}, STAMP, SCHEDULE)
     assert snapshot.positions[0].trip_id is None
     assert not snapshot.verified_lines
+
+
+def test_partial_or_duplicated_positions_do_not_certify_an_inventory():
+    duties = _fleet(_report())
+    unmatched = _assignment(number=b"EXTRA", vehicle=b"3:EXTRA")
+    for extra in (_assignment(), unmatched):
+        positions = _header() + _assignment() + extra
+        snapshot = parse_backup(positions, duties, {"151"}, STAMP, SCHEDULE)
+        assert not snapshot.verified_lines
 
 
 def test_cleanup_needs_two_agreeing_backup_inventories(runtime):

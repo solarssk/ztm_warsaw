@@ -90,8 +90,8 @@ def _verified(snapshot: Snapshot, reports: Reports) -> frozenset[str]:
     observed = Counter((v.line, v.number) for v in snapshot.positions)
     listed = Counter((r.line, r.number) for r in reports.values() if r)
     lines = {line for line, _ in observed}
-    for key in observed.keys() | listed.keys():
-        if observed[key] != 1 or listed[key] != 1:
+    for key, count in (observed | listed).items():
+        if count != 1 or key not in observed or key not in listed:
             lines.discard(key[0])
     return frozenset(lines)
 
