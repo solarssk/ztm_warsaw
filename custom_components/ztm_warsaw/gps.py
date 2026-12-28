@@ -277,6 +277,7 @@ class GPSFeed:
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
         self._polled = lines.intersection(snapshot.verified_lines) if backup else lines
         self._members = {(v.line, v.number) for v in self._positions}
+        self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 

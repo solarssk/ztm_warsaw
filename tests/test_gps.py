@@ -422,6 +422,10 @@ def test_reload_keeps_custom_pin_and_device_settings(monkeypatch):
     registry.async_remove.assert_not_called()
     device.name_by_user = "My line"
     pin.options = {"conversation": {"should_expose": False}}
+    pin.entity_id = "geo_location.line_151_vehicles_map_test"
+    assert not geo_location._custom_pin(pin)
+    pin.entity_id = "geo_location.line_151_vehicles_map_mine"
+    assert geo_location._custom_pin(pin)
     pin.entity_id = "geo_location.line_151_vehicles_map_line_151_test"
     geo_location._forget_vehicles(hass, entry, set())
     registry.async_remove.assert_called_once_with(pin.entity_id)
@@ -674,6 +678,27 @@ def test_partial_or_duplicated_positions_do_not_certify_an_inventory():
         assert not snapshot.verified_lines
 
 
+def test_vehicle_between_trips_protects_only_its_own_registration(runtime):
+    hass, feed, clock = runtime
+    cleanup = MagicMock()
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock(), reconcile=cleanup)
+    for elapsed in (0, 30):
+        clock[0] = elapsed
+        stamp = STAMP + elapsed
+        raw = _header(stamp) + _assignment(stamp=stamp)
+        duties = _fleet(_report(stamp=stamp), _report("PAUSED", stamp=stamp, headsign=None),
+                        _report("OTHER", stamp=stamp, routeName="152"))
+        snapshot = parse_backup(raw, duties, {"151"}, stamp, SCHEDULE)
+        assert snapshot.reported_members == {("151", "TEST"), ("151", "PAUSED")}
+        feed._accept(snapshot, {"151"}, backup=True)
+        assert feed.registry_snapshot("151") == (stamp, {"TEST", "PAUSED"})
+        assert [v.number for v in feed.vehicles_of("151")] == ["TEST"]
+        pins._update()
+        if elapsed == 0:
+            cleanup.assert_not_called()
+    cleanup.assert_called_once_with({"vehicle_151_TEST", "vehicle_151_PAUSED"})
+
+
 def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
     hass, feed, clock = runtime
     cleanup = MagicMock()
@@ -686,7 +711,7 @@ def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
         raw = _header(stamp) + _assignment(stamp=stamp)
         reports = [_report(stamp=stamp)]
         if elapsed == 20:
-            reports.append(_report("OTHER", stamp=stamp))
+            reports = [_report("OTHER", stamp=stamp)]
         snapshot = parse_backup(raw, _fleet(*reports), {"151"}, stamp, SCHEDULE)
         feed._accept(snapshot, {"151"}, backup=True)
         pins._update()

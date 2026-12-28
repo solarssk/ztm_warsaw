@@ -54,7 +54,7 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 - The backup reports identify the same bus or tram by mode, fleet number and line. The service day, start time, duty and destination must identify one trip in the loaded timetable. This works even on the last trip or when vehicles start in opposite directions at the same time. A time such as 24:45 belongs to the previous service day.
 - If the reports differ by more than 30 seconds, the destination differs or the trip is ambiguous, a fresh position can still appear on the line map. The trip and distance stay unconfirmed. Position and duty evidence expire after 90 seconds.
 - The board and tiles show a GPS pin only for a direct match from mkuran.pl. Trip details label backup matches and keep the timetable’s accessibility information. The map pin carries `Trip match: schedule` while the match is valid. Reading a position on the departure card requires permission to read the map entity.
-- During backup operation, cleanup of old map entries requires two distinct snapshots. Each time, the two reports must agree on a nonempty roster for that line. User customizations are preserved.
+- During backup operation, cleanup of old map entries requires two distinct snapshots. Each time, the line must have at least one GPS position and the duty report must include every vehicle with a position. A vehicle listed in either report keeps its registration. User customizations are preserved.
 
 ## Security and privacy
 

@@ -461,8 +461,9 @@ def _custom_device(devices: dr.DeviceRegistry, device_id: str) -> bool:
 def _custom_pin(entity: er.RegistryEntry) -> bool:
     """Preserve overrides, ignoring HA's automatic exclusion of map pins from Assist."""
     original = entity.unique_id.replace("vehicle_", "line_", 1).lower()
-    line = original.split("_", 2)[1]
-    generated = {f"geo_location.{original}", f"geo_location.line_{line}_vehicles_map_{original}"}
+    line, _, number = original.removeprefix("line_").partition("_")
+    prefix = f"geo_location.line_{line}_vehicles_map_"
+    generated = {f"geo_location.{original}", f"{prefix}{original}", f"{prefix}{number}"}
     # Older releases sometimes generated the object ID from a brigade and
     # destination. Only recognise a matching automatic name, never a user alias.
     legacy = getattr(entity, "original_name", None)

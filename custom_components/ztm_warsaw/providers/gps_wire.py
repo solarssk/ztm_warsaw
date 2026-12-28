@@ -164,6 +164,7 @@ class Snapshot:
     positions: tuple[Vehicle, ...]
     assignment_error: str | None = None
     verified_lines: frozenset[str] = frozenset()
+    reported_members: frozenset[tuple[str, str]] = frozenset()
 
 
 def _header(raw: bytes, now: float) -> int:

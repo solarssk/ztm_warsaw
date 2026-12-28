@@ -83,17 +83,19 @@ def _resolve(
     return line, entry[0], report.stamp
 
 
-def _verified(snapshot: Snapshot, reports: Reports) -> frozenset[str]:
-    """Permit registry cleanup only for identical nonempty, duplicate-free line rosters."""
+def _inventory(
+    snapshot: Snapshot, reports: Reports, lines: set[str],
+) -> tuple[frozenset[str], frozenset[tuple[str, str]]]:
+    """Require every GPS pin in the duty list and protect buses between trips as well."""
     if None in reports.values():
-        return frozenset()
+        return frozenset(), frozenset()
     observed = Counter((v.line, v.number) for v in snapshot.positions)
-    listed = Counter((r.line, r.number) for r in reports.values() if r)
-    lines = {vehicle.line for vehicle in snapshot.positions}
+    listed = Counter((r.line, r.number) for r in reports.values() if r and r.line in lines)
+    verified = {vehicle.line for vehicle in snapshot.positions}
     for key, count in (observed | listed).items():
-        if count != 1 or key not in observed or key not in listed:
-            lines.discard(key[0])
-    return frozenset(lines)
+        if count != 1 or key not in listed:
+            verified.discard(key[0])
+    return frozenset(verified), frozenset(listed)
 
 
 def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
@@ -111,4 +113,5 @@ def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float,
         return _resolve(trip, vehicle, stamp, reports, runs)
 
     snapshot = parse(data, lines, now, resolve, SOURCE)
-    return replace(snapshot, assignment_error=problem, verified_lines=_verified(snapshot, reports))
+    verified, members = _inventory(snapshot, reports, lines)
+    return replace(snapshot, assignment_error=problem, verified_lines=verified, reported_members=members)
