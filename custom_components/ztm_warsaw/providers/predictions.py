@@ -8,9 +8,8 @@ from copy import replace
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-
 from . import transitous as api
+from .transport import Fetch, TransitousError
 from .vehicles import distance_m
 
 _STOPS = "https://api.zbiorkom.live/api6-open/warsaw/stops"
@@ -39,12 +38,12 @@ def _pole(row: Any, name: str, pole: str, lat: float, lon: float) -> str | None:
     return None
 
 
-async def locate(hass: HomeAssistant, name: str, pole: str, lat: float, lon: float) -> str | None:
+async def locate(fetch: Fetch, name: str, pole: str, lat: float, lon: float) -> str | None:
     """Query a small public stop area and decline ambiguous boarding places."""
     bbox = f"{lon-0.00055:.6f},{lat-0.00035:.6f},{lon+0.00055:.6f},{lat+0.00035:.6f}"
-    data = await api._request(hass, _STOPS, {"bbox": bbox})
+    data = await fetch(_STOPS, {"bbox": bbox})
     if not isinstance(data, dict) or not isinstance(rows := data.get("stops"), list):
-        return None
+        raise TransitousError("Invalid stop response")
     ids = {code for row in rows if (code := _pole(row, name, pole, lat, lon))}
     return ids.pop() if len(ids) == 1 else None
 
@@ -73,7 +72,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     if "brigade" in trip and item.trip_id.split(":")[-2:-1] != [trip["brigade"]]:
         return item
     if row.get("isCancelled") is True:
-        return replace(item, cancelled=True, wheelchair_confirmed=False, from_zbiorkom=True)
+        return replace(item, detail_cancelled=True)
     delay = row.get("delay")
     if row.get("isCancelled") is not False or type(delay) is not int or abs(delay) >= 86400000:
         return item
@@ -81,7 +80,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
         estimate = item.scheduled + timedelta(milliseconds=delay)
     except OverflowError:
         return item
-    return replace(item, estimated=estimate, from_zbiorkom=True)
+    return replace(item, detail_estimated=estimate)
 
 
 def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
@@ -100,6 +99,9 @@ def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
     return replace(page, departures=tuple(result))
 
 
-async def enrich(hass: HomeAssistant, code: str, page: api.BoardPage) -> api.BoardPage:
+async def enrich(fetch: Fetch, code: str, page: api.BoardPage) -> api.BoardPage:
     """One response covers all lines at the verified stop. Never send a user's line selection."""
-    return merge(page, await api._request(hass, f"{_STOPS}/{code}", {"limit": "50"}))
+    payload = await fetch(f"{_STOPS}/{code}", {"limit": "50"})
+    if not isinstance(payload, dict) or not isinstance(payload.get("departures"), list):
+        raise TransitousError("Invalid prediction response")
+    return merge(page, payload)

@@ -32,7 +32,7 @@ function fixture(mode) {
   };
   const states = {[sensor]:{state, attributes}};
   const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
-  if (mode === "today") Object.assign(row, {estimated:at, prediction_source:"zbiorkom.live"});
+  if (mode === "today") row.zbiorkom = {estimated:at, cancelled:false};
   return {
     language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
     user:{id:"local"}, connection:{}, states,
@@ -96,6 +96,9 @@ function layout(size, label) {
 async function exercise({width, size, dark, largeText}) {
   const style = document.documentElement.style;
   style.colorScheme = dark ? "dark" : "light";
+  style.fontFamily = "Arial, sans-serif";
+  style.setProperty("--secondary-text-color", dark ? "#bdbdbd" : "#555");
+  style.setProperty("--primary-color", dark ? "#80caff" : "#0063ad");
   style.setProperty("--primary-text-color", dark ? "#fff" : "#101010");
   style.setProperty("--ha-card-background", dark ? "#101010" : "#fff");
   await mount({width, size});
@@ -128,18 +131,43 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
   check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
   check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
-  const source = card.shadowRoot.querySelector(".provider-link");
-  check(source?.offsetHeight && source.href === "https://zbiorkom.live/", "Missing source");
-  const top = source.getBoundingClientRect().top;
-  for (const item of [direction, clock, button.querySelector(".tile-meta")].filter(Boolean)) {
-    check(item.getBoundingClientRect().bottom <= top + 1, "Source overlaps " + item.className + " at " + item.getBoundingClientRect().bottom + ", credit at " + top);
-  }
+  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Supplement leaked into the overview");
+  check(box.textContent.includes("23:50"), "Scheduled time missing");
   return height;
 }
 
 async function expire() {
+  // Exercise a live switch to the backup source after capturing the primary pin.
+  const backup = position();
+  backup.attributes["Trip match"] = "schedule";
+  hass = {...hass, states:{...hass.states, [pin]:backup}};
+  host.hass = hass;
+  await settle();
+  check(!card.frame.querySelector(".gps,.provider-link"), "Backup position leaked into the overview");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
+  const source = card.dialog.querySelector(".provider-link");
+  check(source?.href === "https://zbiorkom.live/" && card.dialog.textContent.includes("On time"),
+    "Missing credited prediction in trip details");
+  const map = marker.parentElement;
+  const toggle = card.dialog.querySelector(".fleet-toggle");
+  const meta = card.dialog.querySelector(".vehicle-info .map-meta");
+  const match = meta?.querySelector(".map-match");
+  check(toggle && match && meta.querySelector("a.provider-link")?.href === "https://zbiorkom.live/", "Missing compact map metadata or fleet control");
+  // A dialog can still be scaling into view when its slotted map connects.
+  // Wait for the final size before comparing the actual on-screen bounds.
+  for (let i = 0; i < 60 && toggle.getBoundingClientRect().height < toggle.offsetHeight; i++) await frame();
+  const mapBox = map.getBoundingClientRect();
+  const markerBox = marker.getBoundingClientRect();
+  const toggleBox = toggle.getBoundingClientRect();
+  check(mapBox.width > 0 && Math.abs(mapBox.height / mapBox.width - 9 / 16) < 0.02, "Wrong map aspect ratio");
+  check(Math.abs(markerBox.width - mapBox.width) <= 1 && Math.abs(markerBox.height - mapBox.height) <= 1, "Map does not fill its slot");
+  check(Math.abs(toggleBox.width - mapBox.width) <= 1 && mapBox.width <= innerWidth, "Map or fleet button overflow");
+  check(mapBox.top - toggleBox.bottom >= 10, "Fleet control gap " + (mapBox.top - toggleBox.bottom));
+  check(toggleBox.height >= 44, "Fleet control height " + toggleBox.height);
+  check(parseFloat(getComputedStyle(match).fontSize) <= 13 &&
+    parseFloat(getComputedStyle(match).fontSize) < parseFloat(getComputedStyle(meta.parentElement).fontSize), "Match note is styled as a heading");
+  check(meta.scrollWidth <= meta.clientWidth + 1, "Map metadata overflow");
   now += 90000;
   card.render();
   await settle();
@@ -151,6 +179,7 @@ async function remove() {
   host.remove();
   await frame();
   check(!card.isConnected && !document.querySelector("hui-card"), "Retained host");
+  host = card = hass = undefined;
 }
 
 // Capture each assignment before a later render can overwrite the handle.

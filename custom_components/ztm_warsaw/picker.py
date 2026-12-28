@@ -14,7 +14,7 @@ from . import transitous as api
 from .board import WKD_PREFIX, Stop, boarding_name, in_region, shared_boards
 from .entries import line_of
 from .timetable import schedule
-from .vehicles import distance_m
+from .providers.vehicles import distance_m
 
 
 # Warsaw metropolitan mobility plan (SUMP MW). Only the nationwide feed needs

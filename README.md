@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> This guide covers 2.0. Still on 1.x? [Open the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md)
+> This guide covers 2.x. Still on 1.x? [Open the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md)
 
 ## 🚀 Quick start
 
@@ -44,6 +44,8 @@ When Transitous lacks a bus or tram forecast, a card with predictions enabled se
 ## 📱 On your dashboard
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.
+
+The board and both tiles use Transitous for departure times and punctuality. Open a trip to see any additional forecast, cancellation or backup GPS position from Zbiorkom, with a link to the source.
 
 ## 🕘 Trip details
 
@@ -75,7 +77,7 @@ Still seeing an old card? Remove any standalone copy from dashboard resources an
 - [Understand sensors](docs/wiki/04-Concepts.md)
 - [Set up cards and alerts](docs/wiki/05-Examples.md)
 - [Check GPS and missing data](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contributing and security
 

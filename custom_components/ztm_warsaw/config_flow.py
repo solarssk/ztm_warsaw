@@ -73,14 +73,18 @@ class TransitousSteps:
         self._selection = Picker()
         self._fixed_line = fixed_line
         self._repair = repair
+        saved = repair.data.get("transitous") if repair else None
+        name = saved.get("Stop, Name") if isinstance(saved, Mapping) else None
+        self._query = name if isinstance(name, str) else ""
         self._pending_walk = walking_minutes
         return self._search_form()
 
     def _search_form(self, error: str | None = None) -> Any:
         """Search by public stop name without requesting credentials."""
         flow: Any = self
+        field = vol.Required(CONF_QUERY, description={"suggested_value": self._query})
         return flow.async_show_form(
-            step_id="search", data_schema=_form({vol.Required(CONF_QUERY): str}),
+            step_id="search", data_schema=_form({field: str}),
             errors={"base": error} if error else {},
         )
 
@@ -89,8 +93,9 @@ class TransitousSteps:
         if user_input is None:
             return self._search_form()
         flow: Any = self
+        self._query = user_input[CONF_QUERY].strip()
         try:
-            await self._selection.search(flow.hass, user_input[CONF_QUERY])
+            await self._selection.search(flow.hass, self._query)
         except TransitousError:
             return self._search_form("transitous_unavailable")
         if not self._selection.choices and not self._selection.groups:
@@ -163,7 +168,7 @@ class TransitousSteps:
             return flow.async_abort(reason="already_configured")
         if self._repair:
             if self._repair.data.get(CONF_BUSSTOP_NR) != stop.pole and stop.pole != "00":
-                return self._boarding_form("no_match")
+                return self._boarding_form("wrong_pole")
             updated = {**self._repair.data, CONF_WALKING_TIME: self._pending_walk, "transitous": data["transitous"]}
             return flow.async_update_and_abort(existing, self._repair, data=updated)
         title = f"{stop.name} {stop.pole}" if stop.pole != "00" else stop.name

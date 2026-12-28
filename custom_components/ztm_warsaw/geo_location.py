@@ -43,7 +43,7 @@ from .entries import SUBENTRY_VEHICLES, runtimes, stop_units, vehicles_id
 from .migration import async_stop_location
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
-from .vehicles import Vehicle, bearing_deg, distance_m
+from .providers.vehicles import Vehicle, bearing_deg, distance_m
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -4,29 +4,53 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-28
+
 ### Polski
+
+#### ➕ Dodano
+
+- **Diagnostyka prognoz.** W diagnostyce przystanku widać, czy pobrano odjazdy z Transitous, czy Zbiorkom uzupełnił prognozy i kiedy można ponowić próbę.
 
 #### 🔄 Zmieniono
 
-- **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji opisano zasady korzystania z każdego źródła.
+- **Ponowny wybór przystanku.** Formularz podpowiada zapisaną nazwę, zachowuje wpisany tekst po błędzie i wyjaśnia, kiedy trzeba wybrać ten sam numer słupka.
+- **Ustawienia GPS.** Opis wskazuje oba źródła pozycji i wyjaśnia, kiedy pojawi się odległość pojazdu.
+- **Karta i kafelki.** Godziny i punktualność pochodzą z Transitous, a dodatkowe dane ze Zbiorkomu i link do źródła widać po otwarciu kursu.
 
 #### 🔧 Naprawiono
 
-- **Autobusy i tramwaje.** Przy włączonych prognozach karta uzupełnia brakujące czasy z tablicy Zbiorkomu dla danego słupka, również przy wyłączonym GPS.
+- **Autobusy i tramwaje.** Przy włączonych prognozach szczegóły kursu mogą pokazać opóźnienie lub odwołanie ze Zbiorkomu nawet przy wyłączonym GPS.
+- **Szczegóły opóźnionego kursu.** Po planowej godzinie odjazdu szczegóły pozostają otwarte, dopóki aktualna prognoza wskazuje późniejszy odjazd.
+- **Ruchliwe przystanki.** Karta uwzględnia spóźnione kursy z ostatnich 10 minut i nadal sprawdza prognozy oraz odwołania dla 20 nadchodzących odjazdów.
 - **Punktualność.** Karta pokazuje różnice poniżej minuty w sekundach i oznacza punktualny odjazd tylko wtedy, gdy prognoza zgadza się z rozkładem.
 - **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
+- **Dostępność prognoz.** Gdy jeden przystanek nie odpowiada na czas, karta nadal pobiera prognozy dla pozostałych przystanków.
+- **Uruchamianie integracji.** Gdy nie uda się pobrać rozkładu, komunikat o automatycznym ponowieniu próby pojawia się w języku interfejsu.
+- **Mapa kursu.** Przycisk wszystkich pojazdów ma osobny odstęp od mapy, a informacja o dopasowaniu i link do źródła zajmują mniej miejsca.
 
 ### English
 
+#### ➕ Added
+
+- **Forecast diagnostics.** Stop diagnostics show whether Transitous returned departures, whether Zbiorkom filled any gaps and how long to wait before retrying.
+
 #### 🔄 Changed
 
-- **Data sources.** A link appears alongside Zbiorkom data, and the documentation explains the terms for each source.
+- **Selecting a stop again.** The form suggests the saved name, keeps your search after an error and explains when to choose the same stop number.
+- **GPS settings.** The description names both sources of vehicle positions and explains when distance is available.
+- **Board and tiles.** Times and punctuality come from Transitous, and opening a departure reveals any extra data from Zbiorkom with a link to the source.
 
 #### 🔧 Fixed
 
-- **Buses and trams.** With predictions enabled, the card fills gaps using Zbiorkom’s departures for the exact stop, even with GPS off.
+- **Buses and trams.** With predictions on, trip details can show a delay or cancellation from Zbiorkom even with GPS off.
+- **Delayed trips.** After the scheduled departure time, trip details stay open as long as a fresh forecast still puts the departure ahead.
+- **Busy stops.** The card checks for late trips from the past 10 minutes while keeping forecasts and cancellations for the next 20 departures.
 - **Punctuality.** The card shows differences of less than a minute in seconds and marks a trip on time only if the prediction matches the timetable.
 - **Rail and metro.** Trip details no longer report missing GPS for services without location support.
+- **Forecast availability.** If a forecast request times out at one stop, the card continues checking other stops.
+- **Setup.** If the timetable cannot be loaded, Home Assistant explains the automatic retry in the interface language.
+- **Trip map.** The all-vehicles button has space above the map, and the trip-match note and source link take up less room.
 
 ## [2.0.3] - 2026-12-28
 

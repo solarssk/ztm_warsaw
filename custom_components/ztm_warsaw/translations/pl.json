@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Pozycje pojazdów",
-        "description": "Dane GPS z mkuran.pl są wspólne dla wszystkich linii. Odległość w linii prostej dotyczy pojazdu z najbliższego kursu według rozkładu. Jeśli brakuje aktualnej pozycji, odległość pozostaje nieznana.",
+        "description": "Pozycje pojazdów pochodzą z mkuran.pl. Gdy brakuje aktualnych danych, integracja korzysta ze zbiorkom.live. Odległość w linii prostej od przystanku jest dostępna tylko wtedy, gdy można przypisać aktualną pozycję do najbliższego kursu.",
         "data": {
           "gps_map": "Pokaż pojazdy tej linii na mapie",
           "gps_distance": "Pokaż odległość pojazdu od przystanku"
@@ -81,6 +81,14 @@
       "timetable": {
         "name": "{stop} · rozkład"
       }
+    }
+  },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous nie przesłał rozkładu na czas. Home Assistant automatycznie ponowi próbę."
+    },
+    "timetable_unavailable": {
+      "message": "Nie udało się pobrać rozkładu z serwisu Transitous. Home Assistant automatycznie ponowi próbę."
     }
   },
   "issues": {
@@ -137,6 +145,7 @@
       "error": {
         "no_stop_found": "Nie znaleziono przystanku. Spróbuj wpisać inny fragment nazwy.",
         "no_match": "Brak pasujących odjazdów. Sprawdź nazwę i numer przystanku lub wybierz inny przystanek.",
+        "wrong_pole": "Wybrano inny numer przystanku. Wybierz ten sam numer, który zapisano dla tej linii.",
         "transitous_unavailable": "Nie udało się potwierdzić przystanku w Transitous. Spróbuj ponownie później."
       },
       "abort": {

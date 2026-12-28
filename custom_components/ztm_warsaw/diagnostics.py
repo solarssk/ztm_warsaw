@@ -8,6 +8,7 @@ from typing import Any, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
+from .board import BOARDS_KEY, Boards
 from .coordinator import ZTMStopCoordinator
 from .const import CONF_GPS_MAP, CONF_GPS_DISTANCE
 from .gps import KEY
@@ -71,6 +72,8 @@ def _answer(data: ZTMDepartureData | None) -> dict[str, Any] | None:
 def _coordinator_state(coordinator: ZTMStopCoordinator) -> dict[str, Any]:
     """The state of one coordinator as plain data: how its last refresh went (the class of an error, never its text), the failure marker and the answers it holds."""
     error = coordinator.last_exception
+    boards: Boards | None = coordinator.hass.data.get(BOARDS_KEY)
+    stop = coordinator.client.stop
     return {
         "last_update_success": coordinator.last_update_success,
         "last_update_success_time": (
@@ -78,6 +81,7 @@ def _coordinator_state(coordinator: ZTMStopCoordinator) -> dict[str, Any]:
         ),
         "last_exception": type(error).__name__ if error else None,  # the class only: a text could carry the URL
         "api_error": coordinator._api_error,
+        "stop_board": boards.diagnostics(stop) if boards and stop else None,
         "current": _answer(coordinator.data),
     }
 

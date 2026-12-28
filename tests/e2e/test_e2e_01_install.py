@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -44,6 +45,7 @@ async def test_public_contract_and_refresh(hass, enable_custom_integrations):
     assert hass.states.get(ident).state == before.state
     report = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
     assert report["stops"][0]["coordinator"]["current"]["departures"] == 1
+    assert report["stops"][0]["coordinator"]["stop_board"]["transitous"] == "no_recent_request"
     assert "api_key" not in report["stops"][0]["data"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -101,6 +103,22 @@ async def test_optional_entities_follow_the_same_timetable(hass, enable_custom_i
         assert "Headsign" not in following.extra_state_attributes
         await following.async_will_remove_from_hass()
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_timetable_failure_exposes_a_translated_setup_retry(hass, enable_custom_integrations):
+    entry, ident = await install(hass)
+    with patch.object(timetable.TransitousSource, "get", side_effect=transitous.TransitousError("offline")):
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_RETRY
+        assert entry.error_reason_translation_key == "timetable_unavailable"
+    with patch.object(transitous, "_request", side_effect=respond):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.error_reason_translation_key is None
+        assert hass.states.get(ident).attributes["Upcoming, Headsign"] == "Test destination"
+    await hass.config_entries.async_remove(entry.entry_id)
 
 
 async def test_partial_outage_and_retry(hass):
@@ -164,6 +182,36 @@ async def test_device_removal_protects_legacy_lines_and_checks_older_core_member
     with patch.object(hass.config_entries, "async_remove_subentry", return_value=True) as remove:
         assert await integration.async_remove_config_entry_device(hass, entry, device)
         remove.assert_called_once_with(entry, "stop")
+
+
+async def test_adding_a_second_pole_creates_its_device_and_sensors_without_restart(hass, enable_custom_integrations):
+    from custom_components.ztm_warsaw.picker import stop_data
+
+    entry, first = await install(hass)
+    registry = er.async_get(hass)
+    original_device = registry.async_get(first).device_id
+    pole = board.Stop(52.23, 21.01, "Test", "05", False)
+    data = stop_data(pole, "151", "id:synthetic_agency")
+    second = config_flow._subentry({
+        "subentry_type": "stop", "title": "Test 05", "unique_id": f"{data['busstop_id']}_05", "data": data,
+    })
+    entity = f"sensor.line_151_from_{data['busstop_id']}_05"
+    assert hass.states.get(entity) is None
+    when = dt_util.utcnow() + timedelta(minutes=12)
+    trip = transitous.Departure("s", "test", "151", "Test destination", when, None, False, agency_id="synthetic_agency")
+    with patch.object(timetable, "schedule", AsyncMock(return_value=transitous.BoardPage((trip,), None))):
+        hass.config_entries.async_add_subentry(entry, second)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity).attributes["Upcoming, Headsign"] == "Test destination"
+        device = dr.async_get(hass).async_get(registry.async_get(entity).device_id)
+        assert device.id != original_device
+        assert (DOMAIN, f"line_151_{data['busstop_id']}_05") in device.identifiers
+        assert await integration.async_remove_config_entry_device(hass, entry, device)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity) is None
+        assert registry.async_get(first).device_id == original_device
+        assert hass.states.get(first).attributes["Upcoming, Headsign"] == "Test destination"
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_removing_the_last_stop_keeps_the_line(hass, enable_custom_integrations):

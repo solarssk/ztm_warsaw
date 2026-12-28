@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Vehicle positions",
-        "description": "Lines share GPS data from mkuran.pl. Distance is measured in a straight line from the stop to the vehicle on the next scheduled trip. It stays unknown without a recent position.",
+        "description": "Vehicle positions come from mkuran.pl, with zbiorkom.live as a backup when current data is unavailable. Straight-line distance from the stop is shown only when a recent position can be matched to the next trip.",
         "data": {
           "gps_map": "Show this line’s vehicles on the map",
           "gps_distance": "Show vehicle distance from the stop"
@@ -81,6 +81,14 @@
       "timetable": {
         "name": "{stop} timetable"
       }
+    }
+  },
+  "exceptions": {
+    "timetable_timeout": {
+      "message": "Transitous took too long to send the timetable. Home Assistant will try again automatically."
+    },
+    "timetable_unavailable": {
+      "message": "Home Assistant could not load the timetable from Transitous and will try again automatically."
     }
   },
   "issues": {
@@ -137,6 +145,7 @@
       "error": {
         "no_stop_found": "No stops found. Try another part of the name.",
         "no_match": "No matching departures. Check the stop name and number or try another stop.",
+        "wrong_pole": "The stop number is different. Choose the number saved for this line.",
         "transitous_unavailable": "Could not confirm the stop with Transitous. Try again later."
       },
       "abort": {

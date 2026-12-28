@@ -8,7 +8,7 @@ Check the next departure at a glance, compare several lines or get a reminder wh
 
 ![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
-**New to 2.0?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
+**New to the integration?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
 
 **Already using 1.2?** [Back up and upgrade](01-Installation.md#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
 
@@ -34,10 +34,13 @@ flowchart LR
   T -->|Estimates and cancellations| B
   Z["mkuran.pl"] -->|Optional positions| G["Vehicle GPS"]
   F["Zbiorkom"] -->|Backup positions and assignments| G
-  G -->|Matched trip| B
+  Z -->|Direct match| B
+  B -->|Open departure| P["Trip details"]
+  F -->|Additional stop forecasts| P
+  G -->|Matched vehicle| P
   G --> D["Map and distance"]
 ```
 
-A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](04-Concepts.md)
+The board and tiles use Transitous times. Open a departure to see additional forecasts, cancellations or backup positions from Zbiorkom. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
 
 [Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

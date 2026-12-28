@@ -13,8 +13,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from .const import GPS_ATTRIBUTION
-from .vehicles import Vehicle
+from .vehicles import GPS_ATTRIBUTION, Vehicle
 
 MAX_BYTES = 1_048_576
 MAX_AGE_SECONDS = 90

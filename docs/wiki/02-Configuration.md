@@ -36,6 +36,8 @@ Open **Edit dashboard → Add card → ZTM Warsaw**. Select the stop and line. U
 
 Use **Add stop** on an existing line to include another boarding place. Open a stop’s settings to adjust walking time or find it again after an update. For example, set six minutes if that is how long it takes to reach the stop. The next departure sensor skips trips too close to catch.
 
+When selecting a saved stop again, check the suggested public name and confirm the same stop number. The form keeps the search text if a request fails. Walking time and location are saved together after a valid selection. To follow the other side of a street, choose **Add stop** instead.
+
 ## Rail services
 
 | Service | Look for | What to check |

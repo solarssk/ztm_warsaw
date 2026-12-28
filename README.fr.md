@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Ce guide concerne la version 2.0. Vous utilisez encore la version 1.x ? [Consulter le guide de la version 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.fr.md)
+> Ce guide concerne la version 2.x. Vous utilisez encore la version 1.x ? [Consulter le guide de la version 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.fr.md)
 
 ## 🚀 Premiers pas
 
@@ -44,6 +44,8 @@ Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte e
 ## 📱 Tableau de bord
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
+
+Le tableau et les deux formats de tuile utilisent les données de Transitous pour les horaires et la ponctualité. Ouvrez le détail d’un départ pour voir les éventuelles prévisions complémentaires, annulations ou positions GPS de secours fournies par Zbiorkom. Un lien vers la source accompagne ces données.
 
 ## 🕘 Détails du départ
 
@@ -75,7 +77,7 @@ L’ancienne carte s’affiche toujours ? Retirez la version installée séparé
 - [Comprendre les capteurs](docs/wiki/04-Concepts.md)
 - [Configurer les cartes et les alertes](docs/wiki/05-Examples.md)
 - [Vérifier le GPS et les données manquantes](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuer et sécurité
 

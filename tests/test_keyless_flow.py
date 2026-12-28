@@ -110,7 +110,7 @@ async def test_remap_commits_walk_and_location_together(subflow, line, minutes):
     sub.data["busstop_nr"] = "02"
     result = await subflow.async_step_reconfigure({"remap": True, "walking_time": minutes})
     assert result["step_id"] == "search"
-    assert (await _select(subflow))["errors"] == {"base": "no_match"}
+    assert (await _select(subflow))["errors"] == {"base": "wrong_pole"}
     subflow.async_update_and_abort.assert_not_called()
     assert sub.data["walking_time"] == 8
     sub.data["busstop_nr"] = "01"
@@ -214,3 +214,20 @@ async def test_walking_time_edit_keeps_boarding_identity(subflow, line):
     assert form["data_schema"]({}) == {"walking_time": 8, "remap": False}
     await subflow.async_step_reconfigure({"walking_time": 4})
     subflow.async_update_and_abort.assert_called_once_with(line, stop, data={**stop.data, "walking_time": 4})
+
+
+async def test_remap_suggests_only_public_name_and_preserves_a_failed_edit(subflow, line, monkeypatch):
+    sub = line.subentries["original"]
+    sub.data["transitous"] = picker.stop_data(STOP, "151")["transitous"]
+    request = AsyncMock(side_effect=api.TransitousError("failure"))
+    monkeypatch.setattr(api, "_request", request)
+    form = await subflow.async_step_reconfigure({"remap": True, "walking_time": 4})
+    field, = form["data_schema"].schema
+    assert field.description == {"suggested_value": "Test"}
+    request.assert_not_awaited()
+    retry = await subflow.async_step_search({"query": " Other stop "})
+    assert retry["errors"] == {"base": "transitous_unavailable"}
+    field, = retry["data_schema"].schema
+    assert field.description == {"suggested_value": "Other stop"}
+    assert sub.data["walking_time"] == 8
+    subflow.async_update_and_abort.assert_not_called()

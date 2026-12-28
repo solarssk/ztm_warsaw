@@ -18,7 +18,7 @@ Reviewed on 28 December 2026. [MIT](LICENSE) covers the project’s software and
 
 The integration provides Home Assistant entities, calendars and dashboard cards for household use. It requests only Warsaw data from Zbiorkom. No ads or paywalls are part of the integration.
 
-- Keep [Data: zbiorkom.live](https://zbiorkom.live/) or [Dane: zbiorkom.live](https://zbiorkom.live/) visible and linked beside any data derived from that provider, including a vehicle position, line map or distance. The bundled card adds the credit. If you build your own dashboard or use a native map, add the link alongside the data. A hidden entity attribute alone is insufficient.
+- Keep [Data: zbiorkom.live](https://zbiorkom.live/) or [Dane: zbiorkom.live](https://zbiorkom.live/) visible and linked beside any data derived from that provider, including a vehicle position, line map or distance. The bundled board and tiles use Transitous times and only show direct GPS matches from mkuran.pl. Trip details display the link alongside supplemental forecasts, cancellations or backup vehicle data. If you build your own dashboard or use a native map, add the link alongside the data. A hidden entity attribute alone is insufficient.
 - Zbiorkom prohibits cloning its app, wholly model-generated public apps of the kind described in its licence, bulk collection across cities, advertising or commercial content on screens displaying its data, and charging for access to those data. Commercial use requires prior permission. Check the [full terms](https://api.zbiorkom.live/api6-open/license) before reusing data.
 - Commercial distribution of MIT software does not include commercial access to Transitous. Check each service independently. No provider endorsement or special permission is claimed.
 

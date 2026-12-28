@@ -10,10 +10,11 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_notice, gps_wire as wire, vehicle_sensor
+from custom_components.ztm_warsaw import client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
+from custom_components.ztm_warsaw.providers import gps_wire as wire
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
-from custom_components.ztm_warsaw.gps_backup import POSITIONS, UPDATES, parse_backup
+from custom_components.ztm_warsaw.providers.gps_backup import POSITIONS, UPDATES, parse_backup
 from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _header, _later
 
 
@@ -116,8 +117,8 @@ def http(monkeypatch):
     response.status = 200
     response.headers = {}
     response.content.iter_chunked.return_value.__aiter__.return_value = [_header(), _event()]
-    monkeypatch.setattr(gps, "async_get_clientsession", lambda _: session)
-    monkeypatch.setattr(gps, "user_agent", AsyncMock(return_value="synthetic"))
+    monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
     monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     return session, response
 
@@ -177,8 +178,8 @@ def portal(monkeypatch):
     response.content_type = "text/html"
     response.headers = {}
     response.content.iter_chunked.return_value.__aiter__.return_value = [_MAINTENANCE[:57], _MAINTENANCE[57:]]
-    monkeypatch.setattr(gps_notice, "async_get_clientsession", lambda _: session)
-    monkeypatch.setattr(gps_notice, "user_agent", AsyncMock(return_value="synthetic"))
+    monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
     return session, response
 
 
@@ -858,6 +859,31 @@ async def test_generic_page_or_transport_status_cannot_confirm_maintenance(
     notice = gps_notice.CityNotice()
     await notice.check(None)
     assert notice.status == expected
+
+
+@pytest.mark.parametrize("error", [TimeoutError, aiohttp.ClientPayloadError])
+async def test_city_retry_survives_interrupted_maintenance_html(runtime, portal, error):
+    hass, feed, clock = runtime
+    session, response = portal
+    response.status = 503
+    response.headers = {"Retry-After": "3600"}
+
+    async def interrupted():
+        """Fail after one chunk so the portal deadline must survive a partial body."""
+        yield _MAINTENANCE[:57]
+        raise error("synthetic read failure")
+
+    chunks = response.content.iter_chunked
+    chunks.side_effect = [interrupted(), chunks.return_value]
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "unknown"
+    clock[0] = 3599
+    await feed.city_notice.check(hass)
+    session.get.assert_called_once()
+    clock[0] = 3600
+    await feed.city_notice.check(hass)
+    assert session.get.call_count == 2
+    assert feed.city_notice.status == "maintenance"
 
 
 async def test_city_notice_expires_before_a_long_retry_and_is_rechecked(runtime, portal):

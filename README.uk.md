@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Цей посібник стосується версії 2.0. Досі користуєтеся 1.x? [Відкрити посібник для версії 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.uk.md)
+> Цей посібник стосується версії 2.x. Досі користуєтеся 1.x? [Відкрити посібник для версії 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.uk.md)
 
 ## 🚀 Перші кроки
 
@@ -44,6 +44,8 @@
 ## 📱 На панелі
 
 **Мала плитка** займає один рядок, **велика** — два. На **табло** можна порівняти до 20 відправлень, вибрати напрямок, зафіксувати висоту й додати завтрашні рейси.
+
+Час відправлення й пунктуальність на табло та обох плитках вказано за даними Transitous. Відкрийте деталі рейсу, щоб переглянути додатковий прогноз, повідомлення про скасування або координати GPS від Zbiorkom, якщо вони доступні. Поруч буде посилання на джерело.
 
 ## 🕘 Деталі відправлення
 
@@ -75,7 +77,7 @@
 - [Робота датчиків](docs/wiki/04-Concepts.md)
 - [Картки й сповіщення](docs/wiki/05-Examples.md)
 - [Перевірка GPS і відсутніх даних](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Участь і безпека
 

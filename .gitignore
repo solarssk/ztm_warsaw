@@ -22,3 +22,4 @@ htmlcov/
 
 # Browser test runner
 tests/frontend/node_modules/
+/browser-results/

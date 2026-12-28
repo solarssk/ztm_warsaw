@@ -12,7 +12,6 @@ CONF_LINE = "line"
 CONF_DEPARTURES = "departures"  # still stored in the entry (the shape is frozen), no longer asked
 CONF_GPS_MAP = "gps_map"
 CONF_GPS_DISTANCE = "gps_distance"
-GPS_ATTRIBUTION = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · mkuran.pl"
 CONF_SHOW_VEHICLES = "show_vehicles"  # 1.2.1 migration only
 CONF_WALKING_TIME = "walking_time"  # minutes from the user to the stop, kept in the data of the stop (0: no walking time)
 MAX_WALKING_TIME = 120

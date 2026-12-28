@@ -116,8 +116,8 @@ rules:
     status: done
     comment: The Examples page of the wiki starts with the ideas people use it for.
   dynamic-devices:
-    status: exempt
-    comment: Adding and removing a stop refreshes its line.
+    status: done
+    comment: A new stop creates its own device and sensors automatically. The two-pole HA test verifies creation and removal without a restart.
   entity-category:
     status: done
   entity-device-class:
@@ -129,16 +129,16 @@ rules:
     status: done
     comment: The names of all entities and the states of the Status sensor are translated. The entity ID is made from the English name, so it does not depend on the language.
   exception-translations:
-    status: todo
-    comment: "Check setup errors in the HA UI, including timeouts and missing stop locations. See #194."
+    status: done
+    comment: "Setup timeouts and timetable failures use translated exceptions. Missing locations have a translated Repairs notice."
   icon-translations:
     status: done
     comment: The icons of the Status, Next, Last update and calendar entities are in icons.json; the main sensor's icon follows the kind of line, so it is dynamic.
   reconfiguration-flow:
     status: done
   repair-issues:
-    status: todo
-    comment: "Duplicate entries have a notice. Verify missing locations, remapping and cleanup against #194."
+    status: done
+    comment: "Repairs covers duplicates and missing stop locations. HA tests verify remapping, sibling stops and removal."
   stale-devices:
     status: done
   # Platinum
@@ -146,8 +146,8 @@ rules:
     status: exempt
     comment: "The bundled Transitous and GPS clients use async I/O. There is no separate client dependency."
   inject-websession:
-    status: exempt
-    comment: "Both bundled clients call async_get_clientsession directly. There is no external client to inject it into."
+    status: done
+    comment: "The bundled provider package takes a borrowed aiohttp session from client.py. An isolated test exercises it without HA and verifies ownership. No external library is installed."
   strict-typing:
     status: done
     comment: mypy --strict with an empty list of known errors; the runtime data is typed (runtime.py) and the entry points, the platforms and the diagnostics use ZtmConfigEntry.

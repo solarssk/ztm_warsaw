@@ -34,10 +34,15 @@ def _validate_marketplace() -> None:
             REPOSITORY_MANIFEST_VALUES[key](value)
 
 
-async def main() -> None:
-    """Check the installed Core pin before exercising setup, GPS, reload and unload."""
+def stable_version() -> str:
+    """Get the exact required stable version independently of the preview workflow."""
     pins = Path(".github/locks/ha-current.in").read_text().splitlines()
     expected, = [line.removeprefix("homeassistant==") for line in pins if line.startswith("homeassistant==")]
+    return expected
+
+
+async def main(expected: str) -> None:
+    """Check the installed Core pin before exercising setup, GPS, reload and unload."""
     print(f"Installed Home Assistant {__version__}, expected {expected}", flush=True)
     assert __version__ == expected
     _validate_marketplace()
@@ -87,4 +92,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(asyncio.wait_for(main(), timeout=60))
+    asyncio.run(asyncio.wait_for(main(stable_version()), timeout=60))

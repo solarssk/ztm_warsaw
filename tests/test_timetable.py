@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.ztm_warsaw.providers.transitous import parse_board
+from custom_components.ztm_warsaw.providers.transport import ResponseTooLarge
 from custom_components.ztm_warsaw import board, coordinator, entity as entities, geo_location, picker, sensor, timetable, transitous as api
 from tests.compat.transitous_fixture import PLACE
 from tests.test_transitous import _row
@@ -80,7 +82,7 @@ async def test_geocoder_must_match_one_actual_pole(monkeypatch):
     await search.select(hass, "Test 01")
     assert search.stop == STOP
     assert search.lines == {"N00": "N00 → Test terminus"}
-    event = api.parse_board({"stopTimes": [_row(PLACE["stopId"], agencyName="Test operator")]}, PLACE["stopId"])
+    event = parse_board({"stopTimes": [_row(PLACE["stopId"], agencyName="Test operator")]}, PLACE["stopId"])
     monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=event))
     await search.refresh(hass)
     assert search.lines == {"N00": "N00 → Test terminus (Test operator)"}
@@ -157,8 +159,24 @@ async def test_initial_wait_for_a_busy_pole_has_a_deadline(scheduled, monkeypatc
     monkeypatch.setattr(coordinator, "SETUP_DEADLINE", 0)
     monkeypatch.setattr(coordinator.DataUpdateCoordinator, "async_config_entry_first_refresh", blocked)
     async with lock:
-        with pytest.raises(coordinator.ConfigEntryNotReady, match="Transitous"):
+        with pytest.raises(coordinator.ConfigEntryNotReady, match="Transitous") as failure:
             await scheduled.async_config_entry_first_refresh()
+    assert failure.value.translation_domain == coordinator.DOMAIN
+    assert failure.value.translation_key == "timetable_timeout"
+    assert not scheduled._started
+
+
+@pytest.mark.parametrize("existing", [None, "native_retry"])
+async def test_legacy_setup_inherits_only_missing_translations(scheduled, monkeypatch, existing):
+    failure = coordinator.ConfigEntryNotReady(translation_key=existing)
+    failure.__cause__ = coordinator.UpdateFailed(
+        "diagnostic", translation_domain=coordinator.DOMAIN, translation_key="timetable_unavailable",
+    )
+    monkeypatch.setattr(coordinator.DataUpdateCoordinator, "async_config_entry_first_refresh", AsyncMock(side_effect=failure))
+    with pytest.raises(coordinator.ConfigEntryNotReady) as raised:
+        await scheduled.async_config_entry_first_refresh()
+    assert raised.value is failure
+    assert raised.value.translation_key == (existing or "timetable_unavailable")
     assert not scheduled._started
 
 
@@ -651,7 +669,7 @@ async def test_metro_interchange_scopes_picker_and_live_board(monkeypatch, code,
 def test_missing_metro_platform_is_not_no_service():
     payload = {"stopTimes": [_row("pl-Warszawa_test")]}
     with pytest.raises(api.TransitousError, match="platform code"):
-        api.parse_board(payload, "pl-Warszawa_test", station=True)
+        parse_board(payload, "pl-Warszawa_test", station=True)
 
 
 async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
@@ -662,7 +680,7 @@ async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
         row["place"]["scheduledDeparture"] = instant.isoformat()
         rows.append(row)
     data = {"place": {"stopId": "pole"}, "stopTimes": rows}
-    fetch = AsyncMock(side_effect=[api._ResponseTooLarge(), data, data])
+    fetch = AsyncMock(side_effect=[ResponseTooLarge(), data, data])
     monkeypatch.setattr(api, "_request", fetch)
     page = await api.async_schedule(None, "pole", False, NOW, NOW + timedelta(days=2))
     assert [d.scheduled for d in page.departures] == [NOW, middle]
@@ -672,10 +690,10 @@ async def test_large_timetable_splits_at_an_exclusive_boundary(monkeypatch):
 
 @pytest.mark.parametrize(("seconds", "calls"), [(1, 1), (172800, 2)])
 async def test_oversize_retries_are_bounded(monkeypatch, seconds, calls):
-    fetch = AsyncMock(side_effect=api._ResponseTooLarge())
+    fetch = AsyncMock(side_effect=ResponseTooLarge())
     monkeypatch.setattr(api, "_request", fetch)
     end = NOW + timedelta(seconds=seconds)
-    with pytest.raises(api._ResponseTooLarge):
+    with pytest.raises(ResponseTooLarge):
         await api.async_schedule(None, "pole", False, NOW, end)
     assert fetch.await_count == calls
 
@@ -683,7 +701,7 @@ async def test_oversize_retries_are_bounded(monkeypatch, seconds, calls):
 async def test_failed_second_half_never_populates_the_schedule_cache(monkeypatch):
     hass = MagicMock(data={})
     data = {"place": PLACE, "stopTimes": [_row(PLACE["stopId"])]}
-    fetch = AsyncMock(side_effect=[api._ResponseTooLarge(), data, api.TransitousError("offline"), data])
+    fetch = AsyncMock(side_effect=[ResponseTooLarge(), data, api.TransitousError("offline"), data])
     monkeypatch.setattr(api, "_request", fetch)
     monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[PLACE]))
     with pytest.raises(api.TransitousError, match="offline"):
@@ -695,10 +713,10 @@ async def test_failed_second_half_never_populates_the_schedule_cache(monkeypatch
 def test_changed_city_operator_is_not_a_confirmed_empty_timetable():
     running = _row("pl-Warszawa_01", agencyId="new")
     cancelled = _row("pl-Warszawa_01", agencyId="old", cancelled=True)
-    page = api.parse_board({"stopTimes": [running]}, "pl-Warszawa_01")
+    page = parse_board({"stopTimes": [running]}, "pl-Warszawa_01")
     with pytest.raises(api.TransitousError, match="Cannot confirm"):
         timetable.readings(page, "N00", "id:old")
     assert len(timetable.readings(page, "N00", "id:new")) == 1
     assert timetable.readings(page, "N01", "id:old") == []
-    page = api.parse_board({"stopTimes": [cancelled, running]}, "pl-Warszawa_01")
+    page = parse_board({"stopTimes": [cancelled, running]}, "pl-Warszawa_01")
     assert timetable.readings(page, "N00", "id:old") == []

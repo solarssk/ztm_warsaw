@@ -4,13 +4,15 @@
 
 | What you see | What to check first |
 | --- | --- |
-| The setup asks for a city key | Check the installed version. [Version 1.x](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md) uses the city API. [Version 2.0](01-Installation.md) requires a restart after updating. |
+| The setup asks for a city key | Check the installed version. [Version 1.x](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md) uses the city API. [Version 2.x](01-Installation.md) requires a restart after updating. |
+| Home Assistant is retrying setup | If Transitous times out or the timetable cannot be loaded, Home Assistant retries automatically. The saved stop and automations stay in place. |
 | A migrated stop needs attention | Reopen the stop settings and select the original boarding place. Check the number and destination before saving. |
 | No wheelchair symbol | Check **Trip details → Wheelchair access**. The symbol needs positive confirmation for this departure, not merely a low-floor vehicle type. |
 | A different railway operator appears | Earlier beta selections keep their saved operator. New mainline searches offer SKM Warszawa and Koleje Mazowieckie. See [coverage](03-Data-Coverage.md). |
 | A train is missing | Select the railway station. Check for a separate WKD entry and service today or tomorrow. |
 | The card is missing, blank or still has the old layout | Restart Home Assistant, remove older standalone copies from dashboard resources and reload the dashboard. Check that the selected sensors are available. |
 | Fewer rows than expected | Check the destination, walking time, day and cancellation filters. The row count is a maximum. |
+| Different times on the tile and in trip details | The tile follows Transitous. Open the departure to check for an extra prediction or cancellation from Zbiorkom. A scheduled time without a green dot does not confirm punctuality. |
 | No prediction | Check **Predictions** and tile **Punctuality**. If the Transitous board request fails, the board shows a warning and the tile keeps the scheduled time. If only the Zbiorkom stop lookup fails, the card keeps the Transitous times without a warning. A plain time alone cannot confirm punctuality. [Stop forecasts](03-Data-Coverage.md) work independently of GPS. A vehicle location on its own cannot predict an arrival. |
 | My reminder fired early | The calendar follows the [scheduled time](04-Concepts.md), even during delays. |
 | A tile opens another view | Clear the navigation path under **Appearance** to open trip details. |
@@ -25,10 +27,26 @@
 - **Filter** means the destination or walking time may be hiding the remaining departures. Try clearing the destination or shortening the walk.
 - **Warning above the times** means some data is missing. On short boards, look for the warning icon beside the first departure. Scheduled times can still be useful when predictions are unavailable.
 
+## Check a stop’s forecasts
+
+Open the card with predictions enabled. Within one minute, download diagnostics for the line and find `coordinator.stop_board` under the stop. This reads the existing cache and never starts a request. Counts cover **all lines at that boarding place**. The timetable and GPS have separate reports.
+
+| Field or value | What it means |
+|---|---|
+| `transitous` | `received` means a board arrived, even if empty. `unavailable` means the request failed. `no_recent_request` means no result in the last minute. |
+| `zbiorkom` | `applied` means the card matched an estimate or cancellation. `no_match` means there was no safe match. |
+| `not_needed` or `not_requested` | No gap needed filling, or there was no usable primary board to supplement. |
+| `unconfirmed_pole` | The stop could not be uniquely verified. Check its name and number. |
+| `timeout` or `unavailable` | The extra forecast was late, inaccessible or invalid. The primary board remains usable. |
+| `rate_limited` or `cooldown` | Requests are temporarily limited. The two `*_retry_seconds` fields show provider pauses separately. |
+| `age_seconds`, `departures`, `estimates`, `supplemented` | Age of the result, number of rows, live estimates for running trips and rows updated by Zbiorkom. |
+
+An absent report gives no evidence of an outage. A provider failure alone cannot identify a fault at the city.
+
 ## Map and GPS
 
 1. Enable [vehicle pins](02-Configuration.md#vehicle-gps) on the line. For a separate map card, check the [map source](05-Examples.md#stops-on-a-map).
-2. On the dashboard, enable live predictions and the GPS indicator. In **Trip details**, turn on the vehicle map. Check that your dashboard account can read the pin.
+2. On the dashboard, enable live predictions and the GPS indicator. In **Trip details**, turn on the vehicle map. During a GPS outage, a backup position can appear there even when the board has no pin. Check that your dashboard account can read the pin.
 3. Download diagnostics for the line. Check the timestamp, usable positions, fresh vehicles on the line, retry delay and failure count. If the last error says the snapshot is at least 90 seconds old, the provider has stopped supplying current data. Old positions stay hidden and the next check follows in 30 to 60 seconds. A warning marks an outage and an info message marks recovery. A GPS outage leaves the timetable running.
 4. Check `last_feed_timestamp` first. Until a snapshot has been accepted, the timestamp is empty and `provider` defaults to `mkuran.pl`. After the first success, `provider` identifies the last accepted source. It can show `zbiorkom.live` while the primary retry counter continues.
 5. Check `primary_error` and `backup_error` for position failures. A `snapshot` error gives the age of the entire file. A `newest position` error means that even the latest measurement in a current file has expired. If no positions are reported across Warsaw, the feed remains unavailable. A single quiet line can still have zero vehicles in a healthy feed.
@@ -44,7 +62,7 @@
 
 A general map can show vehicles without a match to your particular departure. The card needs a unique, fresh trip match. KM and WKD can have estimates without map coverage.
 
-## Vehicle distance in 2.0
+## Vehicle distance
 
 Enable vehicle distance in **Configure** on the line. If you previously disabled the entity in Home Assistant, enable it in the entity settings as well. The sensor's `Status` tells you what is happening.
 

@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Ten opis dotyczy wersji 2.0. Nadal korzystasz z 1.x? [Otwórz instrukcję dla wersji 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.pl.md)
+> Ten opis dotyczy wersji 2.x. Nadal korzystasz z 1.x? [Otwórz instrukcję dla wersji 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.pl.md)
 
 ## 🚀 Pierwsze kroki
 
@@ -44,6 +44,8 @@ Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi p
 ## 📱 Widok na pulpicie
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
+
+Tablica i oba kafelki pokazują godziny odjazdów i punktualność według Transitous. Jeśli Zbiorkom podaje dodatkową prognozę, informację o odwołaniu kursu lub zapasową pozycję GPS, zobaczysz ją w szczegółach odjazdu wraz z linkiem do źródła.
 
 ## 🕘 Szczegóły odjazdu
 
@@ -75,7 +77,7 @@ Wciąż widzisz starą kartę? Usuń jej osobno zainstalowaną wersję z zasobó
 - [Działanie czujników](docs/wiki/04-Concepts.md)
 - [Karty i powiadomienia](docs/wiki/05-Examples.md)
 - [Diagnostyka GPS i brakujących danych](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Współpraca i bezpieczeństwo
 

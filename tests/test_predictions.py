@@ -9,7 +9,8 @@ from unittest.mock import AsyncMock, call
 
 import pytest
 
-from custom_components.ztm_warsaw import board, predictions, transitous as api
+from custom_components.ztm_warsaw import board, transitous as api
+from custom_components.ztm_warsaw.providers import predictions
 
 AT = datetime(2026, 12, 28, 23, 12, tzinfo=UTC)
 POLE = board.Stop(52.23, 21.01, "Test", "05", False)
@@ -42,8 +43,13 @@ async def test_two_lines_share_one_stop_lookup_and_forecast(monkeypatch, delay):
     cache = board.Boards()
     first, second = await asyncio.gather(cache.get(None, POLE), cache.get(None, POLE))
     assert first == second
+    assert cache.diagnostics(POLE) == {
+        "transitous": "received", "zbiorkom": "applied", "age_seconds": 0,
+        "departures": 2, "estimates": 1, "supplemented": 1,
+        "transitous_retry_seconds": 0, "zbiorkom_retry_seconds": 0,
+    }
     assert first[0].next_cursor == "later"
-    assert first[0].departures == (replace(TRIP, estimated=AT + timedelta(milliseconds=delay), from_zbiorkom=True), other)
+    assert first[0].departures == (replace(TRIP, detail_estimated=AT + timedelta(milliseconds=delay)), other)
     assert replies.await_args_list == [
         call(None, SERVICE, {"bbox": "21.009450,52.229650,21.010550,52.230350"}),
         call(None, SERVICE + "/test-05", {"limit": "50"}),
@@ -51,6 +57,7 @@ async def test_two_lines_share_one_stop_lookup_and_forecast(monkeypatch, delay):
     clock[0] += 61
     assert (await cache.get(None, POLE))[0] == page
     assert replies.await_count == 3
+    assert cache.diagnostics(POLE)["zbiorkom"] == "no_match"
 
 
 @pytest.mark.parametrize("payload", [
@@ -61,7 +68,9 @@ async def test_two_lines_share_one_stop_lookup_and_forecast(monkeypatch, delay):
 async def test_wrong_ambiguous_or_malformed_stop_cannot_drive_a_request(monkeypatch, payload):
     replies = AsyncMock(return_value=payload)
     monkeypatch.setattr(api, "_request", replies)
-    assert await board.Boards()._supplement(None, POLE, PAGE) == PAGE
+    page, status = await board.Boards()._supplement(None, POLE, PAGE)
+    assert page is PAGE
+    assert status == ("unconfirmed_pole" if isinstance((payload or {}).get("stops"), list) else "unavailable")
     replies.assert_awaited_once()
 
 
@@ -88,8 +97,9 @@ def test_cancellations_and_live_times_have_priority_over_ambiguous_updates():
         original = replace(PAGE, departures=(item,))
         assert not predictions.needed(original)
         assert predictions.merge(original, {"departures": [_event(delay=123000)]}) == original
-    cancelled = predictions.merge(PAGE, {"departures": [_event(isCancelled=True)]})
-    assert cancelled.departures == (replace(TRIP, cancelled=True, from_zbiorkom=True),)
+    accessible = replace(TRIP, wheelchair_confirmed=True)
+    cancelled = predictions.merge(replace(PAGE, departures=(accessible,)), {"departures": [_event(isCancelled=True)]})
+    assert cancelled.departures == (replace(accessible, detail_cancelled=True),)
 
 
 def test_tram_without_duty_and_extreme_timestamp():
@@ -97,7 +107,7 @@ def test_tram_without_duty_and_extreme_timestamp():
     event = _event()
     event["trip"]["route"].update(type=0, name="1")
     del event["trip"]["brigade"]
-    assert predictions.merge(replace(PAGE, departures=(tram,)), {"departures": [event]}).departures[0].estimated == AT
+    assert predictions.merge(replace(PAGE, departures=(tram,)), {"departures": [event]}).departures[0].detail_estimated == AT
     final = datetime(9999, 12, 31, 23, 59, tzinfo=UTC)
     far = replace(PAGE, departures=(replace(TRIP, scheduled=final),))
     huge = _event(scheduledDeparture=int(final.timestamp() * 1000), delay=120000)
@@ -121,17 +131,21 @@ async def test_failure_is_local_and_never_blanks_the_primary_page(monkeypatch, e
     monkeypatch.setattr(api, "_request", replies)
     cache = board.Boards()
     assert (await cache.get(None, POLE))[0] is PAGE
+    if isinstance(error, TimeoutError):
+        assert cache.diagnostics(POLE)["zbiorkom"] == "timeout"
+    if isinstance(error, api.ServiceUnavailable):
+        assert cache.diagnostics(POLE)["zbiorkom_retry_seconds"] == 120
     assert (POLE in cache._poles) != isinstance(error, api.StopNotFound)
     clock[0] = 30
     assert (await cache.get(None, POLE))[0] is PAGE
-    assert (await cache.get(None, other))[0].departures[0].estimated == AT
+    assert (await cache.get(None, other))[0].departures[0].detail_estimated == AT
     assert replies.await_count == 2
     clock[0] = 60
     if isinstance(error, api.ServiceUnavailable):
         assert (await cache.get(None, POLE))[0] is PAGE
         assert replies.await_count == 2
         clock[0] = 120
-    assert (await cache.get(None, POLE))[0].departures[0].estimated == AT
+    assert (await cache.get(None, POLE))[0].departures[0].detail_estimated == AT
     assert replies.await_count == 3
 
 
@@ -142,15 +156,15 @@ async def test_forecast_rate_limit_is_shared_bounded_and_separate_from_transitou
     replies = AsyncMock(side_effect=[api.RateLimited("999999"), {"departures": [_event()]}])
     monkeypatch.setattr(api, "_request", replies)
     cache = board.Boards()
-    assert await cache._supplement(None, POLE, PAGE) is PAGE
+    assert await cache._supplement(None, POLE, PAGE) == (PAGE, "rate_limited")
     clock[0] = 599
     other = replace(POLE, pole="01")
-    assert await cache._supplement(None, other, PAGE) is PAGE
+    assert await cache._supplement(None, other, PAGE) == (PAGE, "cooldown")
     replies.assert_awaited_once()
     with cache.request(live=True):
         assert cache.boarding_id(POLE) is None
     clock[0] = 600
-    assert (await cache._supplement(None, other, PAGE)).departures[0].estimated == AT
+    assert (await cache._supplement(None, other, PAGE))[0].departures[0].detail_estimated == AT
 
 
 async def test_no_second_request_during_parallel_cooldown_or_for_other_modes(monkeypatch):
@@ -164,7 +178,34 @@ async def test_no_second_request_during_parallel_cooldown_or_for_other_modes(mon
     replies = AsyncMock(side_effect=blocked)
     monkeypatch.setattr(api, "_request", replies)
     for stop in [replace(POLE, station=True), replace(POLE, wkd=True)]:
-        assert await cache._supplement(None, stop, PAGE) is PAGE
+        assert await cache._supplement(None, stop, PAGE) == (PAGE, "not_needed")
     replies.assert_not_awaited()
-    assert await cache._supplement(None, POLE, PAGE) is PAGE
+    assert await cache._supplement(None, POLE, PAGE) == (PAGE, "cooldown")
     replies.assert_awaited_once()
+
+
+async def test_live_diagnostics_expire_and_do_not_cache_failures_or_poll(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=[PLACE]))
+    fetch = AsyncMock(side_effect=[api.RateLimited("30"), PAGE])
+    monkeypatch.setattr(api, "async_board", fetch)
+    replies = AsyncMock(side_effect=[{"stops": [STOP]}, {"departures": "bad"}])
+    monkeypatch.setattr(api, "_request", replies)
+    cache = board.Boards()
+    assert cache.diagnostics(POLE)["transitous"] == "no_recent_request"
+    with pytest.raises(api.RateLimited):
+        await cache.get(None, POLE)
+    report = cache.diagnostics(POLE)
+    assert report["transitous"] == "unavailable"
+    assert report["zbiorkom"] == "not_requested"
+    assert report["transitous_retry_seconds"] == 30
+    assert "departures" not in report
+    clock[0] = 30
+    assert (await cache.get(None, POLE))[0] is PAGE
+    assert cache.diagnostics(POLE)["zbiorkom"] == "unavailable"
+    assert cache.diagnostics(POLE)["transitous"] == "received"
+    clock[0] = 90
+    assert cache.diagnostics(POLE)["transitous"] == "no_recent_request"
+    assert "supplemented" not in cache.diagnostics(POLE)
+    assert fetch.await_count == replies.await_count == 2

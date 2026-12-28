@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Questa guida riguarda la versione 2.0. Usi ancora la 1.x? [Leggi la guida per la versione 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.it.md)
+> Questa guida riguarda la versione 2.x. Usi ancora la 1.x? [Leggi la guida per la versione 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.it.md)
 
 ## 🚀 Primi passi
 
@@ -44,6 +44,8 @@ Se Transitous non fornisce una previsione per un autobus o un tram, la scheda in
 ## 📱 Sulla plancia
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
+
+Il tabellone e i riquadri di entrambi i formati mostrano gli orari e la puntualità secondo Transitous. Apri i dettagli della corsa per vedere eventuali previsioni aggiuntive, avvisi di cancellazione o posizioni GPS fornite da Zbiorkom in caso di guasto della fonte principale. Accanto ai dati trovi il link alla fonte.
 
 ## 🕘 Dettagli della partenza
 
@@ -75,7 +77,7 @@ Vedi ancora la vecchia scheda? Rimuovi la copia installata separatamente dalle r
 - [Capire i sensori](docs/wiki/04-Concepts.md)
 - [Configurare schede e avvisi](docs/wiki/05-Examples.md)
 - [Verificare il GPS e i dati mancanti](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Contribuire e sicurezza
 

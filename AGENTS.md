@@ -8,8 +8,8 @@ propose a change, run the checks and open a pull request is in
 ## What this repository is
 
 `ztm_warsaw` is a Home Assistant custom integration, installed through HACS, that shows the next
-departures of one Warsaw public-transport line at one stop pole as a sensor. It uses Transitous and optional GPS positions from
-mkuran.pl. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
+departures of one Warsaw public-transport line at one stop pole as a sensor. It uses Transitous, optional street forecasts from Zbiorkom and optional GPS positions from
+mkuran.pl with a Zbiorkom fallback. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
 the repository tooling in `scripts/` and `.github/`. There is one maintainer
 ([@solarssk](https://github.com/solarssk)).
 
@@ -179,7 +179,9 @@ release branch, the workflow tags its tested commit and publishes a pre-release.
 | `tests/e2e/` | Native Home Assistant with synthetic API responses ([test guide](tests/README.md)) |
 | `scripts/` | `check_mypy_baseline.py`, `release_check.py`, `release_preflight.py` and `check_pr_docs_impact.py`, tested under `tests/` |
 | `.github/workflows/` | `ci.yml`, `docs-impact.yml`, `publish-wiki.yml`, `release.yml`, `scorecard.yml`, `verify-standard.yml` (the playbook's `verify-tier`, report only). A job's `name:` is its status-check name: branch protection and `REQUIRED` in `scripts/release_preflight.py` list the jobs by it |
-| `custom_components/ztm_warsaw/gps.py`, `vehicles.py`, `vehicle_sensor.py`, `geo_location.py` | Shared GTFS-RT positions from mkuran.pl, distance sensors and map pins |
+| `custom_components/ztm_warsaw/providers/`, `client.py` | Bundled transport, forecast matching and GPS parsers. The HA adapter lends the HTTP session |
+| `custom_components/ztm_warsaw/gps.py`, `vehicle_sensor.py`, `geo_location.py` | Shared GTFS-RT positions, distance sensors and map pins |
+| [docs/QUALITY.md](docs/QUALITY.md) | Review evidence and limits of the internal quality checklist |
 | `custom_components/ztm_warsaw/runtime.py` | The typed `runtime_data` of a loaded entry (`StopRuntime`, `LineRuntime`) and `ZtmConfigEntry`, the config entry with it |
 | `custom_components/ztm_warsaw/quality_scale.yaml` | Where the integration stands on Home Assistant's Integration Quality Scale, rule by rule (`done`, `exempt` with the reason, `todo`); change a status in the pull request that changes the code. `tests/test_quality_scale.py` checks every rule is there |
 | `scripts/check_docstrings.py` | Fails when a module, class or function has no docstring (also run by pytest; see Docstrings above) |
