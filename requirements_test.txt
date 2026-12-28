@@ -1,3 +1,0 @@
-# Convenience entry point for the test tooling; the pins and their hash locks
-# live together under .github/locks/ so Dependabot can update them atomically.
--r .github/locks/test.in
