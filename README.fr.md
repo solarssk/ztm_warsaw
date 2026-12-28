@@ -37,7 +37,7 @@
 | 🚶 **Temps de marche** | Indiquez le temps de marche pour chaque arrêt afin de masquer les départs que vous ne pouvez plus prendre. |
 | 🔔 **Automatisations** | Utilisez le calendrier pour recevoir un rappel huit minutes avant le départ prévu. |
 
-**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles. [mkuran.pl](https://mkuran.pl/gtfs/) fournit les positions GPS facultatives des véhicules à Varsovie. Si le GPS est activé et que la source principale est indisponible, l’intégration récupère les positions des véhicules et leur affectation aux trajets auprès de [Zbiorkom](https://zbiorkom.live/). [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
+**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles. [mkuran.pl](https://mkuran.pl/gtfs/) fournit les positions GPS facultatives des véhicules à Varsovie. Si le GPS est activé et que la source principale est indisponible, l’intégration récupère les positions des véhicules et leur affectation aux trajets auprès de [Zbiorkom](https://zbiorkom.live/). Si les deux sources GPS sont indisponibles, l’intégration vérifie si le [portail de données de Varsovie](https://dane.um.warszawa.pl/) signale une maintenance. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
 
 ## 📱 Tableau de bord
 

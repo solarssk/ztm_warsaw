@@ -37,7 +37,7 @@
 | 🚶 **Walking time** | Set the minutes you need to reach each stop to skip departures you cannot catch. |
 | 🔔 **Automations** | Use the timetable calendar for a reminder eight minutes before a scheduled departure. |
 
-**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions. [mkuran.pl](https://mkuran.pl/gtfs/) supplies optional Warsaw vehicle GPS. If GPS is enabled and the primary feed fails, the integration requests positions and trip assignments from [Zbiorkom](https://zbiorkom.live/). [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
+**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions. [mkuran.pl](https://mkuran.pl/gtfs/) supplies optional Warsaw vehicle GPS. If GPS is enabled and the primary feed fails, the integration requests positions and trip assignments from [Zbiorkom](https://zbiorkom.live/). If both GPS feeds fail, the integration checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
 
 ## 📱 On your dashboard
 

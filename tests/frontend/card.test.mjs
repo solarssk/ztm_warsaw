@@ -1768,6 +1768,26 @@ test("line map includes both directions without borrowing a vehicle for the sele
   assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
 });
 
+test("only a GPS outage with a confirmed city notice shows municipal maintenance", async t => {
+  t.mock.method(Date, "now", () => now);
+  const row = {scheduled:at(10), headsign:"Test A", city_maintenance:true};
+  const maintenance = {...row, gps_unavailable:true};
+  for (const [departure, expected] of [
+    [row, /No confirmed GPS/],
+    [maintenance, /GPS unavailable · Warsaw’s open data portal reports maintenance/],
+    [{...maintenance, trip:"20260103_08:16_pl-Warszawa_test"}, /Scheduled start · 08:16/],
+    [{...maintenance, city_maintenance:"true"}, /GPS data temporarily unavailable/],
+  ]) {
+    const card = await tripCard(t, {}, states, [departure]);
+    card.content.children[0].dispatchEvent(new Event("click"));
+    assert.match(card.dialog.text(), expected);
+  }
+  const pl = await tripCard(t, {}, states, [maintenance]);
+  pl.hass = {...pl._hass, language:"pl-PL"};
+  pl.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(pl.dialog.text(), /Warszawa informuje o pracach serwisowych/);
+});
+
 test("details distinguish a GPS outage from an indirect match and a missing trip", async t => {
   t.mock.method(Date, "now", () => now);
   const outage = await tripCard(t, {}, states, [{scheduled:at(10), headsign:"Test A", gps_unavailable:true}]);

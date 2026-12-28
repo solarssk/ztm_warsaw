@@ -33,6 +33,14 @@
 4. Check `last_feed_timestamp` first. Until a snapshot has been accepted, the timestamp is empty and `provider` defaults to `mkuran.pl`. After the first success, `provider` identifies the last accepted source. It can show `zbiorkom.live` while the primary retry counter continues.
 5. Check `primary_error` and `backup_error` for position failures. A `snapshot` error gives the age of the entire file. A `newest position` error means that even the latest measurement in a current file has expired. If no positions are reported across Warsaw, the feed remains unavailable. A single quiet line can still have zero vehicles in a healthy feed.
 6. Compare `fresh_on_line` with `matched_on_line`. The latter counts vehicles with a unique trip ID. With mkuran.pl this count does not check the loaded timetable. A positive count can include trips other than the displayed departure. If `assignment_error` reports a problem with Zbiorkom trip updates, the line map can still show fresh positions, but the affected departures have no vehicle link or distance.
+7. If both position feeds fail, check `city_notice` and `city_checked_at` (UTC). The integration checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) at most once every ten minutes. A missing trip or a quiet line alone never triggers this check.
+
+| City notice | Meaning |
+|---|---|
+| `maintenance` | The portal explicitly reports maintenance. Trip details show the notice when GPS is unavailable and the trip is due to have started. The notice alone cannot establish why GPS failed. |
+| `no_notice` | The portal returned a page without the recognized notice. This does not verify the vehicle API. |
+| `unknown` | The check failed, the response was inconclusive or the notice expired. |
+| `not_checked` | No check has run for this outage or a working GPS feed has cleared the notice. |
 
 A general map can show vehicles without a match to your particular departure. The card needs a unique, fresh trip match. KM and WKD can have estimates without map coverage.
 

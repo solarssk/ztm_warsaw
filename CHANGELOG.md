@@ -12,6 +12,7 @@
 
 - **Zapasowe źródło GPS.** Przy włączonym GPS karta, mapa i czujnik odległości korzystają ze Zbiorkomu, gdy mkuran.pl przestaje dostarczać aktualne dane.
 - **Szczegóły odjazdu.** Karta informuje o awarii GPS i oznacza kursy dopasowane według rozkładu.
+- **Prace serwisowe w Warszawie.** Gdy oba źródła GPS zawiodą, w szczegółach odjazdu pojawi się informacja o pracach serwisowych, jeśli miasto je potwierdzi.
 
 #### 🔧 Naprawiono
 
@@ -25,6 +26,7 @@
 
 - **Backup GPS source.** If GPS is enabled and mkuran.pl stops providing current data, the card, map and distance sensor switch to Zbiorkom.
 - **Departure details.** The card reports GPS outages and labels trips matched using the timetable.
+- **City maintenance.** If both GPS feeds fail, departure details show any maintenance notice confirmed on Warsaw’s open data portal.
 
 #### 🔧 Fixed
 

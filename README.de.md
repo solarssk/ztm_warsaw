@@ -37,7 +37,7 @@
 | 🚶 **Fußweg** | Gib für jede Haltestelle die Gehzeit an, um Abfahrten auszublenden, die du nicht mehr erreichst. |
 | 🔔 **Automatisierungen** | Lass dich über den Fahrplankalender acht Minuten vor der planmäßigen Abfahrt erinnern. |
 
-**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. [mkuran.pl](https://mkuran.pl/gtfs/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. Bei aktiviertem GPS ruft die Integration bei Ausfall der Hauptquelle Fahrzeugpositionen und Fahrtzuordnungen von [Zbiorkom](https://zbiorkom.live/) ab. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
+**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. [mkuran.pl](https://mkuran.pl/gtfs/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. Bei aktiviertem GPS ruft die Integration bei Ausfall der Hauptquelle Fahrzeugpositionen und Fahrtzuordnungen von [Zbiorkom](https://zbiorkom.live/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
 ## 📱 Auf dem Dashboard
 

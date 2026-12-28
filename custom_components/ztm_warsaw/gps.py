@@ -21,6 +21,7 @@ from .client import user_agent
 from .const import DOMAIN
 from .entries import runtimes
 from .gps_backup import POSITIONS, UPDATES, UPDATE_LIMIT, Schedule, parse_backup
+from .gps_notice import CityNotice
 from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
 from .vehicles import POLL_EVERY, Vehicle, Wanted
 
@@ -156,6 +157,7 @@ class GPSFeed:
         self._next = 0.0
         self._backup_next = 0.0
         self._assignments = _TripUpdates()
+        self.city_notice = CityNotice()
         self._backup = False
         self._backup_error: str | None = None
         self._polled: set[str] = set()
@@ -241,6 +243,8 @@ class GPSFeed:
                 await self._request(lines, pending, backup=False)
             if self._reason and pending and monotonic() >= self._backup_next:
                 await self._request(lines, pending, backup=True)
+            if pending and self._reason and self._backup_error:
+                await self.city_notice.check(self.hass)
         finally:
             self._pending_lines = None
         self._publish()
@@ -289,6 +293,7 @@ class GPSFeed:
             self._failures = 0
         self._backup = backup
         self._backup_error = None
+        self.city_notice.clear()
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
@@ -335,6 +340,7 @@ class GPSFeed:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
         return {
             "provider": "zbiorkom.live" if self._backup else "mkuran.pl", "last_feed_timestamp": self._last,
+            "city_notice": self.city_notice.status, "city_checked_at": self.city_notice.checked_at,
             "backup_error": self._backup_error, "primary_error": self._reason,
             "assignment_error": self._assignments.error if self._reason else None,
             "matched_on_line": sum(bool(v.trip_id and self.find(line, v.trip_id)) for v in self.vehicles_of(line)),

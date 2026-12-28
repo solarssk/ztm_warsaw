@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_wire as wire, vehicle_sensor
+from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_notice, gps_wire as wire, vehicle_sensor
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
 from custom_components.ztm_warsaw.gps_backup import POSITIONS, UPDATES, parse_backup
@@ -162,14 +162,35 @@ async def test_transport_error_text_is_not_propagated(http, failure):
     assert "private" not in str(caught.value)
 
 
+_MAINTENANCE = (
+    "<html><title>Niedostępność serwisu</title><p>Serwis chwilowo niedostępny</p>"
+    "<p>Aktualnie prowadzone są\n prace serwisowe</p></html>"
+).encode()
+
+
 @pytest.fixture
-def runtime(monkeypatch):
+def portal(monkeypatch):
+    """Keep municipal traffic separate from both mocked GPS downloads."""
+    session = MagicMock()
+    response = session.get.return_value.__aenter__.return_value
+    response.status = 200
+    response.content_type = "text/html"
+    response.headers = {}
+    response.content.iter_chunked.return_value.__aiter__.return_value = [_MAINTENANCE[:57], _MAINTENANCE[57:]]
+    monkeypatch.setattr(gps_notice, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(gps_notice, "user_agent", AsyncMock(return_value="synthetic"))
+    return session, response
+
+
+@pytest.fixture
+def runtime(monkeypatch, portal):
     """A controllable HA clock and scheduler with one shared GPS service."""
     clock = [0]
     hass = MagicMock(data={})
     hass.async_create_task = asyncio.create_task
     monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW + timedelta(seconds=clock[0]))
     monkeypatch.setattr(gps, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(gps_notice, "monotonic", lambda: clock[0])
     monkeypatch.setattr(gps, "async_track_time_interval", MagicMock())
     monkeypatch.setattr(gps, "async_call_later", MagicMock())
     return hass, gps.gps_feed(hass), clock
@@ -775,3 +796,105 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     assert "mkuran.pl" in sensor.attribution
     assert 110 <= sensor.native_value <= 112
     assert download.await_count == 9
+
+
+async def test_city_notice_only_during_shared_failure_and_cleared_on_backup_recovery(runtime, portal, monkeypatch):
+    _, feed, clock = runtime
+    session, _ = portal
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    primary = gps.ExpiredSnapshot("stale")
+    blank = gps.ExpiredSnapshot("no vehicle positions across Warsaw")
+    recovered = wire.parse(_header(STAMP + 90) + _event(stamp=STAMP + 90), {"151"}, STAMP + 90)
+    fetch = AsyncMock(side_effect=[primary, snapshot, primary, blank, primary, recovered, primary, blank])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    await feed.poll()
+    fetch.assert_not_awaited()
+    feed._wants = {lambda: "151": MagicMock(), lambda: "152": MagicMock()}
+    await feed.poll()
+    session.get.assert_not_called()
+    assert feed.diagnostics("152")["city_notice"] == "not_checked"
+    clock[0] = 30
+    await feed.poll()
+    session.get.assert_called_once_with(
+        "https://dane.um.warszawa.pl/",
+        headers={"User-Agent": "synthetic", "Accept-Encoding": "identity", "Cache-Control": "no-cache"},
+        allow_redirects=False, auto_decompress=False,
+    )
+    assert feed.diagnostics("151")["city_notice"] == "maintenance"
+    assert feed.diagnostics("152")["city_checked_at"]
+    assert feed.outage("152")
+    assert not feed.outage("151")  # the previous position is still fresh
+    clock[0] = 90
+    await feed.poll()
+    assert not feed.failed
+    assert feed.diagnostics("152")["city_notice"] == "not_checked"
+    assert feed.diagnostics("151")["city_checked_at"] is None
+    clock[0] = 180
+    await feed.poll()
+    assert feed.outage("151")
+    assert feed.diagnostics("151")["city_notice"] == "not_checked"
+    session.get.assert_called_once()
+
+
+@pytest.mark.parametrize(("status", "content_type", "encoding", "parts", "expected"), [
+    (200, "text/html", "identity", [b"<html>Open data</html>"], "no_notice"),
+    (200, "text/html", "identity", [b"<html>Service temporarily unavailable</html>"], "no_notice"),
+    (200, "text/html", "identity", [_MAINTENANCE.replace(b"<title>", b"<h1>")], "no_notice"),
+    (200, "text/html", "identity", [b"truncated"], "unknown"),
+    (200, "text/html", "identity", [_MAINTENANCE, bytes(32768)], "unknown"),
+    (200, "application/json", "identity", [_MAINTENANCE], "unknown"),
+    (200, "text/html", "gzip", [_MAINTENANCE], "unknown"),
+    (302, "text/html", "identity", [_MAINTENANCE], "unknown"),
+    (503, "text/html", "identity", [b"<html>Unavailable</html>"], "unknown"),
+    (429, "text/html", "identity", [_MAINTENANCE], "unknown"),
+])
+async def test_generic_page_or_transport_status_cannot_confirm_maintenance(
+    portal, status, content_type, encoding, parts, expected,
+):
+    _, response = portal
+    response.status, response.content_type = status, content_type
+    response.headers = {"Content-Encoding": encoding}
+    response.content.iter_chunked.return_value.__aiter__.return_value = parts
+    notice = gps_notice.CityNotice()
+    await notice.check(None)
+    assert notice.status == expected
+
+
+async def test_city_notice_expires_before_a_long_retry_and_is_rechecked(runtime, portal):
+    hass, feed, clock = runtime
+    session, response = portal
+    response.status = 503
+    response.headers = {"Retry-After": "1200"}
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "maintenance"
+    clock[0] = 600
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "unknown"
+    session.get.assert_called_once()
+    clock[0] = 1200
+    response.status = 200
+    response.content.iter_chunked.return_value.__aiter__.return_value = [b"<html>Open data</html>"]
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "no_notice"
+    assert session.get.call_count == 2
+
+
+@pytest.mark.parametrize("error", [TimeoutError, aiohttp.ClientConnectionError])
+async def test_portal_failure_does_not_replace_provider_errors_or_block_recovery(runtime, portal, monkeypatch, error):
+    _, feed, clock = runtime
+    session, _ = portal
+    session.get.side_effect = error("private text")
+    feed._wants[lambda: "151"] = MagicMock()
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    monkeypatch.setattr(gps, "fetch", AsyncMock(side_effect=[gps.FeedError("timeout"), gps.FeedError("HTTP 503"), snapshot]))
+    await feed.poll()
+    report = feed.diagnostics("151")
+    assert report["city_notice"] == "unknown"
+    assert report["primary_error"] == "timeout"
+    assert report["backup_error"] == "HTTP 503"
+    assert "private text" not in str(report)
+    clock[0] = 30
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert not feed.outage("151")
+    assert feed.city_notice.status == "not_checked"

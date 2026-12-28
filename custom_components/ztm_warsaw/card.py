@@ -65,7 +65,9 @@ def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure
         return {}
     vehicle = feed.find(departure.line, departure.trip_id)
     if not vehicle:
-        return {"gps_unavailable": True} if feed.outage(departure.line) else {}
+        if not feed.outage(departure.line):
+            return {}
+        return {"gps_unavailable": True, "city_maintenance": feed.city_notice.status == "maintenance"}
     unique = f"vehicle_{departure.line}_{vehicle.number}"
     pin = er.async_get(hass).async_get_entity_id("geo_location", DOMAIN, unique)
     if not pin or not connection.user.permissions.check_entity(pin, POLICY_READ):
