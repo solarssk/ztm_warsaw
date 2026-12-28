@@ -108,6 +108,16 @@ Puoi contribuire allo sviluppo del progetto con idee, segnalazioni di errori e p
 
 </details>
 
+### 📈 Andamento delle installazioni
+
+[![Installazioni rilevate](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=Installazioni%20rilevate&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
+
+![Installazioni di ZTM Warsaw rilevate ogni giorno in Home Assistant](https://raw.githubusercontent.com/solarssk/ztm_warsaw/refs/heads/docs/installation-stats/installations.svg)
+
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) conta solo le installazioni per cui è attiva la condivisione delle statistiche di utilizzo delle integrazioni. Più persone possono usare la stessa installazione. Il grafico si aggiorna ogni giorno.
+
+[Dati giornalieri](https://github.com/solarssk/ztm_warsaw/blob/docs/installation-stats/history.json)
+
 ## 📄 Licenza
 
 Licenza MIT

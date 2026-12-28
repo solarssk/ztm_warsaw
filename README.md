@@ -108,6 +108,16 @@ You are welcome to help develop the project by suggesting ideas, reporting bugs 
 
 </details>
 
+### 📈 Installation history
+
+[![Reported installations](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=Reported%20installations&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
+
+![Daily reported installations of ZTM Warsaw in Home Assistant](https://raw.githubusercontent.com/solarssk/ztm_warsaw/refs/heads/docs/installation-stats/installations.svg)
+
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) counts installations that opt in to sharing integration usage data. One installation can serve several people. The chart updates daily.
+
+[Daily totals](https://github.com/solarssk/ztm_warsaw/blob/docs/installation-stats/history.json)
+
 ## 📄 License
 
 MIT License

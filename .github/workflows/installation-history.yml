@@ -1,0 +1,57 @@
+name: Installation history
+
+# Keep analytics independent of release CI. A failed refresh leaves both files intact.
+on:
+  schedule:
+    - cron: "17 17 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/installation-history.yml"
+      - "scripts/installation_history.py"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: installation-history
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Refresh the installation chart
+    if: github.repository == 'solarssk/ztm_warsaw' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read only the previous counts and prepare both files
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/usage"
+          cd "$RUNNER_TEMP/usage"
+          git remote add origin https://github.com/solarssk/ztm_warsaw.git
+          git fetch --depth 1 origin refs/heads/docs/installation-stats
+          git reset --mixed FETCH_HEAD
+          git show HEAD:history.json > history.json
+          python3 "$GITHUB_WORKSPACE/scripts/installation_history.py"
+          git add -- history.json installations.svg
+
+      - name: Publish the chart and its data together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/usage"
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: refresh Home Assistant installation history"
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/docs/installation-stats
