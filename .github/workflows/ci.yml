@@ -205,6 +205,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # HACS reads the repository SPDX value, even on a PR. Check the actual merge tree
+      # so a new regression fails before merge and a repair can be verified on its own.
+      - name: Require MIT on the pull request merge commit
+        id: pr_license
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          candidate=$(gh api "repos/$GITHUB_REPOSITORY/license?ref=$GITHUB_SHA" --jq '.license.spdx_id')
+          if [[ "$candidate" != MIT ]]; then
+            echo "::error::GitHub must recognise the merged LICENSE as MIT. Keep data terms in NOTICE.md."
+            exit 1
+          fi
+          echo "GitHub recognises MIT on merge commit $GITHUB_SHA."
+          base=$(gh api "repos/$GITHUB_REPOSITORY/license?ref=$BASE_SHA" --jq '.license.spdx_id')
+          if [[ "$base" == NOASSERTION ]]; then
+            echo "Replacing the unrecognised base licence check with the verified merge result."
+            echo "replaced_check=license" >> "$GITHUB_OUTPUT"
+          fi
       # Pinned to a commit of the default branch (the last release is from 2022);
       # see the hassfest job for why the comment is not a branch name or a date.
       # The wrapper starts the ghcr.io/hacs/action:main image, which this pin does
@@ -214,6 +235,8 @@ jobs:
       - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa  # default branch
         with:
           category: integration
+          # Empty on pushes and ordinary PRs. All release runs use the complete HACS validator.
+          ignore: ${{ steps.pr_license.outputs.replaced_check }}
 
   compat-min:
     name: Compat smoke (minimum Home Assistant)

@@ -35,3 +35,19 @@ def test_every_readme_has_the_same_sections_and_the_language_switch(name):
     assert re.findall(r"user-attachments/assets/[0-9a-f-]+", text) == re.findall(r"user-attachments/assets/[0-9a-f-]+", english)
     for other in FILES:
         assert other == name or f'href="{other}"' in text, f"{name} does not link to {other}"
+
+
+def test_mit_license_ends_before_third_party_notices():
+    """Catch the appended notice that broke GitHub's MIT detection before HACS sees main."""
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
+    assert license_text.startswith("MIT License")
+    assert " ".join(license_text.split()).endswith("OR OTHER DEALINGS IN THE SOFTWARE."), "Keep data terms in NOTICE.md"
+    assert (ROOT / "NOTICE.md").is_file()
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_readme_links_software_license_and_data_terms_separately(name):
+    """Keep both sets of terms discoverable in every language."""
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert "](LICENSE)" in text
+    assert "](NOTICE.md)" in text
