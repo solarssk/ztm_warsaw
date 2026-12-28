@@ -24,13 +24,13 @@ AFTER_MIDNIGHT = NIGHT.replace("23:55", "24:55").replace("2355", "2455")
 
 
 def _next_run(*, start=b"24:55:00", stamp=STAMP, day=b"20261223", line=b"n64", vehicle=b"3:TEST",
-              number=b"TEST", relation=0, sequence=0, stop_status=0):
+              number=b"TEST", relation=0, sequence=0, stop_status=0, entity_fields=b""):
     """Describe a later run in a combined GTFS-RT report, separate from the GPS observation."""
     trip = _field(1, b"later") + _field(2, start) + _field(3, day) + _field(4, relation) + _field(5, line)
     descriptor = _field(1, vehicle) + _field(2, number)
     stop = _field(1, sequence) + _field(5, stop_status)
     update = _field(1, trip) + _field(2, stop) + _field(3, descriptor) + _field(4, stamp)
-    return _field(2, _field(3, update))
+    return _field(2, _field(3, update) + entity_fields)
 
 
 def test_night_assignment_across_midnight_and_turnaround(runtime):
@@ -78,6 +78,8 @@ def test_withdrawn_assignment_never_replaces_the_current_trip(runtime):
 @pytest.mark.parametrize("change", [
     {"number": b"OTHER"}, {"vehicle": b"3:OTHER"}, {"day": b"20261224"}, {"stamp": STAMP - 1},
     {"line": b"n65"}, {"relation": 3}, {"sequence": 1}, {"stop_status": 1}, {"start": b"00:55:00"},
+    {"entity_fields": _field(2, 1)},  # deleted update
+    {"entity_fields": _field(4, b"")},  # conflicting entity types
 ])
 def test_unconfirmed_future_trip_keeps_only_the_position(change):
     data = _header() + _assignment(line=b"n64", start=b"23:36:00") + _next_run(**change)
@@ -85,7 +87,8 @@ def test_unconfirmed_future_trip_keeps_only_the_position(change):
     fleet = _fleet(_report(routeName="N64", brigade="135"))
     snapshot = parse_backup(data, fleet, {"N64"}, STAMP, {(AFTER_MIDNIGHT, "Centre")})
     (bus,) = snapshot.positions
-    assert not bus.upcoming_trips and bus.assignment_time is None
+    assert bus.upcoming_trips == ()
+    assert bus.assignment_time is None
 
 
 @pytest.mark.parametrize("start", [b"broken", b"25:10:00", b"23:36:00"])
