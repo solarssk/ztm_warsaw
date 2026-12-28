@@ -37,7 +37,7 @@
 | 🚶 **Czas dojścia** | Ustaw czas dojścia osobno dla każdego przystanku, żeby pominąć kursy, na które już nie zdążysz. |
 | 🔔 **Automatyzacje** | Użyj kalendarza odjazdów, żeby dostać przypomnienie osiem minut przed planowanym odjazdem. |
 
-**Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [mkuran.pl](https://mkuran.pl/gtfs/) opcjonalne pozycje GPS pojazdów w Warszawie. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/03-Data-Coverage.md) (po angielsku).
+**Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy, a [mkuran.pl](https://mkuran.pl/gtfs/) opcjonalne pozycje GPS pojazdów w Warszawie. Jeśli GPS jest włączony, podczas awarii głównego źródła integracja pobiera pozycje i przydziały pojazdów ze [Zbiorkomu](https://zbiorkom.live/). [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/03-Data-Coverage.md) (po angielsku).
 
 ## 📱 Widok na pulpicie
 
@@ -91,7 +91,7 @@ Chcesz zgłosić błąd, zaproponować funkcję lub przesłać poprawkę? Zasady
 
 ## 🙌 Dane i podziękowania
 
-**Źródła danych** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
+**Źródła danych** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Historia projektu i podziękowania za wersję 1.x</summary>

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import struct
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -19,6 +19,7 @@ from .vehicles import Vehicle
 MAX_BYTES = 1_048_576
 MAX_AGE_SECONDS = 90
 type Fields = dict[int, bytes | int]
+type Resolver = Callable[[Fields, Fields], tuple[str, str | None, int | None]]
 
 
 class InvalidFeed(ValueError):
@@ -123,7 +124,7 @@ def _assignment(fields: Fields) -> tuple[str, str | None]:
     return line, trip
 
 
-def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
+def _position(raw: bytes, now: float, attribution: str, resolve: Resolver | None) -> Vehicle | None:
     """Ignore deleted, unassigned, stale, future and out-of-area observations."""
     entity = dict(_fields(raw))
     if entity.get(2) or 4 not in entity:
@@ -132,7 +133,7 @@ def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
     stamp = vehicle.get(5)
     if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS or 1 not in vehicle:
         return None
-    line, trip = _assignment(dict(_fields(_bytes(vehicle, 1))))
+    journey = dict(_fields(_bytes(vehicle, 1)))
     pos = dict(_fields(_bytes(vehicle, 2)))
     lat, lon = _coordinate(pos, 1), _coordinate(pos, 2)
     if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):
@@ -142,7 +143,12 @@ def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
     access = descriptor.get(4, 0)
     if access not in (0, 1, 2, 3):
         raise InvalidFeed
-    return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution)
+    evidence = None
+    if resolve is None:
+        line, trip = _assignment(journey)
+    else:
+        line, trip, evidence = resolve(journey, descriptor)
+    return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution, evidence)
 
 
 @dataclass(frozen=True)
@@ -168,13 +174,13 @@ def _header(raw: bytes, now: float) -> int:
     return stamp
 
 
-def _envelope(data: bytes, now: float) -> tuple[int, list[bytes]]:
+def _envelope(data: bytes, now: float, limit: int = MAX_BYTES, count: int = 10000) -> tuple[int, list[bytes]]:
     """Validate a single full feed header before decoding individual positions."""
-    if len(data) > MAX_BYTES:
+    if len(data) > limit:
         raise InvalidFeed
     timestamp = None
     entities = []
-    for key, raw in _fields(data, 10001):
+    for key, raw in _fields(data, count + 1):
         if key == 1 and isinstance(raw, bytes) and timestamp is None:
             timestamp = _header(raw, now)
         elif key == 2 and isinstance(raw, bytes):
@@ -186,15 +192,17 @@ def _envelope(data: bytes, now: float) -> tuple[int, list[bytes]]:
     return timestamp, entities
 
 
-def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
+def parse(
+    data: bytes, lines: set[str], now: float, resolve: Resolver | None = None, source: str = GPS_ATTRIBUTION,
+) -> Snapshot:
     """Decode in an executor. A malformed response must never look like an empty fleet."""
     timestamp, entities = _envelope(data, now)
-    attribution = f"{GPS_ATTRIBUTION} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
+    attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
     usable = 0
     positions = []
     for raw in entities:
         try:
-            vehicle = _position(raw, now, attribution)
+            vehicle = _position(raw, now, attribution, resolve)
         except InvalidFeed:
             continue
         if vehicle:

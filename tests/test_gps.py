@@ -13,6 +13,7 @@ import pytest
 from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_wire as wire, vehicle_sensor
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
+from custom_components.ztm_warsaw.gps_backup import POSITIONS, UPDATES, parse_backup
 from tests.compat.gps_fixture import NOW, STAMP, TRIP, _event, _field, _header
 
 
@@ -236,7 +237,9 @@ async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, h
 async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog):
     hass, feed, clock = runtime
     snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
-    fetch = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 120), gps.FeedError("timeout"), snapshot])
+    fetch = AsyncMock(side_effect=[
+        gps.FeedError("HTTP 429", 120), gps.FeedError("HTTP 503", 180), gps.FeedError("timeout"), snapshot,
+    ])
     monkeypatch.setattr(gps, "fetch", fetch)
     caplog.set_level(logging.INFO, logger=gps.__name__)
     stop = feed.subscribe(lambda: "151", MagicMock())
@@ -244,10 +247,13 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     assert feed.failed
     clock[0] = 30
     await feed.poll()
-    fetch.assert_awaited_once()
+    assert fetch.await_count == 2
+    assert feed.outage("151")
+    assert not feed.outage("152")
+    assert feed.diagnostics("151")["backup_error"] == "HTTP 503"
     clock[0] = 120
     await feed.poll()
-    assert fetch.await_count == 2
+    assert fetch.await_count == 3
     entry = SimpleNamespace(data={"line": "151"}, options={"gps_map": True}, version=2, subentries={},
                             state=SimpleNamespace(value="loaded"), title="Synthetic")
     result = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
@@ -554,3 +560,106 @@ def test_closest_stop_and_motion_across_observations(monkeypatch):
     pins = geo_location.LineVehicles(MagicMock(), "151", MagicMock(), MagicMock())
     pins.stop()
     pins.stop()
+
+
+LATER = TRIP.replace("12:45", "14:00").replace("1245", "1400")
+SCHEDULE = {(TRIP, "Centre"), (LATER, "Centre")}
+
+
+def _assignment(*, start=b"12:45:00", key=b"first", number=b"TEST", vehicle=b"3:TEST",
+                direction=0, stamp=STAMP, line=b"151", position=False, relationship=0):
+    """Produce an opaque trip ID and a provider-local vehicle ID in either feed."""
+    trip = (_field(1, key) + _field(2, start) + _field(3, b"20261223")
+            + _field(4, relationship) + _field(5, line) + _field(6, direction))
+    descriptor = _field(1, vehicle) + _field(2, number)
+    if position:
+        coords = _field(1, 52.23) + _field(2, 21.01)
+        return _field(2, _field(4, _field(1, trip) + _field(2, coords) + _field(5, stamp) + _field(8, descriptor)))
+    return _field(2, _field(3, _field(1, trip) + _field(3, descriptor) + _field(4, stamp)))
+
+
+def _later(**kwargs):
+    """A later start in the same service pattern gives independent evidence."""
+    return _assignment(start=b"14:00:00", key=b"second", **kwargs)
+
+
+@pytest.mark.parametrize("position,updates,schedule", [
+    ({}, _assignment(), SCHEDULE),
+    ({"vehicle": b"4:TEST"}, _assignment() + _later(), SCHEDULE),
+    ({"key": b"other"}, _assignment() + _later(), SCHEDULE),
+    ({"relationship": 3}, _assignment() + _later(), SCHEDULE),
+    ({}, _assignment() + _assignment(number=b"OTHER") + _later(), SCHEDULE),
+    ({}, _assignment() + _later(direction=1), SCHEDULE),
+    ({}, _assignment() + _later(vehicle=b"3:OTHER"), SCHEDULE),
+    ({}, _assignment() + _later(stamp=STAMP - 90), SCHEDULE),
+    ({}, _assignment() + _later(stamp=STAMP + 1), SCHEDULE),
+    ({}, _assignment() + _later(line=b"152"), SCHEDULE),
+    ({}, _assignment() + _later(), SCHEDULE | {(TRIP.replace(":1:", ":2:"), "Other")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER, "Other")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER.replace(":1:", ":4:"), "Centre")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER.replace("20261223", "20261224"), "Centre")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), ("unknown", "Centre")}),
+])
+def test_unproven_assignment_keeps_only_the_line_pin(position, updates, schedule):
+    raw = _header() + _assignment(position=True, **position)
+    snapshot = parse_backup(raw, _header() + updates, {"151"}, STAMP, schedule)
+    vehicle, = snapshot.positions
+    assert vehicle.number == "TEST"
+    assert vehicle.trip_id is vehicle.assignment_time is None
+
+
+async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recovers(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    coordinator = MagicMock(line="151", stop_id="1234", stop_nr="01", walking_minutes=0)
+    departure = ZTMDepartureDataReading(dt=NOW + timedelta(minutes=5), trip_id=TRIP, kierunek="Centre")
+    coordinator.known.return_value = [departure, replace(departure, trip_id=LATER), replace(departure, trip_id=None)]
+    coordinator.upcoming.return_value = [departure]
+    entry = SimpleNamespace(runtime_data={"coordinator": coordinator})
+    hass.config_entries.async_entries.return_value = [entry, entry]
+    feed._wants[lambda: "151"] = MagicMock()
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    sensor = vehicle_sensor.ZTMVehicleDistanceSensor(coordinator, feed)
+    sensor._stop_info = MagicMock(return_value={"szer_geo": "52.231", "dlug_geo": "21.01"})
+    expired = _header(STAMP - 2700) + _event()
+    bad = _field(2, _field(2, 1)) + _field(2, _field(3, b"bad"))
+    updates = _header() + bad + _assignment(stamp=STAMP - 10) + _later()
+    positions = _header() + _assignment(position=True)
+    primary = _header(STAMP + 90) + _event(stamp=STAMP + 90)
+    download = AsyncMock(side_effect=[expired, updates, positions, expired, updates, positions, updates, positions, primary])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert [call.args[1:] for call in download.await_args_list] == [(), (UPDATES, gps.UPDATE_LIMIT), (POSITIONS,)]
+    assert not feed.failed and not feed.has_polled("151")
+    assert not feed.outage("151")
+    assert feed.diagnostics("151")["provider"] == "zbiorkom.live"
+    assert feed.diagnostics("151")["matched_on_line"] == 1
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.find("151", LATER) is None
+    pins._update()
+    pin = pins._pins["TEST"]
+    assert pin.extra_state_attributes["Trip ID"] == TRIP
+    assert pin.extra_state_attributes["Trip match"] == "schedule"
+    assert 110 <= sensor.native_value <= 112
+    assert "zbiorkom.live" in sensor.attribution
+    for elapsed in (30, 60):
+        clock[0] = elapsed
+        await feed.poll()
+        assert feed.find("151", TRIP).number == "TEST"
+    assert download.await_count == 8
+    clock[0] = 80
+    feed._publish()
+    pins._update()
+    assert pins._pins["TEST"] is pin
+    assert "Trip ID" not in pin.extra_state_attributes
+    assert sensor.native_value is None
+    clock[0] = 90
+    await feed.poll()
+    pins._update()
+    assert feed.has_polled("151")
+    assert feed.diagnostics("151")["provider"] == "mkuran.pl"
+    assert pins._pins["TEST"] is pin
+    assert "Trip match" not in pin.extra_state_attributes
+    assert "mkuran.pl" in sensor.attribution
+    assert 110 <= sensor.native_value <= 112
+    assert download.await_count == 9

@@ -4,7 +4,14 @@
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-28
+
 ### Polski
+
+#### 🔄 Zmieniono
+
+- **Zapasowe źródło GPS.** Jeśli masz włączony GPS i mkuran.pl przestanie dostarczać aktualne dane, karta, mapa i czujnik odległości skorzystają ze Zbiorkomu.
+- **Szczegóły odjazdu.** Karta informuje o awarii GPS i oznacza kursy dopasowane według rozkładu.
 
 #### 🔧 Naprawiono
 
@@ -12,6 +19,11 @@
 - **Przerwa w aktualizacji GPS.** Gdy dostawca zwraca stare pozycje, diagnostyka pokazuje wiek danych, a integracja ponawia próbę po 30–60 sekundach.
 
 ### English
+
+#### 🔄 Changed
+
+- **Backup GPS source.** If GPS is enabled and mkuran.pl stops providing current data, the card, map and distance sensor switch to Zbiorkom.
+- **Departure details.** The card reports GPS outages and labels trips matched using the timetable.
 
 #### 🔧 Fixed
 

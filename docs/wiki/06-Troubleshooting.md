@@ -30,6 +30,7 @@
 1. Enable [vehicle pins](02-Configuration.md#vehicle-gps) on the line. For a separate map card, check the [map source](05-Examples.md#stops-on-a-map).
 2. On the dashboard, enable live predictions and the GPS indicator. In **Trip details**, turn on the vehicle map. Check that your dashboard account can read the pin.
 3. Download diagnostics for the line. Check the timestamp, usable positions, fresh vehicles on the line, retry delay and failure count. If the last error says the snapshot is at least 90 seconds old, the provider has stopped supplying current data. Old positions stay hidden and the next check follows in 30 to 60 seconds. A warning marks an outage and an info message marks recovery. A GPS outage leaves the timetable running.
+4. Check `provider` for the latest accepted source and `primary_error` and `backup_error` for failures. During a mkuran.pl outage, `provider` can show `zbiorkom.live` while the primary retry counter continues. Compare `fresh_on_line` with `matched_on_line`. A fresh position may have no unique link to a scheduled departure, particularly near the end of service. The card labels matches based on the timetable.
 
 A general map can show vehicles without a match to your particular departure. The card needs a unique, fresh trip match. KM and WKD can have estimates without map coverage.
 

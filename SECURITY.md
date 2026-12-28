@@ -102,7 +102,7 @@ I thank all researchers and users who privately disclosed vulnerabilities and he
 
 [Transitous](https://transitous.org/sources/) supplies stop search, scheduled departures and live estimates. Queries can contain the search text, public stop coordinates and stop or station identifiers. Use public stop or station names when searching.
 
-Optional vehicle tracking requests the shared Warsaw vehicle position feed from [mkuran.pl](https://mkuran.pl/gtfs/). This request excludes home coordinates, configured stops and selected lines. Home Assistant can record entity history according to your Recorder settings.
+Optional vehicle tracking requests the shared Warsaw vehicle position feed from [mkuran.pl](https://mkuran.pl/gtfs/). During a failure the integration requests the Warsaw vehicle positions and trip updates from [Zbiorkom](https://zbiorkom.live/). Both providers can see the request IP and project version. The requests exclude home coordinates, configured stops and selected lines. Matching takes place inside Home Assistant. Home Assistant can record entity history according to your Recorder settings.
 
 Report vulnerabilities in a data provider’s service directly to that provider. Report problems in how the integration handles data privately as described in Section 2.
 

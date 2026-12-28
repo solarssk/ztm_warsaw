@@ -37,7 +37,7 @@
 | 🚶 **Час на дорогу** | Укажіть, скільки хвилин іти до кожної зупинки, щоб приховати рейси, на які вже не встигнете. |
 | 🔔 **Автоматизації** | Налаштуйте в календарі нагадування за вісім хвилин до відправлення за розкладом. |
 
-**Покриття:** автобуси, трамваї й метро WTP, а також SKM, Koleje Mazowieckie і WKD. [Transitous](https://transitous.org/) надає розклади та доступні прогнози, а [mkuran.pl](https://mkuran.pl/gtfs/) — додаткові GPS-позиції транспорту у Варшаві. [Мережі, обмеження пошуку та доступність даних](docs/wiki/03-Data-Coverage.md) (англійською).
+**Покриття:** автобуси, трамваї й метро WTP, а також SKM, Koleje Mazowieckie і WKD. [Transitous](https://transitous.org/) надає розклади та доступні прогнози, а [mkuran.pl](https://mkuran.pl/gtfs/) — додаткові GPS-позиції транспорту у Варшаві. Якщо GPS увімкнено й основне джерело недоступне, інтеграція отримує координати та дані про призначення транспорту на рейси від [Zbiorkom](https://zbiorkom.live/). [Мережі, обмеження пошуку та доступність даних](docs/wiki/03-Data-Coverage.md) (англійською).
 
 ## 📱 На панелі
 
@@ -91,7 +91,7 @@
 
 ## 🙌 Дані та подяки
 
-**Джерела даних** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
+**Джерела даних** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Історія проєкту й подяки за версію 1.x</summary>

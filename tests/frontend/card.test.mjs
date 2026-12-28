@@ -1767,3 +1767,17 @@ test("line map includes both directions without borrowing a vehicle for the sele
   assert.equal(card.toggle, undefined);
   assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
 });
+
+test("details distinguish a GPS outage from an indirect match and a missing trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const outage = await tripCard(t, {}, states, [{scheduled:at(10), headsign:"Test A", gps_unavailable:true}]);
+  outage.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(outage.dialog.text(), /GPS data temporarily unavailable/);
+  assert.doesNotMatch(outage.dialog.text(), /No confirmed GPS/);
+  const data = withPosition(at(0));
+  data[markerId].attributes["Trip match"] = "schedule";
+  const backup = await tripCard(t, {}, data, [gpsRow]);
+  backup.content.children[0].dispatchEvent(new Event("click"));
+  assert.match(backup.dialog.text(), /Trip matched by schedule · zbiorkom.live/);
+  assert.match(backup.dialog.text(), /TEST/);
+});

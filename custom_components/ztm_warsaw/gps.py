@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -17,6 +18,8 @@ from homeassistant.util import dt as dt_util
 from .board import _retry_seconds
 from .client import user_agent
 from .const import DOMAIN
+from .entries import runtimes
+from .gps_backup import POSITIONS, UPDATES, UPDATE_LIMIT, Schedule, parse_backup
 from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
 from .vehicles import POLL_EVERY, Vehicle, Wanted
 
@@ -38,12 +41,12 @@ class ExpiredSnapshot(FeedError):
     """A responding server can resume current positions on its next update."""
 
 
-async def _download(hass: HomeAssistant) -> bytes:
+async def _download(hass: HomeAssistant, url: str = URL, limit: int = MAX_BYTES) -> bytes:
     """Use HA's TLS session and a fixed URL with no credentials, redirects or compression."""
     headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity", "Cache-Control": "no-cache"}
     session = async_get_clientsession(hass)
     async with asyncio.timeout(12), session.get(
-        URL, headers=headers, allow_redirects=False, auto_decompress=False,
+        url, headers=headers, allow_redirects=False, auto_decompress=False,
     ) as response:
         if response.status != 200:
             delay = _retry_seconds(response.headers.get("Retry-After")) if response.status in (429, 503) else 0
@@ -52,15 +55,34 @@ async def _download(hass: HomeAssistant) -> bytes:
             raise FeedError("unexpected encoding")
         body = bytearray()
         async for part in response.content.iter_chunked(32768):
-            if len(body) + len(part) > MAX_BYTES:
+            if len(body) + len(part) > limit:
                 raise FeedError("response too large")
             body.extend(part)
         return bytes(body)
 
 
-async def fetch(hass: HomeAssistant, lines: set[str]) -> Snapshot:
+def _schedule(hass: HomeAssistant, lines: set[str]) -> Schedule:
+    """Copy only active lines from already loaded timetables before entering the executor."""
+    now = dt_util.utcnow()
+    return {
+        (reading.trip_id, reading.kierunek)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for unit in runtimes(entry).values()
+        if (coordinator := unit["coordinator"]).line.upper() in lines and coordinator.is_usable(now)
+        for reading in coordinator.known()
+        if reading.trip_id and reading.kierunek not in ("", "unknown")
+    }
+
+
+async def fetch(hass: HomeAssistant, lines: set[str], *, backup: bool = False) -> Snapshot:
     """Classify failures for logs and keep protobuf work off the event loop."""
     try:
+        if backup:
+            updates = await _download(hass, UPDATES, UPDATE_LIMIT)
+            positions = await _download(hass, POSITIONS)
+            return await hass.async_add_executor_job(
+                parse_backup, positions, updates, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
+            )
         data = await _download(hass)
         return await hass.async_add_executor_job(parse, data, lines, dt_util.utcnow().timestamp())
     except TimeoutError:
@@ -71,6 +93,18 @@ async def fetch(hass: HomeAssistant, lines: set[str]) -> Snapshot:
         raise ExpiredSnapshot(str(err)) from None
     except InvalidFeed:
         raise FeedError("invalid snapshot") from None
+
+
+def _age(vehicle: Vehicle, now: datetime) -> float:
+    """Wake at the first expiry of an observation or its assignment evidence."""
+    return max(vehicle.age(now).total_seconds(), now.timestamp() - (vehicle.assignment_time or now.timestamp()))
+
+
+def _current(vehicle: Vehicle, now: datetime) -> Vehicle:
+    """An older assignment may expire before its position. Preserve just the line pin."""
+    if vehicle.assignment_time is not None and now.timestamp() - vehicle.assignment_time >= MAX_AGE_SECONDS:
+        return replace(vehicle, trip_id=None, assignment_time=None)
+    return vehicle
 
 
 class GPSFeed:
@@ -84,6 +118,9 @@ class GPSFeed:
         self._expiry: CALLBACK_TYPE | None = None
         self._pending_lines: set[str] | None = None
         self._next = 0.0
+        self._backup_next = 0.0
+        self._backup = False
+        self._backup_error: str | None = None
         self._polled: set[str] = set()
         self._members: set[tuple[str, str]] = set()
         self._positions: tuple[Vehicle, ...] = ()
@@ -95,7 +132,11 @@ class GPSFeed:
     @property
     def failed(self) -> bool:
         """Distinguish provider failure from a valid snapshot without this trip."""
-        return self._reason is not None
+        return self._reason is not None and (not self._backup or self._backup_error is not None)
+
+    def outage(self, line: str) -> bool:
+        """Show provider errors only while this line requests positions and none remain fresh."""
+        return self.failed and line.upper() in self._active_lines() and not self._fresh(line)
 
     @callback
     def subscribe(self, wanted: Wanted, changed: CALLBACK_TYPE) -> CALLBACK_TYPE:
@@ -138,9 +179,11 @@ class GPSFeed:
         """Expire markers even between polls, including while the provider asks us to wait."""
         self._cancel_expiry()
         now = dt_util.utcnow()
-        self._positions = tuple(v for v in self._positions if 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS)
+        self._positions = tuple(
+            _current(v, now) for v in self._positions if 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS
+        )
         if self._positions:
-            remaining = MAX_AGE_SECONDS - max(v.age(now).total_seconds() for v in self._positions)
+            remaining = MAX_AGE_SECONDS - max(_age(v, now) for v in self._positions)
             self._expiry = async_call_later(self.hass, remaining, self._publish)
         for changed in tuple(self._wants.values()):
             changed()
@@ -150,24 +193,40 @@ class GPSFeed:
         if self._pending_lines is not None:
             return
         lines = self._active_lines()
-        if not lines or monotonic() < self._next:
+        if not lines or (monotonic() < self._next and (not self._reason or monotonic() < self._backup_next)):
             self._publish()
             return
         # The executor reads the original set. Unsubscribe invalidates only this copy,
         # even if the same line comes back before the request finishes.
         pending = self._pending_lines = lines.copy()
-        self._next = monotonic() + POLL_EVERY.total_seconds() - 0.5
         try:
-            snapshot = await fetch(self.hass, lines)
-        except FeedError as err:
-            self._failure(err)
-        else:
-            pending.intersection_update(self._active_lines())
-            if pending:
-                self._accept(snapshot, pending)
+            if monotonic() >= self._next:
+                await self._request(lines, pending, backup=False)
+            if self._reason and pending and monotonic() >= self._backup_next:
+                await self._request(lines, pending, backup=True)
         finally:
             self._pending_lines = None
         self._publish()
+
+    async def _request(self, lines: set[str], pending: set[str], *, backup: bool) -> None:
+        """Keep provider retry deadlines separate and replace the entire fleet in one step."""
+        due = monotonic() + POLL_EVERY.total_seconds() - 0.5
+        if backup:
+            self._backup_next = due
+        else:
+            self._next = due
+        try:
+            snapshot = await fetch(self.hass, lines, backup=True) if backup else await fetch(self.hass, lines)
+        except FeedError as err:
+            if backup:
+                self._backup_error = str(err)
+                self._backup_next = monotonic() + max(60, err.delay)
+            else:
+                self._failure(err)
+            return
+        pending.intersection_update(self._active_lines())
+        if pending:
+            self._accept(snapshot, pending, backup=backup)
 
     def _failure(self, err: FeedError) -> None:
         """Log one outage, not a warning per line or poll. Never log locations or credentials."""
@@ -179,24 +238,29 @@ class GPSFeed:
         if self._failures == 1:
             _LOGGER.warning("mkuran.pl GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)
 
-    def _accept(self, snapshot: Snapshot, lines: set[str]) -> None:
+    def _accept(self, snapshot: Snapshot, lines: set[str], *, backup: bool = False) -> None:
         """Record counts and the last provider timestamp for native HA diagnostics."""
-        if self.failed:
-            _LOGGER.info("mkuran.pl GPS recovered after %d failed requests", self._failures)
-        self._reason = None
-        self._failures = 0
+        if backup and not self._backup:
+            _LOGGER.info("Using zbiorkom.live for vehicle positions during the mkuran.pl outage")
+        if not backup:
+            if self._reason:
+                _LOGGER.info("mkuran.pl GPS recovered after %d failed requests", self._failures)
+            self._reason = None
+            self._failures = 0
+        self._backup = backup
+        self._backup_error = None
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
         self._polled = lines
         self._members = {(v.line, v.number) for v in self._positions}
-        _LOGGER.debug("mkuran.pl GPS received %d positions, %d usable, %d on requested lines",
+        _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 
     def has_polled(self, line: str) -> bool:
         """Only reconcile old map registrations after a successful snapshot."""
         return (
-            not self.failed and self._last is not None
+            not self._backup and not self.failed and self._last is not None
             and 0 <= dt_util.utcnow().timestamp() - self._last < MAX_AGE_SECONDS
             and line.upper() in self._polled
         )
@@ -209,7 +273,7 @@ class GPSFeed:
         """Apply the line and age checks before testing either identifier for uniqueness."""
         now = dt_util.utcnow()
         target = line.upper()
-        return [v for v in self._positions if v.line == target and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS]
+        return [_current(v, now) for v in self._positions if v.line == target and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS]
 
     def vehicles_of(self, line: str) -> list[Vehicle]:
         """Exclude duplicate vehicle numbers, stale positions and other lines."""
@@ -230,10 +294,12 @@ class GPSFeed:
     def diagnostics(self, line: str) -> dict[str, Any]:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
         return {
-            "provider": "mkuran.pl", "last_feed_timestamp": self._last,
+            "provider": "zbiorkom.live" if self._backup else "mkuran.pl", "last_feed_timestamp": self._last,
+            "backup_error": self._backup_error, "primary_error": self._reason,
+            "matched_on_line": sum(bool(v.trip_id and self.find(line, v.trip_id)) for v in self.vehicles_of(line)),
             "received": self._received, "usable": self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
-            "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self.failed else 0,
+            "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self._reason else 0,
         }
 
 
