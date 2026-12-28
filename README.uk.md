@@ -108,6 +108,16 @@ ChatGPT допомагав мені із синтаксисом, пошуком 
 
 </details>
 
+### 📈 Історія встановлень
+
+[![Встановлення зі статистикою](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=%D0%92%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F%20%D0%B7%D1%96%20%D1%81%D1%82%D0%B0%D1%82%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%BE%D1%8E&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
+
+![Кількість встановлень ZTM Warsaw у Home Assistant за днями](https://raw.githubusercontent.com/solarssk/ztm_warsaw/refs/heads/docs/installation-stats/installations.svg)
+
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) враховує лише встановлення, для яких увімкнено надсилання статистики використання інтеграцій. Одним встановленням можуть користуватися кілька людей. Графік оновлюється щодня.
+
+[Дані за днями](https://github.com/solarssk/ztm_warsaw/blob/docs/installation-stats/history.json)
+
 ## 📄 Ліцензія
 
 Ліцензія MIT
