@@ -1,6 +1,6 @@
 """How far the vehicle of the next departure is from the stop, in metres: a sensor, for automations ("the bus is 500 m away").
 
-Match the Transitous departure to the exact mkuran.pl service instance.
+Measure only when the shared feed can link a vehicle to the scheduled departure.
 """
 
 from __future__ import annotations

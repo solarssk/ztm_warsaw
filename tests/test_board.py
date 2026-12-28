@@ -202,14 +202,16 @@ def test_malformed_coordinates_cannot_mask_a_valid_pole():
     assert POLE.resolve([dict(MATCH, lat=None), MATCH]) == MATCH["stopId"]
 
 
-@pytest.mark.parametrize("case", ["match", "disabled", "denied", "gone", "reassigned", "ambiguous", "cancelled", "unregistered"])
+@pytest.mark.parametrize("case", ["match", "disabled", "denied", "gone", "reassigned", "ambiguous", "outage", "maintenance", "cancelled", "unregistered"])
 async def test_board_links_only_a_readable_current_trip(client, case):
     hass, connection, registry = client
     pin = "geo_location.test_renamed"
     departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled", wheelchair_confirmed=case == "disabled")
     hass.data[card._CACHE].get.return_value = api.BoardPage((departure,), None), 0
     feed = MagicMock()
-    feed.find.return_value = None if case == "ambiguous" else MagicMock(number="TEST", wheelchair=0)
+    feed.outage.return_value = case in ("outage", "maintenance")
+    feed.city_notice.status = "maintenance" if case == "maintenance" else "unknown"
+    feed.find.return_value = None if case in ("ambiguous", "outage", "maintenance") else MagicMock(number="TEST", wheelchair=0)
     if case != "disabled":
         hass.data[card.GPS_KEY] = feed
     registry.async_get_entity_id.return_value = None if case == "unregistered" else pin
@@ -219,6 +221,12 @@ async def test_board_links_only_a_readable_current_trip(client, case):
     await card.websocket_board.__wrapped__(hass, connection, MSG)
     rows = connection.send_result.call_args.args[1]["rows"]
     assert len(rows) == 1
+    if case in ("outage", "maintenance"):
+        assert rows[0]["gps_unavailable"] is True
+        assert rows[0]["city_maintenance"] is (case == "maintenance")
+    else:
+        assert "gps_unavailable" not in rows[0]
+        assert "city_maintenance" not in rows[0]
     assert rows[0].get("wheelchair") is (True if case == "disabled" else None)
     if case == "match":
         assert rows[0]["gps"] == {"entity": pin, "trip": "run"}
@@ -250,10 +258,25 @@ def test_access_requires_a_readable_matching_vehicle(client, flag, expected):
     hass, connection, registry = client
     trip = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, False)
     feed = hass.data[card.GPS_KEY] = MagicMock()
-    feed.find.return_value = MagicMock(number="TEST", wheelchair=flag)
+    feed.find.return_value = MagicMock(number="TEST", wheelchair=flag, assignment_time=None)
     registry.async_get_entity_id.return_value = "geo_location.test"
     hass.states.get.return_value = MagicMock(attributes={"Trip ID": "run"})
     assert card._pin(hass, connection, trip).get("wheelchair") is expected
+
+
+@pytest.mark.parametrize(("scheduled", "reported"), [(True, 3), (False, 2)])
+async def test_indirect_pin_preserves_timetable_accessibility(client, scheduled, reported):
+    hass, connection, registry = client
+    trip = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, False, wheelchair_confirmed=scheduled)
+    hass.data[card._CACHE].get.return_value = api.BoardPage((trip,), None), 0
+    feed = hass.data[card.GPS_KEY] = MagicMock()
+    feed.find.return_value = MagicMock(number="TEST", wheelchair=reported, assignment_time=123)
+    registry.async_get_entity_id.return_value = "geo_location.test"
+    hass.states.get.side_effect = [MagicMock(attributes=ATTRS), MagicMock(attributes={"Trip ID": "run"})]
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    row, = connection.send_result.call_args.args[1]["rows"]
+    assert row["gps"] == {"entity": "geo_location.test", "trip": "run"}
+    assert row.get("wheelchair") is (True if scheduled else None)
 
 
 @pytest.mark.parametrize("source", ["lookup", "nearby", "live", "schedule"])

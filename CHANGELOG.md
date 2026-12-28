@@ -4,19 +4,35 @@
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-28
+
 ### Polski
+
+#### 🔄 Zmieniono
+
+- **Zapasowe źródło GPS.** Przy włączonym GPS karta, mapa i czujnik odległości korzystają ze Zbiorkomu, gdy mkuran.pl przestaje dostarczać aktualne dane.
+- **Szczegóły odjazdu.** Karta informuje o awarii GPS i oznacza kursy dopasowane według rozkładu.
+- **Prace serwisowe w Warszawie.** Gdy oba źródła GPS zawiodą, w szczegółach odjazdu pojawi się informacja o pracach serwisowych, jeśli miasto je potwierdzi.
 
 #### 🔧 Naprawiono
 
 - **Usuwanie urządzenia przystanku.** Opcja „Usuń urządzenie” usuwa powiązany przystanek z danej linii i zachowuje linię oraz pozostałe przystanki.
-- **Przerwa w aktualizacji GPS.** Gdy dostawca zwraca stare pozycje, diagnostyka pokazuje wiek danych, a integracja ponawia próbę po 30–60 sekundach.
+- **Mapa linii.** Gdy brakuje przydziałów do kursów, na mapie nadal widać pojazdy z aktualną pozycją GPS.
+- **Przerwa w aktualizacji GPS.** Diagnostyka odróżnia stary plik, nieaktualne pozycje i brak danych dla całej Warszawy.
 
 ### English
+
+#### 🔄 Changed
+
+- **Backup GPS source.** If GPS is enabled and mkuran.pl stops providing current data, the card, map and distance sensor switch to Zbiorkom.
+- **Departure details.** The card reports GPS outages and labels trips matched using the timetable.
+- **City maintenance.** If both GPS feeds fail, departure details show any maintenance notice confirmed on Warsaw’s open data portal.
 
 #### 🔧 Fixed
 
 - **Removing a stop device.** Choosing “Remove device” removes the associated stop from that line and keeps the line and its other stops.
-- **Stalled GPS updates.** When the provider returns old positions, diagnostics show the age of the data and the integration retries after 30–60 seconds.
+- **Line map.** Vehicles with fresh GPS positions remain visible when trip assignments are unavailable.
+- **Stalled GPS updates.** Diagnostics distinguish an outdated file, expired vehicle positions and a citywide loss of GPS data.
 
 ## [2.0.2] - 2026-12-28
 

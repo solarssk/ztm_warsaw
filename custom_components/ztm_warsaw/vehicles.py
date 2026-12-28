@@ -45,6 +45,7 @@ class Vehicle:
     wheelchair: int = 0  # GTFS-RT VehicleDescriptor, 0 retains the timetable declaration
 
     attribution: str = GPS_ATTRIBUTION
+    assignment_time: int | None = None  # earliest evidence for an indirect trip match
 
     def age(self, now: datetime) -> timedelta:
         """How long ago the GPS feed saw it."""

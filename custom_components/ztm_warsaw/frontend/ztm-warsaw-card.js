@@ -91,20 +91,20 @@ const fields = ["title", "stops", "entities", "direction", "limit", "compact", "
   "loading", "automatic", "partial", "checkFilters", "noResults"];
 
 const mapLabels = {
-  en: "Scheduled start|Scheduled start has passed · No confirmed GPS position|All vehicles on line|Selected trip",
-  pl: "Planowy początek kursu|Minęła planowa godzina startu · Brak potwierdzonej pozycji GPS|Wszystkie pojazdy linii|Wybrany kurs",
-  de: "Geplanter Fahrtbeginn|Geplanter Fahrtbeginn vorbei · Keine bestätigte GPS-Position|Alle Fahrzeuge der Linie|Ausgewählte Fahrt",
-  fr: "Départ prévu du terminus|Heure de départ prévue dépassée · Position GPS non confirmée|Tous les véhicules de la ligne|Trajet sélectionné",
-  es: "Inicio previsto del servicio|Ya pasó la hora de inicio prevista · Sin posición GPS confirmada|Todos los vehículos de la línea|Viaje seleccionado",
-  it: "Partenza prevista dal capolinea|Ora di partenza prevista superata · Posizione GPS non confermata|Tutti i veicoli della linea|Corsa selezionata",
-  uk: "Плановий початок рейсу|Час початку рейсу за розкладом минув · Немає підтвердженої GPS-позиції|Усі транспортні засоби лінії|Вибраний рейс",
-  ru: "Начало рейса по расписанию|Время начала рейса по расписанию прошло · Нет подтверждённых GPS-координат|Весь транспорт линии|Выбранный рейс",
+  en: "Scheduled start|Scheduled start has passed · No confirmed GPS position|All vehicles on line|Selected trip|GPS data temporarily unavailable|Trip matched by schedule|GPS unavailable · Warsaw’s open data portal reports maintenance",
+  pl: "Planowy początek kursu|Minęła planowa godzina startu · Brak potwierdzonej pozycji GPS|Wszystkie pojazdy linii|Wybrany kurs|Dane GPS chwilowo niedostępne|Kurs dopasowany według rozkładu|Brak danych GPS · Warszawa informuje o pracach serwisowych na portalu danych",
+  de: "Geplanter Fahrtbeginn|Geplanter Fahrtbeginn vorbei · Keine bestätigte GPS-Position|Alle Fahrzeuge der Linie|Ausgewählte Fahrt|GPS-Daten vorübergehend nicht verfügbar|Fahrt anhand des Fahrplans zugeordnet|GPS nicht verfügbar · Das Datenportal der Stadt Warschau meldet Wartungsarbeiten",
+  fr: "Départ prévu du terminus|Heure de départ prévue dépassée · Position GPS non confirmée|Tous les véhicules de la ligne|Trajet sélectionné|Données GPS temporairement indisponibles|Trajet identifié d’après les horaires|GPS indisponible · Le portail de données de Varsovie signale une maintenance",
+  es: "Inicio previsto del servicio|Ya pasó la hora de inicio prevista · Sin posición GPS confirmada|Todos los vehículos de la línea|Viaje seleccionado|Datos GPS no disponibles temporalmente|Servicio identificado por el horario|GPS no disponible · El portal de datos de Varsovia informa de trabajos de mantenimiento",
+  it: "Partenza prevista dal capolinea|Ora di partenza prevista superata · Posizione GPS non confermata|Tutti i veicoli della linea|Corsa selezionata|Dati GPS temporaneamente non disponibili|Corsa identificata in base all’orario|GPS non disponibile · Il portale dei dati di Varsavia segnala lavori di manutenzione",
+  uk: "Плановий початок рейсу|Час початку рейсу за розкладом минув · Немає підтвердженої GPS-позиції|Усі транспортні засоби лінії|Вибраний рейс|Дані GPS тимчасово недоступні|Рейс визначено за розкладом|Дані GPS недоступні · На порталі даних Варшави повідомляють про технічні роботи",
+  ru: "Начало рейса по расписанию|Время начала рейса по расписанию прошло · Нет подтверждённых GPS-координат|Весь транспорт линии|Выбранный рейс|Данные GPS временно недоступны|Рейс определён по расписанию|Данные GPS недоступны · На портале данных Варшавы сообщают о технических работах",
 };
 
 function translate(hass) {
   const values = (labels[hass.language?.split("-")[0]] || labels.en).split("|");
-  const [start, started, fleet, single] = (mapLabels[hass.language?.split("-")[0]] || mapLabels.en).split("|");
-  return {start, started, fleet, single, ...Object.fromEntries(fields.map((key, index) => [key, values[index]]))};
+  const [start, started, fleet, single, outage, bySchedule, maintenance] = (mapLabels[hass.language?.split("-")[0]] || mapLabels.en).split("|");
+  return {start, started, fleet, single, outage, bySchedule, maintenance, ...Object.fromEntries(fields.map((key, index) => [key, values[index]]))};
 }
 
 function configured(config) {
@@ -379,7 +379,8 @@ function predictedRows(entity, attrs, departures, options, now) {
     const at = live ? Date.parse(dep.estimated) : planned;
     if (!Number.isFinite(at) || !Number.isFinite(planned) || at < now) continue;
     if (dep.cancelled ? options.show_cancelled === false : at < now + walk * 60000) continue;
-    rows.push({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? dep, gps:dep.gps, accessible:dep.wheelchair === true,
+    rows.push({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? dep, gps:dep.gps, outage:dep.gps_unavailable === true,
+      maintenance:dep.city_maintenance === true, accessible:dep.wheelchair === true,
       cancelled: dep.cancelled, headsign: dep.headsign,
       line: String(attrs["Line, Number"]) });
   }
@@ -945,7 +946,7 @@ function mapPin(hass, row, now) {
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
   const seen = Date.parse(attrs["Position time"]);
-  return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"] } : null;
+  return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], bySchedule:attrs["Trip match"] === "schedule" } : null;
 }
 
 function clockAt(at, now, language) {
@@ -1071,6 +1072,9 @@ function positionNotice(row, now, language, t) {
       message = t.start + " · " + clockAt(start, now, language);
     } else message = t.started;
   }
+  if (row.outage && (!Number.isFinite(start) || start <= now)) {
+    message = row.maintenance ? t.maintenance : t.outage;
+  }
   const notice = element("div", "no-pin");
   notice.append(icon, element("span", "", message));
   return notice;
@@ -1095,8 +1099,10 @@ function tripSummary(row, attrs, pin, now, language, t, {config, detailRows}) {
     box.append(heading);
   }
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(row, detailRows, config, now, language, t));
-  if (pin) box.append(vehicleDetails(pin, t));
-  else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
+  if (pin) {
+    box.append(vehicleDetails(pin, t));
+    if (pin.bySchedule) box.append(element("div", "next-label", t.bySchedule + " · zbiorkom.live"));
+  } else if (!row.cancelled && config.detail_map && config.detail_no_gps) {
     box.append(positionNotice(row, now, language, t));
   }
   return box;

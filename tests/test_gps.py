@@ -10,10 +10,11 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_wire as wire, vehicle_sensor
+from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_notice, gps_wire as wire, vehicle_sensor
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
-from tests.compat.gps_fixture import NOW, STAMP, TRIP, _event, _field, _header
+from custom_components.ztm_warsaw.gps_backup import POSITIONS, UPDATES, parse_backup
+from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _header, _later
 
 
 def test_night_trip_preserves_service_date_and_exact_duty(runtime):
@@ -161,14 +162,35 @@ async def test_transport_error_text_is_not_propagated(http, failure):
     assert "private" not in str(caught.value)
 
 
+_MAINTENANCE = (
+    "<html><title>Niedostępność serwisu</title><p>Serwis chwilowo niedostępny</p>"
+    "<p>Aktualnie prowadzone są\n prace serwisowe</p></html>"
+).encode()
+
+
 @pytest.fixture
-def runtime(monkeypatch):
+def portal(monkeypatch):
+    """Keep municipal traffic separate from both mocked GPS downloads."""
+    session, response = MagicMock(), MagicMock()
+    session.get.return_value.__aenter__.return_value = response
+    response.status = 200
+    response.content_type = "text/html"
+    response.headers = {}
+    response.content.iter_chunked.return_value.__aiter__.return_value = [_MAINTENANCE[:57], _MAINTENANCE[57:]]
+    monkeypatch.setattr(gps_notice, "async_get_clientsession", lambda _: session)
+    monkeypatch.setattr(gps_notice, "user_agent", AsyncMock(return_value="synthetic"))
+    return session, response
+
+
+@pytest.fixture
+def runtime(monkeypatch, portal):
     """A controllable HA clock and scheduler with one shared GPS service."""
     clock = [0]
     hass = MagicMock(data={})
     hass.async_create_task = asyncio.create_task
     monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW + timedelta(seconds=clock[0]))
     monkeypatch.setattr(gps, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(gps_notice, "monotonic", lambda: clock[0])
     monkeypatch.setattr(gps, "async_track_time_interval", MagicMock())
     monkeypatch.setattr(gps, "async_call_later", MagicMock())
     return hass, gps.gps_feed(hass), clock
@@ -236,7 +258,9 @@ async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, h
 async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog):
     hass, feed, clock = runtime
     snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
-    fetch = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 120), gps.FeedError("timeout"), snapshot])
+    fetch = AsyncMock(side_effect=[
+        gps.FeedError("HTTP 429", 120), gps.FeedError("HTTP 503", 180), gps.FeedError("timeout"), snapshot,
+    ])
     monkeypatch.setattr(gps, "fetch", fetch)
     caplog.set_level(logging.INFO, logger=gps.__name__)
     stop = feed.subscribe(lambda: "151", MagicMock())
@@ -244,10 +268,13 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     assert feed.failed
     clock[0] = 30
     await feed.poll()
-    fetch.assert_awaited_once()
+    assert fetch.await_count == 2
+    assert feed.outage("151")
+    assert not feed.outage("152")
+    assert feed.diagnostics("151")["backup_error"] == "HTTP 503"
     clock[0] = 120
     await feed.poll()
-    assert fetch.await_count == 2
+    assert fetch.await_count == 3
     entry = SimpleNamespace(data={"line": "151"}, options={"gps_map": True}, version=2, subentries={},
                             state=SimpleNamespace(value="loaded"), title="Synthetic")
     result = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
@@ -554,3 +581,320 @@ def test_closest_stop_and_motion_across_observations(monkeypatch):
     pins = geo_location.LineVehicles(MagicMock(), "151", MagicMock(), MagicMock())
     pins.stop()
     pins.stop()
+
+
+SCHEDULE = {(TRIP, "Centre"), (LATER, "Centre")}
+
+
+@pytest.mark.parametrize("position,updates,schedule", [
+    ({}, _assignment(), SCHEDULE),
+    ({}, _assignment() + _assignment(start=b"14:00:00"), SCHEDULE),
+    ({"vehicle": b"4:TEST"}, _assignment() + _later(), SCHEDULE),
+    ({"key": b"other"}, _assignment() + _later(), SCHEDULE),
+    ({"relationship": 3}, _assignment() + _later(), SCHEDULE),
+    ({}, _assignment() + _assignment(number=b"OTHER") + _later(), SCHEDULE),
+    ({}, _assignment() + _later(direction=1), SCHEDULE),
+    ({}, _assignment() + _later(vehicle=b"3:OTHER"), SCHEDULE),
+    ({}, _assignment() + _later(stamp=STAMP - 90), SCHEDULE),
+    ({}, _assignment() + _later(stamp=STAMP + 1), SCHEDULE),
+    ({}, _assignment() + _later(line=b"152"), SCHEDULE),
+    ({}, _assignment() + _later(), SCHEDULE | {(TRIP.replace(":1:", ":2:"), "Other")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER, "Other")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER.replace(":1:", ":4:"), "Centre")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), (LATER.replace("20261223", "20261224"), "Centre")}),
+    ({}, _assignment() + _later(), {(TRIP, "Centre"), ("unknown", "Centre")}),
+])
+def test_unproven_assignment_keeps_only_the_line_pin(position, updates, schedule):
+    raw = _header() + _assignment(position=True, **position)
+    snapshot = parse_backup(raw, _header() + updates, {"151"}, STAMP, schedule)
+    vehicle, = snapshot.positions
+    assert vehicle.number == "TEST"
+    assert vehicle.trip_id is vehicle.assignment_time is None
+
+
+@pytest.mark.parametrize(("last_id", "expected"), [
+    (b"third", TRIP), (b"first", None), (b"second", None),
+])
+def test_trip_ids_must_be_unique_across_all_three_starts(last_id, expected):
+    third = LATER.replace("14:00", "15:00").replace("1400", "1500")
+    updates = _header() + _assignment() + _later() + _assignment(start=b"15:00:00", key=last_id)
+    positions = _header() + _assignment(position=True)
+    schedule = SCHEDULE | {(third, "Centre")}
+    vehicle, = parse_backup(positions, updates, {"151"}, STAMP, schedule).positions
+    assert vehicle.trip_id == expected
+    assert vehicle.assignment_time == (STAMP if expected else None)
+
+
+def test_trip_ids_from_colliding_starts_cannot_corroborate_another_trip():
+    updates = _header() + _assignment() + _later()
+    updates += _assignment(start=b"15:00:00", key=b"second") + _assignment(start=b"15:00:00", key=b"other")
+    positions = _header() + _assignment(position=True)
+    vehicle, = parse_backup(positions, updates, {"151"}, STAMP, SCHEDULE).positions
+    assert vehicle.trip_id is None
+
+
+def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
+    first = "20261223_24:45_pl-Warszawa_2026-12-23:N64:PcS:132:2445"
+    following = first.replace("24:45", "26:00").replace("2445", "2600")
+    current = {"line": b"N64", "start": b"24:45:00"}
+    positions = _header() + _assignment(position=True, **current)
+    updates = _header() + _assignment(**current) + _assignment(line=b"N64", start=b"26:00:00", key=b"second")
+    schedule = {(first, "Centre"), (following, "Centre")}
+    pin, = parse_backup(positions, updates, {"N64"}, STAMP, schedule).positions
+    assert pin.trip_id == first
+    wrong_day = following.replace("20261223", "20261224").replace("2026-12-23", "2026-12-24")
+    other = {(first, "Centre"), (wrong_day, "Centre")}
+    pin, = parse_backup(positions, updates, {"N64"}, STAMP, other).positions
+    assert pin.trip_id is None
+
+
+@pytest.mark.parametrize(("failure", "reason"), [
+    (TimeoutError("private"), "timeout"),
+    (aiohttp.ClientConnectionError("private"), "connection error"),
+    (gps.FeedError("HTTP 503", 120), "HTTP 503"),
+    (_header(STAMP - 90) + _assignment() + _later(), "snapshot is 90s old (limit 90s)"),
+    (b"invalid", "invalid trip updates"),
+])
+async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatch, failure, reason):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    coordinator = MagicMock(line="151")
+    coordinator.known.return_value = [ZTMDepartureDataReading(dt=NOW, trip_id=key, kierunek="Centre") for key in (TRIP, LATER)]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
+    feed._wants[lambda: "151"] = MagicMock()
+    positions = _header() + _assignment(position=True)
+    download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 300), positions, failure])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert not feed.failed
+    assert not feed.has_polled("151")
+    assert feed.diagnostics("151")["assignment_error"] == reason
+    vehicle, = feed.vehicles_of("151")
+    assert vehicle.number == "TEST"
+    assert vehicle.trip_id is None
+    assert vehicle.assignment_time is None
+    assert feed.find("151", TRIP) is None
+    if isinstance(failure, gps.FeedError):
+        clock[0] = 30
+        download.side_effect = [_header() + _assignment(position=True, number=b"NEW")]
+        await feed.poll()
+        assert download.await_count == 4
+        assert feed.vehicles_of("151")[0].number == "NEW"
+        assert feed.diagnostics("151")["assignment_error"] == reason
+    clock[0] = 120
+    stamp = STAMP + 120
+    download.side_effect = [
+        _header(stamp) + _assignment(position=True, stamp=stamp),
+        _header(stamp) + _assignment(stamp=stamp) + _later(stamp=stamp),
+    ]
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.diagnostics("151")["assignment_error"] is None
+
+
+async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "N64"] = MagicMock()
+    blank = _header()
+    daytime = _header(STAMP + 30) + _event(stamp=STAMP + 30)
+    download = AsyncMock(side_effect=[blank, blank, blank, daytime])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert feed.outage("N64")
+    assert not feed.has_polled("N64")
+    report = feed.diagnostics("N64")
+    assert report["primary_error"] == "no vehicle positions across Warsaw"
+    assert report["backup_error"] == "no vehicle positions across Warsaw"
+    clock[0] = 30
+    await feed.poll()
+    assert not feed.outage("N64")
+    assert feed.has_polled("N64")
+    assert not feed.vehicles_of("N64")
+    assert download.await_count == 4
+
+
+async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "151"] = MagicMock()
+    primary = _header(STAMP - 3406)
+    updates = _header() + _assignment(stamp=STAMP - 197)
+    frozen = _header(STAMP - 2) + _assignment(position=True, stamp=STAMP - 198)
+    frozen += _assignment(position=True, stamp=STAMP - 197)
+    restored = _header(STAMP + 60) + _event(stamp=STAMP + 60)
+    download = AsyncMock(side_effect=[primary, frozen, updates, primary, restored])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert feed.outage("151")
+    assert feed.vehicles_of("151") == []
+    report = feed.diagnostics("151")
+    assert report["primary_error"] == "snapshot is 3406s old (limit 90s)"
+    assert report["backup_error"] == "newest position is 197s old (limit 90s)"
+    clock[0] = 30
+    await feed.poll()
+    assert download.await_count == 4
+    clock[0] = 90
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.diagnostics("151")["backup_error"] is None
+
+
+async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recovers(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    coordinator = MagicMock(line="151", stop_id="1234", stop_nr="01", walking_minutes=0)
+    departure = ZTMDepartureDataReading(dt=NOW + timedelta(minutes=5), trip_id=TRIP, kierunek="Centre")
+    coordinator.known.return_value = [departure, replace(departure, trip_id=LATER), replace(departure, trip_id=None)]
+    coordinator.upcoming.return_value = [departure]
+    entry = SimpleNamespace(runtime_data={"coordinator": coordinator})
+    hass.config_entries.async_entries.return_value = [entry, entry]
+    feed._wants[lambda: "151"] = MagicMock()
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    sensor = vehicle_sensor.ZTMVehicleDistanceSensor(coordinator, feed)
+    sensor._stop_info = MagicMock(return_value={"szer_geo": "52.231", "dlug_geo": "21.01"})
+    expired = _header(STAMP - 2700) + _event()
+    bad = _field(2, _field(2, 1)) + _field(2, _field(3, b"bad"))
+    updates = _header() + bad + _assignment(stamp=STAMP - 10) + _later()
+    positions = _header() + _assignment(position=True)
+    primary = _header(STAMP + 90) + _event(stamp=STAMP + 90)
+    download = AsyncMock(side_effect=[expired, positions, updates, expired, positions, updates, positions, updates, primary])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert [call.args[1:] for call in download.await_args_list] == [(), (POSITIONS,), (UPDATES, gps.UPDATE_LIMIT)]
+    assert not feed.failed
+    assert not feed.has_polled("151")
+    assert not feed.outage("151")
+    assert feed.diagnostics("151")["provider"] == "zbiorkom.live"
+    assert feed.diagnostics("151")["matched_on_line"] == 1
+    assert feed.find("151", TRIP).number == "TEST"
+    assert feed.find("151", LATER) is None
+    pins._update()
+    pin = pins._pins["TEST"]
+    assert pin.extra_state_attributes["Trip ID"] == TRIP
+    assert pin.extra_state_attributes["Trip match"] == "schedule"
+    assert 110 <= sensor.native_value <= 112
+    assert "zbiorkom.live" in sensor.attribution
+    for elapsed in (30, 60):
+        clock[0] = elapsed
+        await feed.poll()
+        assert feed.find("151", TRIP).number == "TEST"
+    assert download.await_count == 8
+    clock[0] = 80
+    feed._publish()
+    pins._update()
+    assert pins._pins["TEST"] is pin
+    assert "Trip ID" not in pin.extra_state_attributes
+    assert sensor.native_value is None
+    clock[0] = 90
+    await feed.poll()
+    pins._update()
+    assert feed.has_polled("151")
+    assert feed.diagnostics("151")["provider"] == "mkuran.pl"
+    assert pins._pins["TEST"] is pin
+    assert "Trip match" not in pin.extra_state_attributes
+    assert "mkuran.pl" in sensor.attribution
+    assert 110 <= sensor.native_value <= 112
+    assert download.await_count == 9
+
+
+async def test_city_notice_only_during_shared_failure_and_cleared_on_backup_recovery(runtime, portal, monkeypatch):
+    _, feed, clock = runtime
+    session, _ = portal
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    primary = gps.ExpiredSnapshot("stale")
+    blank = gps.ExpiredSnapshot("no vehicle positions across Warsaw")
+    recovered = wire.parse(_header(STAMP + 90) + _event(stamp=STAMP + 90), {"151"}, STAMP + 90)
+    fetch = AsyncMock(side_effect=[primary, snapshot, primary, blank, primary, recovered, primary, blank])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    await feed.poll()
+    fetch.assert_not_awaited()
+    feed._wants = {lambda: "151": MagicMock(), lambda: "152": MagicMock()}
+    await feed.poll()
+    session.get.assert_not_called()
+    assert feed.diagnostics("152")["city_notice"] == "not_checked"
+    clock[0] = 30
+    await feed.poll()
+    session.get.assert_called_once_with(
+        "https://dane.um.warszawa.pl/",
+        headers={"User-Agent": "synthetic", "Accept-Encoding": "identity", "Cache-Control": "no-cache"},
+        allow_redirects=False, auto_decompress=False,
+    )
+    assert feed.diagnostics("151")["city_notice"] == "maintenance"
+    assert feed.diagnostics("152")["city_checked_at"]
+    assert feed.outage("152")
+    assert not feed.outage("151")  # the previous position is still fresh
+    clock[0] = 90
+    await feed.poll()
+    assert not feed.failed
+    assert feed.diagnostics("152")["city_notice"] == "not_checked"
+    assert feed.diagnostics("151")["city_checked_at"] is None
+    clock[0] = 180
+    await feed.poll()
+    assert feed.outage("151")
+    assert feed.diagnostics("151")["city_notice"] == "not_checked"
+    session.get.assert_called_once()
+
+
+@pytest.mark.parametrize(("status", "content_type", "encoding", "parts", "expected"), [
+    (200, "text/html", "identity", [b"<html>Open data</html>"], "no_notice"),
+    (200, "text/html", "identity", [b"<html>Service temporarily unavailable</html>"], "no_notice"),
+    (200, "text/html", "identity", [_MAINTENANCE.replace(b"<title>", b"<h1>")], "no_notice"),
+    (200, "text/html", "identity", [b"truncated"], "unknown"),
+    (200, "text/html", "identity", [_MAINTENANCE, bytes(32768)], "unknown"),
+    (200, "application/json", "identity", [_MAINTENANCE], "unknown"),
+    (200, "text/html", "gzip", [_MAINTENANCE], "unknown"),
+    (302, "text/html", "identity", [_MAINTENANCE], "unknown"),
+    (503, "text/html", "identity", [b"<html>Unavailable</html>"], "unknown"),
+    (429, "text/html", "identity", [_MAINTENANCE], "unknown"),
+])
+async def test_generic_page_or_transport_status_cannot_confirm_maintenance(
+    portal, status, content_type, encoding, parts, expected,
+):
+    _, response = portal
+    response.status, response.content_type = status, content_type
+    response.headers = {"Content-Encoding": encoding}
+    response.content.iter_chunked.return_value.__aiter__.return_value = parts
+    notice = gps_notice.CityNotice()
+    await notice.check(None)
+    assert notice.status == expected
+
+
+async def test_city_notice_expires_before_a_long_retry_and_is_rechecked(runtime, portal):
+    hass, feed, clock = runtime
+    session, response = portal
+    response.status = 503
+    response.headers = {"Retry-After": "1200"}
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "maintenance"
+    clock[0] = 600
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "unknown"
+    session.get.assert_called_once()
+    clock[0] = 1200
+    response.status = 200
+    response.content.iter_chunked.return_value.__aiter__.return_value = [b"<html>Open data</html>"]
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "no_notice"
+    assert session.get.call_count == 2
+
+
+@pytest.mark.parametrize("error", [TimeoutError, aiohttp.ClientConnectionError])
+async def test_portal_failure_does_not_replace_provider_errors_or_block_recovery(runtime, portal, monkeypatch, error):
+    _, feed, clock = runtime
+    session, _ = portal
+    session.get.side_effect = error("private text")
+    feed._wants[lambda: "151"] = MagicMock()
+    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    monkeypatch.setattr(gps, "fetch", AsyncMock(side_effect=[gps.FeedError("timeout"), gps.FeedError("HTTP 503"), snapshot]))
+    await feed.poll()
+    report = feed.diagnostics("151")
+    assert report["city_notice"] == "unknown"
+    assert report["primary_error"] == "timeout"
+    assert report["backup_error"] == "HTTP 503"
+    assert "private text" not in str(report)
+    clock[0] = 30
+    await feed.poll()
+    assert feed.find("151", TRIP).number == "TEST"
+    assert not feed.outage("151")
+    assert feed.city_notice.status == "not_checked"

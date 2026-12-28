@@ -37,7 +37,7 @@
 | 🚶 **Tempo a piedi** | Indica quanto impieghi a raggiungere ogni fermata per nascondere le corse che non fai più in tempo a prendere. |
 | 🔔 **Automazioni** | Usa il calendario per ricevere un promemoria otto minuti prima della partenza programmata. |
 
-**Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili; [mkuran.pl](https://mkuran.pl/gtfs/) fornisce le posizioni GPS opzionali dei veicoli a Varsavia. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/03-Data-Coverage.md) (in inglese).
+**Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili. [mkuran.pl](https://mkuran.pl/gtfs/) fornisce le posizioni GPS opzionali dei veicoli a Varsavia. Se il GPS è attivo e la fonte principale non è disponibile, l’integrazione richiede a [Zbiorkom](https://zbiorkom.live/) le posizioni dei veicoli e le corse assegnate. Se entrambe le fonti GPS non sono disponibili, l’integrazione verifica se il [portale dei dati di Varsavia](https://dane.um.warszawa.pl/) segnala lavori di manutenzione. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/03-Data-Coverage.md) (in inglese).
 
 ## 📱 Sulla plancia
 
@@ -91,7 +91,7 @@ Idee, segnalazioni di errori e pull request sono benvenute. Le indicazioni per c
 
 ## 🙌 Dati e ringraziamenti
 
-**Fonti dei dati** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
+**Fonti dei dati** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
 <details>
 <summary>Storia del progetto e ringraziamenti per la versione 1.x</summary>

@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [mkuran.pl](https://mkuran.pl/gtfs/), Warsaw buses and trams only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -39,14 +39,16 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
 - A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
-- Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via [mkuran.pl](https://mkuran.pl/gtfs/). Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
-- GPS uses the Warsaw GTFS-RT **vehicle positions** endpoint only. A map pin can represent a vehicle without a matching departure; the departure card requires the same line and unique trip ID, a fresh position and permission to read the map entity.
+- Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via mkuran.pl or Zbiorkom. Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
+- With GPS enabled, one shared request fetches vehicle positions from mkuran.pl. A unique dated trip ID links a vehicle to a departure. When the request fails or the data expires, the integration requests Warsaw vehicle positions and trip updates from Zbiorkom. It switches the entire fleet back on the next successful primary update.
+- Zbiorkom uses different trip IDs. The integration checks the vehicle and its current trip in both feeds, then looks for two distinct starts on the same duty towards the same destination in the local timetable. The card labels these indirect matches and keeps the timetable’s accessibility information. A repeated trip ID cannot identify a departure or support another match. The map pin carries `Trip match: schedule` while the match is valid. Assignments can change, including before a vehicle starts its next trip.
+- If trip updates fail or the assignment is ambiguous, fresh positions remain on the line map without a trip link or distance. This can happen on a final run or when a later run skips your stop. Vehicle and assignment data expire after 90 seconds. Reading a position on the departure card requires permission to read the map entity.
 - Confirmed positions expire after 90 seconds. Fleet number is not a brigade number; the latter is not supplied by this connector.
 
 ## Security and privacy
 
 Requests go to fixed HTTPS endpoints through Home Assistant. The integration does not follow redirects, forward legacy city credentials or use Home Assistant's home coordinates for stop discovery. The User-Agent identifies the project and version, not the household. Requests for boards use registered sensor metadata; the WebSocket handler checks Home Assistant read permissions for the sensor and any returned GPS entity.
 
-Transitous receives your search text and public stop-area coordinates or identifiers. The GPS request is shared for the Warsaw network and does not include your chosen stops or lines. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
+Transitous receives your search text and public stop-area coordinates or identifiers. GPS requests cover the Warsaw network and exclude your chosen stops and lines. If both position feeds fail, the integration also checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice at most once every ten minutes. The portal and both GPS providers can see the request IP and integration version. The check uses no API key and sends no selections. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
 
 See [troubleshooting](06-Troubleshooting.md) for missing data and [security reporting](https://github.com/solarssk/ztm_warsaw/blob/main/SECURITY.md) for vulnerabilities.
