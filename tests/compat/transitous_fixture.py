@@ -21,11 +21,11 @@ async def respond(_hass, url, params):
     return {
         "place": PLACE,
         "stopTimes": [{
-            "place": {**PLACE, "scheduledDeparture": moment.isoformat()},
-            "routeShortName": "151", "headsign": "Test destination", "tripId": key,
+            "place": {**PLACE, "scheduledDeparture": stamp.isoformat()},
+            "routeShortName": "151", "headsign": "Test destination", "tripId": TRIP,
             "routeId": "synthetic_route", "agencyName": "Test operator", "agencyId": "synthetic_agency", "mode": "BUS", "wheelchairAccessible": "ACCESSIBLE",
             "pickupDropoffType": "NORMAL", "cancelled": False, "tripCancelled": False, "realTime": False,
-        } for moment, key in ((stamp, TRIP), (stamp + timedelta(minutes=75), LATER))],
+        }],
     }
 
 
@@ -64,7 +64,10 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     stale = _header(stamp - 3600)
     updates = _header(stamp) + _assignment(number=b"TEST01", stamp=stamp) + _later(number=b"TEST01", stamp=stamp)
     positions = _header(stamp) + _assignment(number=b"TEST01", position=True, stamp=stamp, lat=PLACE["lat"] + 0.001)
+    (current,) = coordinator.known()
+    following = replace(current, trip_id=LATER, dt=current.dt + timedelta(minutes=75))
     with (
+        patch.object(coordinator, "data", replace(coordinator.data, departures=[current, following])),
         patch.object(gps, "_download", side_effect=[stale, updates, positions]),
         patch.object(gps, "monotonic", return_value=feed._next + 1),
     ):
