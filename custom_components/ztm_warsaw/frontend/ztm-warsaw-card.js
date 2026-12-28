@@ -922,11 +922,15 @@ function scheduledStart(row) {
   return matches.length === 1 && matches[0] <= row.planned ? matches[0] : Infinity;
 }
 
+function fleetKey(pins) {
+  return pins.map(p => p.id).sort((a, b) => a.localeCompare(b)).join(",");
+}
+
 function linePins(hass, line, now) {
   const pins = [];
   for (const id of Object.keys(hass.states)) {
     if (!id.startsWith("geo_location.")) continue;
-    const {state, attributes:a} = hass.states[id];
+    const {state, attributes:a} = hass.states[id] ?? {};
     if (a?.source !== "ztm_warsaw" || a.Line !== line || !a["Vehicle number"] || state === "unavailable") continue;
     const seen = Date.parse(a["Position time"]);
     if (seen <= now && now - seen < 90000) pins.push({id, seen});
@@ -1653,7 +1657,7 @@ class ZtmWarsawCard extends HTMLElement {
     const summary = tripSummary(row, attrs, pin, now, this._hass.language, t, this);
     const pins = this.config.detail_map && !row.cancelled ? linePins(this._hass, row.line, now) : [];
     this.updateToggle(pins, row, t);
-    const id = this.selected.fleet ? pins.map(p => p.id).sort().join(",") : pin?.id;
+    const id = this.selected.fleet ? fleetKey(pins) : pin?.id;
     this.showMap(id, summary);
   }
 
@@ -1712,7 +1716,7 @@ class ZtmWarsawCard extends HTMLElement {
     clearTimeout(timeout);
     if (target !== this.map) return;
     const row = this.selected.view.row;
-    const current = this.selected.fleet ? linePins(this._hass, row.line, Date.now()).map(p => p.id).sort().join(",") :
+    const current = this.selected.fleet ? fleetKey(linePins(this._hass, row.line, Date.now())) :
       mapPin(this._hass, row, Date.now())?.id;
     if (!card || current !== target.id) {
       target.slot.remove();

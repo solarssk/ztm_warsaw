@@ -1744,7 +1744,7 @@ test("line map includes both directions without borrowing a vehicle for the sele
   t.after(() => { delete window.loadCardHelpers; });
   const marker = (extra = {}) => ({state:"1", attributes:{source:"ztm_warsaw", Line:"000",
     "Vehicle number":"1", "Position time":at(0), ...extra}});
-  const data = {...states, "geo_location.a":marker(), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
+  const data = {...states, "geo_location.removed":undefined, "geo_location.a":marker(), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
     "geo_location.c":marker({Line:"001"}), "geo_location.d":marker({source:"other"}),
     "geo_location.e":marker({"Position time":at(-2)}), "geo_location.f":{...marker(),state:"unavailable"}};
   const card = await tripCard(t, {}, data, [{scheduled:at(45), headsign:"Test A"}]);
