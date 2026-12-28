@@ -120,6 +120,10 @@ Preview the manifest version before publishing with
 
 ## Making a change
 
+Keep the standard MIT text in `LICENSE` intact. Put third-party terms in [NOTICE.md](NOTICE.md)
+and link both files from each README. HACS reads the SPDX identifier from GitHub’s repository
+metadata, so a change to `LICENSE` can first fail validation after the merge.
+
 1. Branch from `main` with a prefix and a short slug:
 
    | Prefix | Use for |
