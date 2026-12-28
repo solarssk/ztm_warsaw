@@ -1922,7 +1922,7 @@ test("a sensor advancing past a delayed trip cannot remove it before the live cl
     card.render();
     assert.match(card.content.children[0].text(), /Test A/);
     stamp = now + 65001;
-    card.render();
+    await card.refresh();
     assert.match(card.content.children[0].text(), /Test B/);
     assert.doesNotMatch(card.frame.text(), /08:16|zbiorkom/);
   }
@@ -1979,7 +1979,50 @@ test("the same delayed vehicle stays on every surface after the scheduled time",
   }
 });
 
-test("the last delayed trip and its dialog expire together at the updated second", async t => {
+test("a growing delay spans two readings without leaving the list, tiles or dialog", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const first = {trip:"bus", scheduled:at(0), headsign:"Test A"};
+  const next = {trip:"later", scheduled:at(30), headsign:"Test B"};
+  const rows = seconds => [{...first, zbiorkom:{estimated:at(seconds/60)}}, next];
+  for (const config of surfaces) {
+    stamp = now + 63000;
+    const card = await tripCard(t, config, {demo:sensor("314", at(30))}, rows(111));
+    tapFirst(card);
+    stamp = now + 118000;
+    card.render();
+    assert.match(card.content.children[0].text(), /Test A/);
+    assert.match(card.content.children[0].text(), / 0 +min/);
+    assert.match(card.dialog.text(), /Expected 08:16 Scheduled 08:15/);
+    assert.doesNotMatch(card.dialog.text(), /-0/);
+    stamp = now + 126000;
+    card._hass.callWS = async () => ({age:0, rows:rows(133)});
+    await card.refresh();
+    assert.match(card.content.children[0].text(), /Test A/);
+    assert.equal(card.dialog.open, true);
+    assert.match(card.dialog.text(), /Expected 08:17 Scheduled 08:15/);
+    stamp = now + 187000;
+    await card.refresh();
+    assert.equal(card.dialog.open, false);
+    assert.match(card.content.children[0].text(), /Test B/);
+  }
+});
+
+test("waiting for a reading ends after one poll and respects walking and punctual departures", () => {
+  const data = {demo:sensor("000", at(30))};
+  const rows = [{scheduled:at(0), estimated:at(0.5), headsign:"Bus"}];
+  const pages = new Map([["demo", {rows, expires:now+120000}]]);
+  const first = ms => board(data, ["demo"], 1, now+ms, {}, pages).rows[0].headsign;
+  assert.equal(first(89999), "Bus");
+  assert.notEqual(first(90000), "Bus");
+  data.demo.attributes["Walking time, Minutes"] = 1;
+  assert.notEqual(first(31000), "Bus");
+  data.demo.attributes["Walking time, Minutes"] = 0;
+  rows[0].scheduled = at(0.5);
+  assert.notEqual(first(31000), "Bus");
+});
+
+test("the last delayed trip and its dialog expire together when the page lapses", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
   const timers = new Map();
@@ -1995,6 +2038,10 @@ test("the last delayed trip and its dialog expire together at the updated second
   assert.equal(card.content.children[0].disabled, false);
   assert.equal(card.dialog.open, true);
   assert.equal(timers.get(card.timer), 29001);
+  stamp += timers.get(card.timer);
+  card.timer();
+  assert.equal(card.dialog.open, true);
+  assert.ok(timers.get(card.timer) > 0);
   stamp += timers.get(card.timer);
   card.timer();
   assert.equal(card.content.children[0].disabled, true);
