@@ -572,17 +572,20 @@ function durationText(minutes, language) {
   return minutes % 60 ? hours + " " + format(minutes % 60, "minute") : hours;
 }
 
+// Keep seconds for sorting and expiry, but use one minute of precision in
+// every clock, including an early observation in the preceding minute.
+function displayTime(row) {
+  return row.live && Math.abs(row.at - row.planned) < 60000 ? row.planned : row.at;
+}
+
 function deviation(milliseconds, language, t) {
-  if (milliseconds === 0) {
+  if (Math.abs(milliseconds) < 60000) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = t.onTime;
     return dot;
   }
-  const absolute = Math.abs(milliseconds);
-  const label = absolute < 60000 ?
-    new Intl.NumberFormat(language, { style:"unit", unit:"second" }).format(Math.ceil(absolute / 1000)) :
-    durationText(Math.round(absolute / 60000), language);
+  const label = durationText(Math.round(Math.abs(milliseconds) / 60000), language);
   const late = milliseconds > 0;
   return element("small", late ? "late" : "early", (late ? "+" : "-") + label);
 }
@@ -601,7 +604,8 @@ function minutesUntil(at, now) {
 }
 
 function departureTime(row, now, language, showPlan, t, config = {}) {
-  const { at, planned, live, cancelled } = row;
+  const { planned, live, cancelled } = row;
+  const at = displayTime(row);
   const minutes = minutesUntil(at, now);
   const tomorrow = localDate(at) > localDate(now);
   const label = tomorrow ? tomorrowLabel(language) : "";
@@ -610,7 +614,7 @@ function departureTime(row, now, language, showPlan, t, config = {}) {
   const trip = element("span", "trip");
   const times = element("small", "detail");
   const clock = stamp => warsaw.format(stamp).slice(-5);
-  if (live) times.append(deviation(at - planned, language, t));
+  if (live) times.append(deviation(row.at - planned, language, t));
   if (showPlan && live && clock(at) !== clock(planned)) {
     times.append(element("s", tomorrow ? "planned-next-day" : "", clock(planned)));
   }
@@ -1084,10 +1088,10 @@ function poleLabel(attrs) {
 
 function detailTiming(row, now, language, t, config) {
   const panel = element("div", "detail-timing");
-  const changed = row.live && row.at !== row.planned;
+  const changed = row.live && displayTime(row) !== row.planned;
   const time = element("div", "main-clock");
   time.append(element("span", "", changed ? t.expected : t.planned),
-    element("strong", "", clockAt(row.at, now, language)));
+    element("strong", "", clockAt(displayTime(row), now, language)));
   panel.append(time);
   if (row.cancelled) {
     panel.append(element("strong", "cancelled", t.cancelled));
@@ -1108,7 +1112,7 @@ function detailTiming(row, now, language, t, config) {
     panel.append(status);
   }
   if (localDate(row.at) <= localDate(now)) {
-    const minutes = minutesUntil(row.at, now);
+    const minutes = minutesUntil(displayTime(row), now);
     panel.append(element("strong", "remaining", durationText(minutes, language)));
   }
   return panel;
@@ -1135,7 +1139,7 @@ function laterTrips(rows, config, now, language, t) {
   const list = element("div", config.detail_direction ? "next-times" : "next-routes");
   for (const next of rows) {
     const item = element("div", "next-item");
-    const clock = element("strong", "", clockAt(next.at, now, language));
+    const clock = element("strong", "", clockAt(displayTime(next), now, language));
     item.append(clock);
     if (next.live) item.append(deviation(next.at - next.planned, language, t));
     if (!config.detail_direction) item.append(element("span", "next-name", next.headsign));
@@ -1281,10 +1285,10 @@ function watchMap(target) {
 }
 
 function tileTimes(row, now, language, mode) {
-  const minutes = minutesUntil(row.at, now);
-  const clock = warsaw.format(row.at).slice(-5);
+  const minutes = minutesUntil(displayTime(row), now);
+  const clock = warsaw.format(displayTime(row)).slice(-5);
   const countdown = durationText(minutes, language);
-  const tomorrow = localDate(row.at) > localDate(now);
+  const tomorrow = localDate(displayTime(row)) > localDate(now);
   if (tomorrow) return [clock, tomorrowLabel(language)];
   const clockFirst = mode === "clock" || (mode !== "countdown" && minutes >= 60);
   return clockFirst ? [clock, countdown] : [countdown, clock];
@@ -1636,7 +1640,7 @@ class ZtmWarsawCard extends HTMLElement {
         short:t.noResults, filter:direction, hint:direction || t.checkFilters};
     }
     if (this.dayFinished(now)) {
-      const time = next && tomorrowLabel(language) + " · " + warsaw.format(next.at).slice(-5);
+      const time = next && tomorrowLabel(language) + " · " + warsaw.format(displayTime(next)).slice(-5);
       return {icon:"weather-night", title:t.finished, short:t.noTrips, time, finished:true};
     }
     return {icon:"calendar-blank-outline", title:continuous ? strings[0] : t.noMatchToday, short:t.noTrips};
@@ -1726,7 +1730,7 @@ class ZtmWarsawCard extends HTMLElement {
         setText(this.nextDestination, next.headsign || "");
         this.nextDestination.title = next.headsign || "";
       }
-      setText(this.nextClock, tomorrowLabel(this._hass.language) + " · " + warsaw.format(next.at).slice(-5));
+      setText(this.nextClock, tomorrowLabel(this._hass.language) + " · " + warsaw.format(displayTime(next)).slice(-5));
       nodes.push(this.nextDay);
     }
     reconcile(this.finished, nodes);
@@ -1958,7 +1962,7 @@ class ZtmWarsawCard extends HTMLElement {
       icon.icon = codeToIcon[code] ?? codeToIcon.default;
       view.colors = undefined;
     }
-    const minutes = minutesUntil(row.at, now);
+    const minutes = minutesUntil(displayTime(row), now);
     const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
     if (signature !== view.signature) {
       view.signature = signature;

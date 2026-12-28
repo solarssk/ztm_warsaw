@@ -179,6 +179,10 @@ async def async_board(
     """Request a pole by default. Rail stations need the wider search to include their platforms."""
     params = {"stopId": _text(stop_id), "n": "20"}
     _scope(params, stop_id, station)
+    # A railway page includes nearby platforms, other operators and both
+    # directions. Keep tomorrow's departures in reach on a filtered board.
+    if station and stop_id.startswith("pl-Polish-Trains_") and when is None and cursor is None:
+        params["n"] = "100"
     if when is None and cursor is None and not station and stop_id.startswith("pl-Warszawa_"):
         return await _street_board(fetch, params)
     if when is not None:

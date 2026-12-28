@@ -2136,17 +2136,55 @@ test("invalid detail estimates leave the schedule intact and early trips never c
   assert.doesNotMatch(gone.frame.text(), /08:14|08:25|zbiorkom/);
 });
 
-test("seconds do not become false punctuality, including the next departure", async t => {
+test("sub-minute differences show the planned minute and a dot on every surface", async t => {
   t.mock.method(Date, "now", () => now);
-  const first = {headsign:"Test A", scheduled:at(10), estimated:at(10 + 2/60), prediction_source:"zbiorkom.live"};
-  const next = {...first, scheduled:at(20), estimated:at(20 - 19/60)};
-  const card = await tripCard(t, {}, states, [first,next]);
-  card.content.children[0].dispatchEvent(new Event("click"));
-  assert.match(card.content.text(), /\+2 s.*-19 s/);
-  assert.match(card.dialog.text(), /\+2 s/);
-  assert.match(card.dialog.text(), /-19 s/);
-  assert.equal(hasMarker(card.dialog, "on-time"), false);
-  assert.equal(hasMarker(card.content, "on-time"), false);
+  for (const config of surfaces) {
+    for (const seconds of [-59, -4, 0, 4, 59, 60, -60]) {
+      const first = {trip:"one", headsign:"Test A", scheduled:at(10), estimated:at(10 + seconds/60)};
+      const next = {trip:"two", headsign:"Test A", scheduled:at(20), estimated:at(20 - 19/60)};
+      const card = await tripCard(t, config, states, [first,next]);
+      const front = card.content.children[0];
+      tapFirst(card);
+      assert.equal(card.selected.row.at, Date.parse(first.estimated));
+      assert.doesNotMatch(card.frame.text() + card.dialog.text(), /[+-]\d+ s/);
+      assert.match(card.dialog.text(), /Next departures 08:35/);
+      assert.ok(hasMarker(card.dialog, "on-time"));
+      if (Math.abs(seconds) < 60) {
+        assert.match(front.text(), /08:25/);
+        assert.ok(hasMarker(front, "on-time"));
+        assert.match(card.dialog.text(), /Scheduled 08:25 On time/);
+        assert.doesNotMatch(card.dialog.text(), /Expected/);
+        assert.equal(front.querySelectorAll("s").length, 0);
+      } else {
+        const label = seconds > 0 ? "+1 min" : "-1 min";
+        assert.ok(front.text().includes(label));
+        assert.ok(card.dialog.text().includes(label));
+        assert.equal(hasMarker(front,"on-time"), false);
+      }
+    }
+  }
+});
+
+test("a filtered last train includes next morning trains in the same direction", async t => {
+  const evening = Date.parse("2026-12-28T20:51:00Z");
+  t.mock.method(Date, "now", () => evening);
+  const event = (hour, headsign) => ({
+    scheduled:new Date(evening + hour*60000).toISOString(), trip:"test"+hour, headsign,
+  });
+  const rows = [event(27,"North"),event(50,"South"),event(87,"North"),event(111,"Short turn"),
+    event(470,"South"), event(530,"South"), event(590,"South")];
+  const data = {demo:sensor("S4",rows[0].scheduled)};
+  data.demo.attributes["Upcoming, Headsign"] = "North";
+  for (const config of surfaces) {
+    const card = await tripCard(t, {...config, direction:"South", limit:1}, data, rows);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /22:41/);
+    assert.match(card.dialog.text(), /Next departures Tomorrow · 05:41 Tomorrow · 06:41 Tomorrow · 07:41/);
+    assert.doesNotMatch(card.dialog.text(), /23:42|23:18/);
+    card.setConfig({...config, entity:"demo", direction:"South", show_tomorrow:false});
+    tapFirst(card);
+    assert.doesNotMatch(card.dialog.text(), /Tomorrow/);
+  }
 });
 
 test("rail and metro keep live times without a misleading GPS outage", async t => {
