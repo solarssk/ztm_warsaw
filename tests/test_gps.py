@@ -1,7 +1,6 @@
 """Synthetic GTFS-RT snapshots, GPS health and failure isolation without network access."""
 
 import asyncio
-import json
 import logging
 from dataclasses import replace
 from datetime import timedelta
@@ -17,7 +16,7 @@ from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
 from custom_components.ztm_warsaw.providers.gps_backup import DUTIES, POSITIONS, parse_backup
 from custom_components.ztm_warsaw.providers.gps_schedule import parse_primary
-from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _header
+from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _fleet, _header, _report
 
 
 def test_night_trip_preserves_service_date_and_exact_duty(runtime):
@@ -589,17 +588,6 @@ def test_closest_stop_and_motion_across_observations(monkeypatch):
 SCHEDULE = {(TRIP, "Centre"), (LATER, "Centre")}
 
 
-def _report(number="TEST", *, stamp=STAMP, mode="3", **kwargs):
-    """Report a fresh bus on the test duty, with independent vehicle and direction fields."""
-    return {"vehicle": {"id": number, "type": mode, "agency": "default"}, "timestamp": stamp * 1000,
-            "brigade": "1", "headsign": "Centre", "routeName": "151", **kwargs}
-
-
-def _fleet(*reports):
-    """Keep the live duty snapshot independent of the GTFS-RT position."""
-    return json.dumps({"positions": reports}).encode()
-
-
 @pytest.mark.parametrize("position,report,schedule", [
     ({"vehicle": b"4:TEST"}, _report(), SCHEDULE),
     ({"vehicle": b"!"}, _report(), SCHEDULE),
@@ -622,7 +610,7 @@ def _fleet(*reports):
     ({}, _report(), {("unknown", "Centre")}),
 ])
 def test_unproven_assignment_keeps_only_the_line_pin(position, report, schedule):
-    raw = _header() + _assignment(position=True, **position)
+    raw = _header() + _assignment(**position)
     pin, = parse_backup(raw, _fleet(report), {"151"}, STAMP, schedule).positions
     assert pin.number == position.get("number", b"TEST").decode()
     assert pin.trip_id is pin.assignment_time is None
@@ -635,7 +623,7 @@ def test_opposing_starts_do_not_need_a_later_trip():
     schedule = {(first, "Metro Bródno"), (second, "Choszczówka")}
     raw = _header()
     for name in (b"A", b"B"):
-        raw += _assignment(line=line, number=name, vehicle=b"3:" + name, start=b"20:17:00", key=name, position=True)
+        raw += _assignment(line=line, number=name, vehicle=b"3:" + name, start=b"20:17:00", key=name)
     fleet = _fleet(_report("B", routeName="176", brigade="4", headsign="Choszczówka"),
                    _report("A", routeName="176", brigade="02", headsign="Metro Bródno"))
     snapshot = parse_backup(raw, fleet, {"176"}, STAMP, schedule)
@@ -645,7 +633,7 @@ def test_opposing_starts_do_not_need_a_later_trip():
 
 def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
     first = "20261223_24:45_pl-Warszawa_2026-12-23:N64:PcS:132:2445"
-    raw = _header() + _assignment(position=True, line=b"N64", start=b"24:45:00")
+    raw = _header() + _assignment(line=b"N64", start=b"24:45:00")
     fleet = _fleet(_report(routeName="N64", brigade="132"))
     pin, = parse_backup(raw, fleet, {"N64"}, STAMP, {(first, "Centre")}).positions
     assert pin.trip_id == first
@@ -662,14 +650,14 @@ def test_exact_provider_key_survives_a_45_second_origin():
     assert first.trip_id == key and other.trip_id is None
     conflict, _ = parse_primary(primary, {"151"}, STAMP, SCHEDULE | schedule).positions
     assert conflict.trip_id is None
-    raw = _header() + _assignment(position=True, vehicle=b"0:TEST")
+    raw = _header() + _assignment(vehicle=b"0:TEST")
     report = _fleet(_report(mode="0", stamp=STAMP - 30))
     tram, = parse_backup(raw, report, {"151"}, STAMP, {(key, "Centre")}).positions
     assert (tram.trip_id, tram.assignment_time) == (key, STAMP - 30)
 
 
 def test_duplicate_reports_never_certify_the_inventory_or_assign_a_trip():
-    raw = _header() + _assignment(position=True)
+    raw = _header() + _assignment()
     duties = _fleet(_report(), _report(routeName="120"))
     snapshot = parse_backup(raw, duties, {"151"}, STAMP, SCHEDULE)
     assert snapshot.positions[0].trip_id is None
@@ -685,7 +673,7 @@ def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
     for elapsed in (10, 10, 20, 30, 40):
         clock[0] = elapsed
         stamp = STAMP + elapsed
-        raw = _header(stamp) + _assignment(position=True, stamp=stamp)
+        raw = _header(stamp) + _assignment(stamp=stamp)
         reports = [_report(stamp=stamp)]
         if elapsed == 20:
             reports.append(_report("OTHER", stamp=stamp))
@@ -713,7 +701,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     coordinator.known.return_value = [ZTMDepartureDataReading(dt=NOW, trip_id=key, kierunek="Centre") for key in (TRIP, LATER)]
     hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
     feed._wants[lambda: "151"] = MagicMock()
-    positions = _header() + _assignment(position=True)
+    positions = _header() + _assignment()
     download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 300), positions, failure])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
@@ -727,7 +715,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     assert feed.find("151", TRIP) is None
     if isinstance(failure, gps.FeedError):
         clock[0] = 30
-        download.side_effect = [_header() + _assignment(position=True, number=b"NEW")]
+        download.side_effect = [_header() + _assignment(number=b"NEW")]
         await feed.poll()
         assert download.await_count == 4
         assert feed.vehicles_of("151")[0].number == "NEW"
@@ -735,7 +723,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     clock[0] = 120
     stamp = STAMP + 120
     download.side_effect = [
-        _header(stamp) + _assignment(position=True, stamp=stamp),
+        _header(stamp) + _assignment(stamp=stamp),
         _fleet(_report(stamp=stamp)),
     ]
     await feed.poll()
@@ -771,8 +759,8 @@ async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime
     feed._wants[lambda: "151"] = MagicMock()
     primary = _header(STAMP - 3406)
     updates = _fleet(_report(stamp=STAMP - 197))
-    frozen = _header(STAMP - 2) + _assignment(position=True, stamp=STAMP - 198)
-    frozen += _assignment(position=True, stamp=STAMP - 197)
+    frozen = _header(STAMP - 2) + _assignment(stamp=STAMP - 198)
+    frozen += _assignment(stamp=STAMP - 197)
     restored = _header(STAMP + 60) + _event(stamp=STAMP + 60)
     download = AsyncMock(side_effect=[primary, frozen, updates, primary, restored])
     monkeypatch.setattr(gps, "_download", download)
@@ -806,7 +794,7 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     sensor._stop_info = MagicMock(return_value={"szer_geo": "52.231", "dlug_geo": "21.01"})
     expired = _header(STAMP - 2700) + _event()
     updates = _fleet(_report(stamp=STAMP - 10))
-    positions = _header() + _assignment(position=True)
+    positions = _header() + _assignment()
     primary = _header(STAMP + 90) + _event(stamp=STAMP + 90)
     download = AsyncMock(side_effect=[expired, positions, updates, expired, positions, updates, positions, updates, primary])
     monkeypatch.setattr(gps, "_download", download)

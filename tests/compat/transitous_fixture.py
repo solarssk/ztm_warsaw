@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
-from tests.compat.gps_fixture import LATER, TRIP, _assignment, _event, _header, _later
+from tests.compat.gps_fixture import TRIP, _assignment, _event, _fleet, _header, _report
 
 PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_example"}
 
@@ -55,6 +55,8 @@ async def install(hass):
 
 async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     """Use a loaded line and the native registries to verify both provider transitions."""
+    from homeassistant.helpers import entity_registry as er
+
     from custom_components.ztm_warsaw import card, gps, transitous
 
     (unit,) = entry.runtime_data["units"].values()
@@ -62,13 +64,16 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     coordinator.walking_minutes = 35
     stamp = int(datetime.now(UTC).timestamp()) - 3
     stale = _header(stamp - 3600)
-    updates = _header(stamp) + _assignment(number=b"TEST01", stamp=stamp) + _later(number=b"TEST01", stamp=stamp)
-    positions = _header(stamp) + _assignment(number=b"TEST01", position=True, stamp=stamp, lat=PLACE["lat"] + 0.001)
-    (current,) = coordinator.known()
-    following = replace(current, trip_id=LATER, dt=current.dt + timedelta(minutes=75))
+    duties = _fleet(_report("TEST01", stamp=stamp, headsign="Test destination"))
+    positions = _header(stamp) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp, lat=PLACE["lat"] + 0.001)
+    registry = er.async_get(hass)
+    retired = registry.async_get_or_create(
+        "geo_location", "ztm_warsaw", "vehicle_151_9998", config_entry=entry,
+        suggested_object_id="line_151_vehicles_map_line_151_9998",
+    ).entity_id
+    assert len(list(coordinator.known())) == 1
     with (
-        patch.object(coordinator, "data", replace(coordinator.data, departures=[current, following])),
-        patch.object(gps, "_download", side_effect=[stale, positions, updates]),
+        patch.object(gps, "_download", side_effect=[stale, positions, duties]),
         patch.object(gps, "monotonic", return_value=feed._next + 1),
     ):
         await feed.poll()
@@ -82,6 +87,16 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     trip = transitous.Departure("test", TRIP, "151", "Test destination", datetime.now(UTC), None, False)
     connection = MagicMock()
     assert card._pin(hass, connection, trip)["gps"] == {"entity": pin_id, "trip": TRIP}
+    assert registry.async_get(retired) is not None
+    newer = _header(stamp + 1) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp + 1)
+    with (
+        patch.object(gps, "_download", side_effect=[stale, newer, duties]),
+        patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
+    ):
+        await feed.poll()
+    await hass.async_block_till_done()
+    assert registry.async_get(retired) is None
+    assert registry.async_get(pin_id) is not None
     with (
         patch.object(gps, "_download", side_effect=[stale, positions, gps.FeedError("HTTP 503", 120)]),
         patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
