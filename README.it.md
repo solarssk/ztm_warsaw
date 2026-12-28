@@ -112,11 +112,11 @@ Puoi contribuire allo sviluppo del progetto con idee, segnalazioni di errori e p
 
 [![Installazioni rilevate](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ztm_warsaw.total&label=Installazioni%20rilevate&color=066fd1&logo=homeassistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/custom_integrations.json)
 
-![Il numero di installazioni rilevate è passato da 1 il 23 aprile 2025 a 38 il 28 dicembre 2026.](docs/images/installations-2025-2026.svg)
+![Installazioni di ZTM Warsaw rilevate ogni giorno in Home Assistant](https://raw.githubusercontent.com/solarssk/ztm_warsaw/refs/heads/docs/installation-stats/installations.svg)
 
-[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) conta solo le installazioni per cui è attiva la condivisione delle statistiche di utilizzo delle integrazioni. Più persone possono usare la stessa installazione.
+[Home Assistant Analytics](https://www.home-assistant.io/integrations/analytics/) conta solo le installazioni per cui è attiva la condivisione delle statistiche di utilizzo delle integrazioni. Più persone possono usare la stessa installazione. Il grafico si aggiorna ogni giorno.
 
-[Dati giornalieri](https://ha-analytics.vaskivskyi.com/history/ztm_warsaw/total.json) · 2025-04-23 – 2026-12-28
+[Dati giornalieri](https://github.com/solarssk/ztm_warsaw/blob/docs/installation-stats/history.json)
 
 ## 📄 Licenza
 
