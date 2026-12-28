@@ -1519,9 +1519,10 @@ class ZtmWarsawCard extends HTMLElement {
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
-    const credited = Array.from(this.views.values()).some(({row, gps}) =>
-      row?.zbiorkom || (gps && mapPin(this._hass, row, now)?.backup));
-    this.#applyLayout(credited || (!rows.length && next?.zbiorkom));
+    const credited = Array.from(this.views.values()).some(({row, gps, preview}) =>
+      row?.zbiorkom || preview?.zbiorkom || (gps && mapPin(this._hass, row, now)?.backup));
+    // The end-of-day panel can share the board with today's last departure.
+    this.#applyLayout(credited || (nodes.includes(this.finished) && next?.zbiorkom));
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1797,6 +1798,7 @@ class ZtmWarsawCard extends HTMLElement {
     if (this.selected && (view.row?.entity !== row?.entity ||
         (view.row?.planned ?? view.row?.at) !== (row?.planned ?? row?.at))) this.clearTrip();
     view.row = row;
+    view.preview = undefined;
     this.views = new Map([["tile", view]]);
     const {button, badge, direction} = view;
     const large = tileRows(this.config) === 2;
@@ -1807,7 +1809,11 @@ class ZtmWarsawCard extends HTMLElement {
     if (!row) {
       markVehicle(view, null, t);
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
-      else emptyTile(this.emptyState(next, unavailable, now, t), view, attrs, this.config, large);
+      else {
+        const state = this.emptyState(next, unavailable, now, t);
+        if (state.time) view.preview = next;
+        emptyTile(state, view, attrs, this.config, large);
+      }
       return [button];
     }
     setText(direction, row.headsign);

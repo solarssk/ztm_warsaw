@@ -447,3 +447,39 @@ async def test_ws_credit_only_for_the_supplemented_departure(client):
     assert forecast["prediction_source"] == "zbiorkom.live"
     assert forecast["estimated"] == at.isoformat()
     assert "prediction_source" not in primary
+
+
+@pytest.mark.parametrize("live", [True, False])
+async def test_service_retry_is_bounded_and_scoped_to_stop_and_operation(monkeypatch, live):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    other = board.Stop.from_sensor({**ATTRS, "Stop, Number": "02"})
+    candidates = [MATCH, dict(MATCH, name="Test 02", stopId="pl-Warszawa_other")]
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=candidates))
+    cache = board.Boards()
+    window = timetable.window(datetime(2026, 12, 24, tzinfo=UTC))
+    page = api.BoardPage((), None)
+    affected = AsyncMock(side_effect=[api.ServiceUnavailable("999999"), page, page])
+    independent = AsyncMock(return_value=page)
+    monkeypatch.setattr(api, "async_board", affected if live else independent)
+    monkeypatch.setattr(api, "async_schedule", independent if live else affected)
+
+    async def fetch(pole, is_live):
+        """Use the public cache entry points for both live and scheduled calls."""
+        if is_live:
+            return (await cache.get(None, pole))[0]
+        return await cache.timetable(None, pole, *window)
+
+    with pytest.raises(api.ServiceUnavailable):
+        await fetch(POLE, live)
+    clock[0] = 599
+    with pytest.raises(api.TransitousError, match="cooling down"):
+        await fetch(POLE, live)
+    with cache.request():
+        assert cache.boarding_id(POLE) == MATCH["stopId"]
+    assert await fetch(POLE, not live) == page
+    assert await fetch(other, live) == page
+    clock[0] = 600
+    assert await fetch(POLE, live) == page
+    assert affected.await_count == 3
+    independent.assert_awaited_once()

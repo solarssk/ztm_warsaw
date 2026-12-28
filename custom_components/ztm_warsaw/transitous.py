@@ -31,6 +31,15 @@ class StopNotFound(TransitousError):
     """Only an explicit stop lookup may treat a missing resource as no match."""
 
 
+class ServiceUnavailable(TransitousError):
+    """Keep a temporary outage local to the service that returned a retry instruction."""
+
+    def __init__(self, retry_after: str) -> None:
+        """Pass the delay to the caller without putting provider text in logs."""
+        super().__init__("Provider HTTP 503")
+        self.retry_after = retry_after
+
+
 class RateLimited(TransitousError):
     """Preserve the server's retry instruction for the caller without retrying here."""
 
@@ -169,6 +178,25 @@ def _scope(params: dict[str, str], ident: str, station: bool) -> None:
         params["mode"] = "SUBWAY"
 
 
+async def _street_board(hass: HomeAssistant, params: dict[str, str]) -> BoardPage:
+    """Look back for late trips without spending the normal 20 upcoming slots on past departures."""
+    now = datetime.now(UTC).replace(microsecond=0)
+    start = now - timedelta(minutes=10)
+    ident = params["stopId"]
+    payload = await _request(hass, _URL, {**params, "n": "40", "time": start.isoformat()})
+    page = parse_board(payload, ident)
+    if sum(d.scheduled >= now for d in page.departures) >= 20:
+        return page
+    if not page.next_cursor and isinstance(payload, dict) and len(payload["stopTimes"]) < 40:
+        return page
+
+    # One bounded request restores the original horizon. Prefer newer predictions and cancellations.
+    current = parse_board(await _request(hass, _URL, {**params, "time": now.isoformat()}), ident)
+    seen = {(d.trip_id, d.scheduled) for d in current.departures}
+    earlier = tuple(d for d in page.departures if (d.trip_id, d.scheduled) not in seen)
+    return BoardPage(earlier + current.departures, current.next_cursor)
+
+
 async def async_board(
     hass: HomeAssistant,
     stop_id: str,
@@ -181,9 +209,7 @@ async def async_board(
     params = {"stopId": _text(stop_id), "n": "20"}
     _scope(params, stop_id, station)
     if when is None and cursor is None and not station and stop_id.startswith("pl-Warszawa_"):
-        # A late bus may still be approaching after its scheduled departure.
-        when = datetime.now(UTC) - timedelta(minutes=10)
-        params["n"] = "40"
+        return await _street_board(hass, params)
     if when is not None:
         if when.tzinfo is None or cursor is not None:
             raise ValueError("Provide an aware time or a page cursor")
@@ -223,8 +249,10 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
         ):
             if response.status == 404:
                 raise StopNotFound("Transitous HTTP 404")
-            if response.status == 429 or (response.status == 503 and response.headers.get("Retry-After")):
+            if response.status == 429:
                 raise RateLimited(response.headers.get("Retry-After"))
+            if response.status == 503 and (delay := response.headers.get("Retry-After")):
+                raise ServiceUnavailable(delay)
             if response.status != 200:
                 raise TransitousError(f"Transitous HTTP {response.status}")
             if response.headers.get("Content-Encoding", "identity").lower() != "identity":

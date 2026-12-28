@@ -104,22 +104,53 @@ def test_tram_without_duty_and_extreme_timestamp():
     assert predictions.merge(far, {"departures": [huge]}) == far
 
 
-@pytest.mark.parametrize("error", [TimeoutError(), api.TransitousError("failure"), api.RateLimited("180"), api.StopNotFound()])
+@pytest.mark.parametrize("error", [
+    TimeoutError(), api.TransitousError("failure"), api.StopNotFound(), api.ServiceUnavailable("120"),
+])
 async def test_failure_is_local_and_never_blanks_the_primary_page(monkeypatch, error):
-    clock = [123]
+    clock = [0]
     monkeypatch.setattr(board, "monotonic", lambda: clock[0])
-    replies = AsyncMock(side_effect=[{"stops": [STOP]}, error])
+    other = replace(POLE, pole="01")
+    places = [PLACE, dict(PLACE, name="Test 01", stopId="pl-Warszawa_other")]
+    monkeypatch.setattr(api, "async_nearby", AsyncMock(return_value=places))
+    monkeypatch.setattr(api, "async_board", AsyncMock(return_value=PAGE))
+    locate = AsyncMock(side_effect=lambda hass, name, pole, lat, lon: pole)
+    monkeypatch.setattr(predictions, "locate", locate)
+    forecast = {"departures": [_event()]}
+    replies = AsyncMock(side_effect=[error, forecast, forecast])
+    monkeypatch.setattr(api, "_request", replies)
+    cache = board.Boards()
+    assert (await cache.get(None, POLE))[0] is PAGE
+    assert (POLE in cache._poles) != isinstance(error, api.StopNotFound)
+    clock[0] = 30
+    assert (await cache.get(None, POLE))[0] is PAGE
+    assert (await cache.get(None, other))[0].departures[0].estimated == AT
+    assert replies.await_count == 2
+    clock[0] = 60
+    if isinstance(error, api.ServiceUnavailable):
+        assert (await cache.get(None, POLE))[0] is PAGE
+        assert replies.await_count == 2
+        clock[0] = 120
+    assert (await cache.get(None, POLE))[0].departures[0].estimated == AT
+    assert replies.await_count == 3
+
+
+async def test_forecast_rate_limit_is_shared_bounded_and_separate_from_transitous(monkeypatch):
+    clock = [0]
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(predictions, "locate", AsyncMock(return_value="test-05"))
+    replies = AsyncMock(side_effect=[api.RateLimited("999999"), {"departures": [_event()]}])
     monkeypatch.setattr(api, "_request", replies)
     cache = board.Boards()
     assert await cache._supplement(None, POLE, PAGE) is PAGE
-    assert replies.await_count == 2
-    assert bool(cache._poles) != isinstance(error, api.StopNotFound)
-    if not isinstance(error, api.StopNotFound):
-        clock[0] += 120 if isinstance(error, api.RateLimited) else 30
-        assert await cache._supplement(None, replace(POLE, pole="01"), PAGE) is PAGE
-        assert replies.await_count == 2
+    clock[0] = 599
+    other = replace(POLE, pole="01")
+    assert await cache._supplement(None, other, PAGE) is PAGE
+    replies.assert_awaited_once()
     with cache.request(live=True):
         assert cache.boarding_id(POLE) is None
+    clock[0] = 600
+    assert (await cache._supplement(None, other, PAGE)).departures[0].estimated == AT
 
 
 async def test_no_second_request_during_parallel_cooldown_or_for_other_modes(monkeypatch):

@@ -48,9 +48,9 @@ Use the internal values in automations. Home Assistant translates the labels you
 
 ## Predictions and GPS
 
-Home Assistant shares each stop’s two-day timetable for an hour. When Transitous returns HTTP 429, searches, stop selection and boards respect the same waiting period. A valid cached timetable can still be used. Retry the search later if the service is unavailable. GPS has a separate limit.
+Home Assistant shares each stop’s two-day timetable for an hour. When Transitous returns HTTP 429, searches, stop selection and boards respect the same waiting period. A valid cached timetable can still be used. A 503 with a retry time pauses only the affected board, timetable or stop forecast at that stop. These waits are capped at ten minutes. Retry the search later if the service is unavailable. GPS has a separate limit.
 
-A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A Warsaw street board asks for 40 departures across lines, starting ten minutes in the past so that late trips can still appear. Other boards ask for 20. Later rows may have scheduled times only.
+A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A Warsaw street board asks for 40 departures across lines, starting ten minutes in the past so that late trips can still appear. If earlier trips leave room for fewer than 20 upcoming departures on a full page, the card also requests the next 20 from the current time. Other boards ask for 20. Later rows may have scheduled times only.
 
 Lines using GPS share a Warsaw vehicle position request to [mkuran.pl](https://mkuran.pl/gtfs/) every 30 seconds during normal operation. During an outage, two citywide requests to [Zbiorkom](https://zbiorkom.live/) supply positions and trip assignments. The map, card and distance sensor always use the same source. The integration respects each provider’s retry interval and returns to mkuran.pl on recovery. No full GTFS archive is downloaded.
 

@@ -121,6 +121,11 @@ def _retry_seconds(value: str | None) -> float:
     return 60
 
 
+def _retry_deadline(value: str | None) -> float:
+    """Bound board and stop forecast pauses even for an implausibly distant HTTP date."""
+    return monotonic() + min(_retry_seconds(value), 600)
+
+
 @dataclass
 class _Gate:
     """Count waiters as well as the owner, including the handoff between them."""
@@ -135,8 +140,11 @@ class Boards:
     def __init__(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
         """Keep data in memory for this HA instance only."""
         self._loop = loop
-        self._poles: dict[Stop, tuple[float, str | None]] = {}
+        self._poles: dict[Stop, tuple[float, str]] = {}
         self._predictions_after = 0.0
+        self._forecast_retry: dict[Stop, tuple[float]] = {}
+        self._live_retry: dict[Stop, tuple[float]] = {}
+        self._schedule_retry: dict[Stop, tuple[float]] = {}
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
         self._locks: dict[Stop, _Gate] = {}
@@ -198,6 +206,9 @@ class Boards:
             self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
             self._trim(self._poles, LOCATION_TTL, now),
             self._trim(self._locations, LOCATION_TTL, now),
+            self._trim(self._live_retry, 0, now),
+            self._trim(self._schedule_retry, 0, now),
+            self._trim(self._forecast_retry, 0, now),
         )
         if self._loop is not None and deadline < float("inf"):
             self._expiry = self._loop.call_later(deadline - now, self._expire)
@@ -209,12 +220,12 @@ class Boards:
 
     @contextmanager
     def request(self, *, live: bool = False) -> Iterator[None]:
-        """Share Retry-After across setup and boards without invalidating cached data."""
+        """Share only HTTP 429 across setup and boards without invalidating cached data."""
         self._check_limit()
         try:
             yield
         except api.RateLimited as err:
-            until = monotonic() + _retry_seconds(err.retry_after)
+            until = _retry_deadline(err.retry_after)
             if live:
                 self._live_blocked_until = max(self._live_blocked_until, until)
             else:
@@ -263,31 +274,46 @@ class Boards:
                 now = monotonic()
                 if cached := self._cached(stop, now, window):
                     return cached
+                retries = self._live_retry if window is None else self._schedule_retry
+                if now < retries.get(stop, (0.0,))[0]:
+                    raise api.TransitousError("Stop request cooling down")
                 with self.request(live=window is None):
-                    return await self._fetch(hass, stop, now, window)
+                    try:
+                        return await self._fetch(hass, stop, now, window)
+                    except api.ServiceUnavailable as err:
+                        retries[stop] = (_retry_deadline(err.retry_after),)
+                        raise
+
+    async def _forecast_pole(self, hass: HomeAssistant, stop: Stop) -> str | None:
+        """Reuse only a verified pole so a missed lookup can recover on the next board refresh."""
+        now = monotonic()
+        cached = self._poles.get(stop)
+        if cached and now - cached[0] < LOCATION_TTL:
+            return cached[1]
+        code = await predictions.locate(hass, stop.name, stop.pole, stop.lat, stop.lon)
+        if code:
+            self._poles[stop] = now, code
+        return code
 
     async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> api.BoardPage:
         """Share stop predictions under the board lock, with independent limits and failure handling."""
-        if stop.station or stop.wkd or not predictions.needed(page) or monotonic() < self._predictions_after:
+        retry = max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0])
+        if stop.station or stop.wkd or not predictions.needed(page) or monotonic() < retry:
             return page
         try:
             async with asyncio.timeout(3):
-                now = monotonic()
-                cached = self._poles.get(stop)
-                if cached is None or now - cached[0] >= LOCATION_TTL:
-                    code = await predictions.locate(hass, stop.name, stop.pole, stop.lat, stop.lon)
-                    if code:
-                        self._poles[stop] = now, code
-                else:
-                    code = cached[1]
+                code = await self._forecast_pole(hass, stop)
                 if code and monotonic() >= self._predictions_after:
                     return await predictions.enrich(hass, code, page)
         except api.RateLimited as err:
-            self._predictions_after = max(self._predictions_after, monotonic() + _retry_seconds(err.retry_after))
+            self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
+        except api.ServiceUnavailable as err:
+            self._forecast_retry[stop] = (_retry_deadline(err.retry_after),)
         except api.StopNotFound:
             self._poles.pop(stop, None)
         except (api.TransitousError, TimeoutError):
-            self._predictions_after = max(self._predictions_after, monotonic() + LIVE_TTL)
+            # The normal one-minute page cache already limits retries at this stop.
+            return page
         return page
 
     async def _fetch(
@@ -305,7 +331,7 @@ class Boards:
                 page = stop.for_platform(await api.async_schedule(hass, ident, stop.station, *window))
                 self._schedules[stop] = (monotonic(), window, page)
         except api.TransitousError as err:
-            if not isinstance(err, api.RateLimited):
+            if not isinstance(err, (api.RateLimited, api.ServiceUnavailable)):
                 self._locations.pop(stop, None)
             raise
         return page, 0.0

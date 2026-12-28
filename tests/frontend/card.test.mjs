@@ -864,6 +864,43 @@ test("the last trip stays visible with the first running line and destination to
   assert.ok(card.content.text().includes("N02 Test A Tomorrow"));
 });
 
+test("credit follows a supplemented tomorrow preview alongside today's last trip", async t => {
+  t.mock.method(Date, "now", () => now);
+  const base = {entity:"demo", show_tomorrow:false, limit:2};
+  const data = {demo:sensor("101", at(5), "00:08", "tomorrow")};
+  const tomorrow = {scheduled:"2026-01-03T23:08Z", estimated:"2026-01-03T23:10Z",
+    headsign:"Test B", prediction_source:"zbiorkom.live"};
+  const card = await tripCard(t, base, data, [
+    {scheduled:at(5), estimated:at(5), headsign:"Test A"}, tomorrow,
+  ]);
+  const links = () => card.frame.querySelectorAll("a").map(link => link.href);
+  assert.match(card.content.text(), /Last departure today 101 Test B Tomorrow · 00:10/);
+  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+  card.setConfig({...base, limit:1});
+  assert.doesNotMatch(card.content.text(), /Tomorrow/);
+  assert.deepEqual(links(), []);
+  card.setConfig({...base, limit:1, fixed_height:false});
+  assert.match(card.content.text(), /Tomorrow · 00:10/);
+  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+});
+
+test("only a visible next-day time credits an empty tile or board", async t => {
+  t.mock.method(Date, "now", () => now);
+  const config = {entity:"demo", show_tomorrow:false};
+  const data = {demo:sensor("101", at(1440))};
+  const card = await tripCard(t, config, data, [
+    {scheduled:at(1440), estimated:at(1442), headsign:"Test A", prediction_source:"zbiorkom.live"},
+  ]);
+  for (const tile of [false,true]) {
+    card.setConfig({...config, tile});
+    assert.match(card.content.text(), /Tomorrow · 08:17/);
+    assert.deepEqual(card.frame.querySelectorAll("a").map(link => link.href), ["https://zbiorkom.live/"]);
+    card.setConfig({...config, tile, direction:"Test A"});
+    assert.doesNotMatch(card.content.text(), /08:17/);
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
+  }
+});
+
 test("no last-trip claim for truncated, filtered or incomplete boards", t => {
   t.mock.method(Date, "now", () => now);
   const card = document.createElement("ztm-warsaw-card");

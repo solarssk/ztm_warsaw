@@ -8,7 +8,7 @@
 
 #### 🔄 Zmieniono
 
-- **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji znajdziesz warunki korzystania z każdego źródła.
+- **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji opisano zasady korzystania z każdego źródła.
 
 #### 🔧 Naprawiono
 
