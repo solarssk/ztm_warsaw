@@ -91,7 +91,7 @@ During an [upgrade](01-Installation.md#upgrading-from-12), the integration uses 
 
 Open **Settings → Devices & services → Warsaw Public Transport**. Before deleting anything, check which automations and dashboard cards use the affected entities. If you only need to correct a stop, use its settings to find it again and keep its entity IDs.
 
-- **One stop.** Open the menu beside the stop under its line, choose **Delete** and confirm. Other stops on that line stay configured. A shared map marker can remain while another line uses it.
+- **One stop.** Open the menu beside the stop under its line, choose **Delete** and confirm. Choosing **Remove device** on the stop device also deletes the corresponding stop and its entities. Other stops on that line stay configured. A shared map marker can remain while another line uses it.
 - **Last stop.** The line stays in Home Assistant. You can add another stop later or delete the empty line.
 - **One line.** Open the menu beside the line itself and choose **Delete**. This removes its stops and entities together. Deleting the **Vehicles** group only turns off vehicle pins for that line.
 - **Entire integration.** Remove each line, then [uninstall the files](01-Installation.md#uninstall). Remove unused dashboard cards and update automations that refer to deleted entities.

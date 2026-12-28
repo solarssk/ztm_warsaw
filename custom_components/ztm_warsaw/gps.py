@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 from .board import _retry_seconds
 from .client import user_agent
 from .const import DOMAIN
-from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, parse
+from .gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed, parse
 from .vehicles import POLL_EVERY, Vehicle, Wanted
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,9 +34,13 @@ class FeedError(Exception):
         self.delay = delay
 
 
+class ExpiredSnapshot(FeedError):
+    """A responding server can resume current positions on its next update."""
+
+
 async def _download(hass: HomeAssistant) -> bytes:
     """Use HA's TLS session and a fixed URL with no credentials, redirects or compression."""
-    headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity"}
+    headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity", "Cache-Control": "no-cache"}
     session = async_get_clientsession(hass)
     async with asyncio.timeout(12), session.get(
         URL, headers=headers, allow_redirects=False, auto_decompress=False,
@@ -63,8 +67,10 @@ async def fetch(hass: HomeAssistant, lines: set[str]) -> Snapshot:
         raise FeedError("timeout") from None
     except aiohttp.ClientError:
         raise FeedError("connection error") from None
+    except StaleFeed as err:
+        raise ExpiredSnapshot(str(err)) from None
     except InvalidFeed:
-        raise FeedError("invalid or stale snapshot") from None
+        raise FeedError("invalid snapshot") from None
 
 
 class GPSFeed:
@@ -167,7 +173,8 @@ class GPSFeed:
         """Log one outage, not a warning per line or poll. Never log locations or credentials."""
         self._failures += 1
         self._reason = str(err)
-        delay = max(err.delay, min(600, 30 * 2 ** min(self._failures - 1, 5)))
+        ceiling = 60 if isinstance(err, ExpiredSnapshot) else 600
+        delay = max(err.delay, min(ceiling, 30 * 2 ** min(self._failures - 1, 5)))
         self._next = max(self._next, monotonic() + delay)
         if self._failures == 1:
             _LOGGER.warning("mkuran.pl GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)

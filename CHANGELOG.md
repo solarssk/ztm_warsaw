@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+### Polski
+
+#### 🔧 Naprawiono
+
+- **Usuwanie urządzenia przystanku.** Opcja „Usuń urządzenie” usuwa powiązany przystanek z danej linii i zachowuje linię oraz pozostałe przystanki.
+- **Przerwa w aktualizacji GPS.** Gdy dostawca zwraca stare pozycje, diagnostyka pokazuje wiek danych, a integracja ponawia próbę po 30–60 sekundach.
+
+### English
+
+#### 🔧 Fixed
+
+- **Removing a stop device.** Choosing “Remove device” removes the associated stop from that line and keeps the line and its other stops.
+- **Stalled GPS updates.** When the provider returns old positions, diagnostics show the age of the data and the integration retries after 30–60 seconds.
+
 ## [2.0.2] - 2026-12-28
 
 ### Polski

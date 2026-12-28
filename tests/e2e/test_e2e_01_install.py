@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 import custom_components.ztm_warsaw as integration
@@ -148,17 +148,38 @@ async def test_redact_legacy_credentials_before_migration(env):
     assert diagnostics._answer(None) is None
 
 
+async def test_device_removal_protects_legacy_lines_and_checks_older_core_membership(hass):
+    entry = SimpleNamespace(version=1, entry_id="test", options={}, data={"line": "S3", "busstop_id": "1000", "busstop_nr": "80"})
+    device = SimpleNamespace(identifiers={(DOMAIN, "line_S3")})
+    assert not await integration.async_remove_config_entry_device(hass, entry, device)
+    entry.version = 2
+    entry.subentries = {"stop": SimpleNamespace(subentry_type="stop", data=entry.data)}
+    device.identifiers = {(DOMAIN, "line_S3_1000_80")}
+    device.config_entries_subentries = {"test": {"stop", "other"}}
+    assert not await integration.async_remove_config_entry_device(hass, entry, device)
+    device.config_entries_subentries = {"test": {"stop"}}
+    with patch.object(hass.config_entries, "async_remove_subentry", return_value=True) as remove:
+        assert await integration.async_remove_config_entry_device(hass, entry, device)
+        remove.assert_called_once_with(entry, "stop")
+
+
 async def test_removing_the_last_stop_keeps_the_line(hass, enable_custom_integrations):
     entry, ident = await install(hass)
     (stop,) = entry.subentries.values()
-    device = SimpleNamespace(identifiers={(DOMAIN, f"line_151_{stop.data['busstop_id']}_01")})
-    assert not await integration.async_remove_config_entry_device(hass, entry, device)
+    record = er.async_get(hass).async_get(ident)
+    device = dr.async_get(hass).async_get(record.device_id)
+    assert (DOMAIN, f"line_151_{stop.data['busstop_id']}_01") in device.identifiers
+    wrong_owner = SimpleNamespace(identifiers=device.identifiers, config_entry_id=entry.entry_id, config_subentry_id="other")
+    assert not await integration.async_remove_config_entry_device(hass, entry, wrong_owner)
+    assert stop.subentry_id in entry.subentries
     with patch("custom_components.ztm_warsaw.transitous._request", side_effect=respond):
         hass.config_entries.async_update_entry(entry, title="Label")
         await hass.async_block_till_done()
-        hass.config_entries.async_remove_subentry(entry, stop.subentry_id)
+        assert await integration.async_remove_config_entry_device(hass, entry, device)
         await hass.async_block_till_done()
     assert not entry.subentries
+    assert hass.config_entries.async_get_entry(entry.entry_id) is entry
+    assert hass.states.get(ident) is None
     assert er.async_get(hass).async_get_entity_id("geo_location", DOMAIN, "pole_city_52.23000_21.01000_01") is None
     assert await integration.async_remove_config_entry_device(hass, entry, device)
     assert await hass.config_entries.async_unload(entry.entry_id)
