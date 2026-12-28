@@ -45,6 +45,8 @@ Se Transitous non fornisce una previsione per un autobus o un tram, la scheda in
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
 
+Il tabellone e i riquadri di entrambi i formati mostrano gli orari e la puntualità secondo Transitous. Apri i dettagli della corsa per vedere eventuali previsioni aggiuntive, avvisi di cancellazione o posizioni GPS fornite da Zbiorkom in caso di guasto della fonte principale. Accanto ai dati trovi il link alla fonte.
+
 ## 🕘 Dettagli della partenza
 
 ![Autobus 101 con simbolo della sedia a rotelle e mappa, treno S1 in ritardo e partenze notturne](docs/images/trips-it.jpg)

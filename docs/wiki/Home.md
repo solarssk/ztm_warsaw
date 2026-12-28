@@ -34,10 +34,13 @@ flowchart LR
   T -->|Estimates and cancellations| B
   Z["mkuran.pl"] -->|Optional positions| G["Vehicle GPS"]
   F["Zbiorkom"] -->|Backup positions and assignments| G
-  G -->|Matched trip| B
+  Z -->|Direct match| B
+  B -->|Open departure| P["Trip details"]
+  F -->|Additional stop forecasts| P
+  G -->|Matched vehicle| P
   G --> D["Map and distance"]
 ```
 
-A delay changes the estimate you see on the card. A calendar reminder keeps its scheduled time. [How departures work](04-Concepts.md)
+The board and tiles use Transitous times. Open a departure to see additional forecasts, cancellations or backup positions from Zbiorkom. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
 
 [Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

@@ -631,7 +631,7 @@ const styles = `
       padding:8px 12px; border:0; border-radius:12px; background:var(--secondary-background-color,#8881);
       color:var(--primary-color); cursor:pointer; font:inherit; font-size:13px; font-weight:500;
       line-height:1.35; overflow-wrap:anywhere; }
-    .fleet-toggle + .map-slot { margin-block-start:12px; }
+    .map-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; width:100%; min-width:0; }
     .vehicle-info { justify-content:space-between; }
     .vehicle-field { flex-wrap:wrap; }
     .map-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; min-width:0;
@@ -1705,6 +1705,7 @@ class ZtmWarsawCard extends HTMLElement {
   clearTrip() {
     this.selected = undefined;
     this.toggle = undefined;
+    this.mapPanel = undefined;
     this.prepared = undefined;
     this.map?.stopWatching?.();
     this.map = undefined;
@@ -1748,7 +1749,11 @@ class ZtmWarsawCard extends HTMLElement {
       }
     }
     if (this.map?.card) this.map.card.hass = this._hass;
-    reconcile(this.dialog, [summary, this.toggle, this.map?.slot].filter(Boolean));
+    // Keep the gap within one dialog slot, independent of HA's slotted margins.
+    const controls = [this.toggle, this.map?.slot].filter(Boolean);
+    const panel = this.mapPanel ??= element("div", "map-panel");
+    reconcile(panel, controls);
+    reconcile(this.dialog, controls.length ? [summary, panel] : [summary]);
   }
 
   updateToggle(pins, row, t) {

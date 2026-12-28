@@ -154,13 +154,17 @@ async function expire() {
   const meta = card.dialog.querySelector(".vehicle-info .map-meta");
   const match = meta?.querySelector(".map-match");
   check(toggle && match && meta.querySelector("a.provider-link")?.href === "https://zbiorkom.live/", "Missing compact map metadata or fleet control");
+  // A dialog can still be scaling into view when its slotted map connects.
+  // Wait for the final size before comparing the actual on-screen bounds.
+  for (let i = 0; i < 60 && toggle.getBoundingClientRect().height < toggle.offsetHeight; i++) await frame();
   const mapBox = map.getBoundingClientRect();
   const markerBox = marker.getBoundingClientRect();
   const toggleBox = toggle.getBoundingClientRect();
   check(mapBox.width > 0 && Math.abs(mapBox.height / mapBox.width - 9 / 16) < 0.02, "Wrong map aspect ratio");
   check(Math.abs(markerBox.width - mapBox.width) <= 1 && Math.abs(markerBox.height - mapBox.height) <= 1, "Map does not fill its slot");
   check(Math.abs(toggleBox.width - mapBox.width) <= 1 && mapBox.width <= innerWidth, "Map or fleet button overflow");
-  check(mapBox.top - toggleBox.bottom >= 10 && toggleBox.height >= 44, "Fleet control touches map or has too small a tap target");
+  check(mapBox.top - toggleBox.bottom >= 10, "Fleet control gap " + (mapBox.top - toggleBox.bottom));
+  check(toggleBox.height >= 44, "Fleet control height " + toggleBox.height);
   check(parseFloat(getComputedStyle(match).fontSize) <= 13 &&
     parseFloat(getComputedStyle(match).fontSize) < parseFloat(getComputedStyle(meta.parentElement).fontSize), "Match note is styled as a heading");
   check(meta.scrollWidth <= meta.clientWidth + 1, "Map metadata overflow");

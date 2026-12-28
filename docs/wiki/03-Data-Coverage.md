@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous first, then Zbiorkom for missing bus and tram times | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous on the board and tiles. Additional Zbiorkom forecasts in bus and tram details | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -37,7 +37,9 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 ## Which time does the card show?
 
-The schedule and calendar always come from Transitous. With predictions on, a visible board or tile keeps Transitous estimates and cancellations. If a Warsaw bus or tram has no estimate, the card can also use the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs). No GPS is required. A late vehicle can still appear for up to ten minutes past its planned time if both boards include the trip.
+The board, both tiles and the calendar use Transitous times. With predictions on, only Transitous estimates and cancellations affect the overview, including the countdown, the order of trips and the walking time filter. A scheduled time alone gives no information about punctuality.
+
+Open a Warsaw bus or tram departure to see any extra forecast or cancellation from the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs). This works with GPS off. For example, a tile can show 14:37 while the details show an expected departure at 14:41. A trip delayed only according to Zbiorkom drops off the overview at its scheduled time.
 
 The public stop name and number must match at a single location within 35 metres. A forecast needs one departure with the same line, destination, mode and scheduled instant on both boards. The duty must agree when supplied. If a match is ambiguous, the service fails or the provider reports only a scheduled time, the timetable remains available without a green dot. Zero delay counts only on an explicit live report. Small differences appear in seconds.
 
@@ -49,7 +51,7 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 - A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
 - Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via mkuran.pl or Zbiorkom. Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
 - With GPS enabled, one shared request fetches vehicle positions from mkuran.pl. A unique dated trip ID links a vehicle to a departure. When the request fails or the data expires, the integration requests Warsaw vehicle positions and trip updates from Zbiorkom. It switches the entire fleet back on the next successful primary update.
-- Zbiorkom uses different trip IDs. The integration checks the vehicle and its current trip in both feeds, then looks for two distinct starts on the same duty towards the same destination in the local timetable. The card labels these indirect matches and keeps the timetable’s accessibility information. A repeated trip ID cannot identify a departure or support another match. The map pin carries `Trip match: schedule` while the match is valid. Assignments can change, including before a vehicle starts its next trip.
+- Zbiorkom uses different trip IDs. The integration checks the vehicle and its current trip in both feeds, then looks for two distinct starts on the same duty towards the same destination in the local timetable. The board and tiles show a GPS pin only for a direct match from mkuran.pl. Trip details label indirect matches and keep the timetable’s accessibility information. A repeated trip ID cannot identify a departure or support another match. The map pin carries `Trip match: schedule` while the match is valid. Assignments can change, including before a vehicle starts its next trip.
 - If trip updates fail or the assignment is ambiguous, fresh positions remain on the line map without a trip link or distance. This can happen on a final run or when a later run skips your stop. Vehicle and assignment data expire after 90 seconds. Reading a position on the departure card requires permission to read the map entity.
 - Confirmed positions expire after 90 seconds. Fleet number is not a brigade number; the latter is not supplied by this connector.
 
