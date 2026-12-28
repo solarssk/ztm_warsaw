@@ -603,7 +603,10 @@ const styles = `
     .tile[data-source] { position:relative; }
     .tile > .provider-link { position:absolute; bottom:1px; left:50%; transform:translateX(-50%); white-space:nowrap; }
     .tile[data-source] .tile-button:not(.large) { padding-bottom:14px; }
-    .tile[data-source] .tile-button.large { padding-block:4px 16px; }
+    .tile[data-source] .tile-button.large {
+      padding-block:4px 18px; grid-template-rows:25px minmax(0,1fr) 36px;
+    }
+    .tile[data-source] .large .ztm-direction { -webkit-line-clamp:1; max-height:1.15em; }
     .details { min-width:min(420px,68vw); padding-bottom:16px; display:grid; gap:16px;
       grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .stop, .no-pin, .punctual, .next-item, .vehicle-field, .change { display:flex; align-items:center; gap:8px; }
