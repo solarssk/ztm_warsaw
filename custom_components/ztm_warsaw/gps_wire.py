@@ -203,13 +203,13 @@ def parse(
     timestamp, entities = _envelope(data, now)
     attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
     usable = 0
-    youngest: int | None = None
+    expired: list[int] = []
     positions = []
     for raw in entities:
         try:
             vehicle = _position(raw, now, attribution, resolve)
         except StaleFeed as err:
-            youngest = err.age if youngest is None else min(youngest, err.age)
+            expired.append(err.age)
             continue
         except InvalidFeed:
             continue
@@ -218,7 +218,7 @@ def parse(
             if vehicle.line in lines:
                 positions.append(vehicle)
     if entities and not usable:
-        if youngest is not None:
-            raise StaleFeed(youngest, observation=True)
+        if expired:
+            raise StaleFeed(min(expired), observation=True)
         raise InvalidFeed
     return Snapshot(timestamp, len(entities), usable, tuple(positions))

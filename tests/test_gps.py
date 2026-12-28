@@ -606,6 +606,28 @@ def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
     assert pin.trip_id is None
 
 
+async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "N64"] = MagicMock()
+    blank = _header()
+    daytime = _header(STAMP + 30) + _event(stamp=STAMP + 30)
+    download = AsyncMock(side_effect=[blank, blank, blank, daytime])
+    monkeypatch.setattr(gps, "_download", download)
+    await feed.poll()
+    assert feed.outage("N64")
+    assert not feed.has_polled("N64")
+    report = feed.diagnostics("N64")
+    assert report["primary_error"] == "no vehicle positions across Warsaw"
+    assert report["backup_error"] == "no vehicle positions across Warsaw"
+    clock[0] = 30
+    await feed.poll()
+    assert not feed.outage("N64")
+    assert feed.has_polled("N64")
+    assert not feed.vehicles_of("N64")
+    assert download.await_count == 4
+
+
 async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime, monkeypatch):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread

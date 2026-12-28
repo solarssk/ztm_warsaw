@@ -80,11 +80,17 @@ async def fetch(hass: HomeAssistant, lines: set[str], *, backup: bool = False) -
         if backup:
             updates = await _download(hass, UPDATES, UPDATE_LIMIT)
             positions = await _download(hass, POSITIONS)
-            return await hass.async_add_executor_job(
+            snapshot = await hass.async_add_executor_job(
                 parse_backup, positions, updates, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
-        data = await _download(hass)
-        return await hass.async_add_executor_job(parse, data, lines, dt_util.utcnow().timestamp())
+        else:
+            data = await _download(hass)
+            snapshot = await hass.async_add_executor_job(parse, data, lines, dt_util.utcnow().timestamp())
+        # A header alone is legal GTFS-RT. A citywide blackout is not a fleet
+        # inventory and must never retire registered vehicles on every line.
+        if not snapshot.received:
+            raise ExpiredSnapshot("no vehicle positions across Warsaw")
+        return snapshot
     except TimeoutError:
         raise FeedError("timeout") from None
     except aiohttp.ClientError:
