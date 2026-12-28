@@ -1,143 +1,114 @@
-"""Bind fresh Warsaw positions to local schedules only with corroborating trip updates."""
+"""Join the two Warsaw GPS reports by vehicle and the local timetable by service and duty."""
 
 from __future__ import annotations
 
-import re
+import json
 from collections import Counter
 from copy import replace
 from typing import NamedTuple
 
-from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, StaleFeed, _bytes, _envelope, _fields, _text, parse
+from .gps_schedule import Schedule, Timetable, timetable
+from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, _text, parse
 
 POSITIONS = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions"
-UPDATES = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/tripUpdates"
-UPDATE_LIMIT = 3 * 1024 * 1024
+DUTIES = "https://api.zbiorkom.live/api6-open/warsaw/positions/20.35,51.85,21.65,52.65?agencies=default"
+DUTY_LIMIT = 3 * 1024 * 1024
 SOURCE = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · Data: zbiorkom.live (https://zbiorkom.live/)"
-type Schedule = set[tuple[str, str]]
-type Slot = tuple[str, str, str]  # line, service date, time at origin
-_DATED = re.compile(r"(\d{4})-(\d\d)-(\d\d):([A-Za-z0-9-]+):[A-Za-z0-9]+:[A-Za-z0-9]+:([0-4]\d)([0-5]\d)")
+MAX_SKEW = 30  # one GPS polling interval
 
 
-class Assignment(NamedTuple):
-    """Keep both vehicle identifiers and the provider's own trip and direction together."""
+class Report(NamedTuple):
+    """Keep the live destination separate from the scheduled start in VehiclePositions."""
 
-    vehicle: str
+    line: str
     number: str
-    trip: str
-    direction: int
+    duty: str
+    destination: str
+    stamp: int
 
 
-def _assignment(trip: Fields, vehicle: Fields) -> tuple[Slot, Assignment]:
-    """Accept only scheduled service with an explicit direction, service day and origin time."""
-    direction = trip.get(6)
-    if not isinstance(direction, int) or direction not in (0, 1) or trip.get(4, 0) != 0:
+type Reports = dict[str, Report | None]
+
+
+def _report(row: object, now: float) -> tuple[str, Report] | None:
+    """Only a recent WTP bus or tram can contribute to the inventory."""
+    match row:
+        case {"vehicle": {"agency": "default", "type": ("0" | "3") as mode, "id": str(number)},
+              "routeName": str(line), "timestamp": int(milliseconds), **metadata}:
+            if not number or not line or not 0 <= now - milliseconds / 1000 < MAX_AGE_SECONDS:
+                return None
+            duty = metadata.get("brigade")
+            destination = metadata.get("headsign")
+            return f"{mode}:{number}", Report(
+                line.upper(), number, duty if isinstance(duty, str) else "",
+                destination if isinstance(destination, str) else "", milliseconds // 1000,
+            )
+    return None
+
+
+def _reports(data: bytes, now: float) -> Reports:
+    """Reject broken responses and withhold duplicate vehicles even across different lines."""
+    payload = json.loads(data)
+    if not isinstance(payload, dict) or not isinstance(rows := payload.get("positions"), list):
         raise InvalidFeed
-    slot = _text(trip, 5).upper(), _text(trip, 3), _text(trip, 2)
-    return slot, Assignment(_text(vehicle, 1), _text(vehicle, 2), _text(trip, 1), int(direction))
-
-
-def _update(raw: bytes, now: float, lines: set[str]) -> tuple[Slot, Assignment, int] | None:
-    """Read assignment evidence only. The separate stop board supplies predictions."""
-    entity = dict(_fields(raw))
-    if entity.get(2) or 3 not in entity:
-        return None
-    update = dict(_fields(_bytes(entity, 3), 512))
-    stamp = update.get(4)
-    if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS:
-        return None
-    trip = dict(_fields(_bytes(update, 1)))
-    if _text(trip, 5).upper() not in lines:
-        return None
-    slot, assignment = _assignment(trip, dict(_fields(_bytes(update, 3))))
-    return slot, assignment, stamp
-
-
-def _updates(data: bytes, now: float, lines: set[str]) -> dict[Slot, tuple[Assignment, int]]:
-    """Reject repeated starts and IDs before using either end of a timetable match."""
-    stamp, rows = _envelope(data, now, UPDATE_LIMIT, 20000)
-    unique: dict[Slot, tuple[Assignment, int]] = {}
-    seen: set[Slot] = set()
-    occurrences: Counter[str] = Counter()
-    for raw in rows:
-        try:
-            item = _update(raw, now, lines)
-        except InvalidFeed:
-            continue
+    result: Reports = {}
+    for row in rows:
+        item = _report(row, now)
         if item:
-            slot, assignment, observed = item
-            occurrences[assignment.trip] += 1
-            if slot in seen:
-                unique.pop(slot, None)
-            else:
-                unique[slot] = assignment, min(stamp, observed)
-                seen.add(slot)
-    return {slot: pair for slot, pair in unique.items() if occurrences[pair[0].trip] == 1}
-
-
-def _slot(key: str) -> Slot | None:
-    """Check both date/time representations, preserving post-midnight service hours."""
-    raw = key.rsplit("_", 1)[-1]
-    match = _DATED.fullmatch(raw)
-    if not match:
-        return None
-    year, month, day, line, hour, minute = match.groups()
-    date = year + month + day
-    if key != f"{date}_{hour}:{minute}_pl-Warszawa_{raw}":
-        return None
-    return line.upper(), date, f"{hour}:{minute}:00"
-
-
-def _matches(
-    schedule: Schedule, updates: dict[Slot, tuple[Assignment, int]],
-) -> dict[Slot, tuple[Assignment, str, int]]:
-    """Require a second start on the same duty towards the same destination.
-
-    Direction codes need only agree within Zbiorkom. They are not portable
-    across publishers. A departure at multiple configured stops counts once.
-    """
-    starts: dict[Slot, list[tuple[str, str]]] = {}
-    for key, destination in schedule:
-        slot = _slot(key)
-        if slot is not None and slot in updates:
-            starts.setdefault(slot, []).append((key, destination))
-    later: dict[tuple[str, str, str, str, int], int] = {}
-    result = {}
-    for slot in sorted(starts, reverse=True):
-        if len(starts[slot]) != 1:
-            continue
-        key, destination = starts[slot][0]
-        assignment, stamp = updates[slot]
-        duty = key.rsplit("_", 1)[-1].rsplit(":", 1)[0]
-        group = duty, destination, assignment.vehicle, assignment.number, assignment.direction
-        if group in later:
-            result[slot] = assignment, key, min(stamp, later[group])
-        later[group] = stamp
+            ident, report = item
+            result[ident] = None if ident in result else report
+    if not result:
+        raise InvalidFeed
     return result
 
 
-def parse_backup(data: bytes, updates: bytes | None, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
-    """Keep unassigned vehicles on the line map without guessing a departure or distance."""
+def _resolve(
+    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: Timetable,
+) -> tuple[str, str | None, int | None]:
+    """Fail closed at a turnaround or on conflicting reports without losing a line pin."""
+    line = _text(trip, 5).upper()
+    unmatched: tuple[str, None, None] = line, None, None
+    try:
+        report = reports.get(_text(vehicle, 1))
+        if not report or report.line != line or report.number != _text(vehicle, 2):
+            return unmatched
+        if not report.duty or abs(report.stamp - stamp) > MAX_SKEW or trip.get(4, 0) != 0:
+            return unmatched
+        run = line, _text(trip, 3), _text(trip, 2), report.duty.lstrip("0") or "0"
+    except InvalidFeed:
+        return unmatched
+    entry = runs.get(run)
+    if not entry or entry[1] != report.destination:
+        return unmatched
+    return line, entry[0], report.stamp
+
+
+def _verified(snapshot: Snapshot, reports: Reports) -> frozenset[str]:
+    """Permit registry cleanup only for identical nonempty, duplicate-free line rosters."""
+    if None in reports.values():
+        return frozenset()
+    observed = Counter((v.line, v.number) for v in snapshot.positions)
+    listed = Counter((r.line, r.number) for r in reports.values() if r)
+    lines = {line for line, _ in observed}
+    for key in observed.keys() | listed.keys():
+        if observed[key] != 1 or listed[key] != 1:
+            lines.discard(key[0])
+    return frozenset(lines)
+
+
+def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
+    """Use the exact run for the map, distance and board. Duty failures leave fresh pins intact."""
     problem = None
     try:
-        assignments = _updates(updates, now, lines) if updates is not None else {}
-    except InvalidFeed as err:
-        problem = str(err) if isinstance(err, StaleFeed) else "invalid trip updates"
-        assignments = {}
-    matches = _matches(schedule, assignments)
+        reports = _reports(duties, now) if duties is not None else {}
+    except (ValueError, RecursionError):
+        problem = "invalid or stale duty reports"
+        reports = {}
+    runs = timetable(schedule)
 
-    def resolve(trip: Fields, vehicle: Fields) -> tuple[str, str | None, int | None]:
-        """Only the live position's own trip may claim a corroborated departure."""
-        line = _text(trip, 5).upper()
-        try:
-            slot, assignment = _assignment(trip, vehicle)
-        except InvalidFeed:
-            return line, None, None
-        match = matches.get(slot)
-        if match and match[0] == assignment:
-            return line, match[1], match[2]
-        return line, None, None
+    def resolve(trip: Fields, vehicle: Fields, stamp: int) -> tuple[str, str | None, int | None]:
+        """Resolve only against the two reports of this poll."""
+        return _resolve(trip, vehicle, stamp, reports, runs)
 
     snapshot = parse(data, lines, now, resolve, SOURCE)
-    if problem:
-        snapshot = replace(snapshot, assignment_error=problem)
-    return snapshot
+    return replace(snapshot, assignment_error=problem, verified_lines=_verified(snapshot, reports))

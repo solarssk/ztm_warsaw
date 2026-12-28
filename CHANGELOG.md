@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+### Polski
+
+#### 🔧 Naprawiono
+
+- **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
+- **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
+- **Mapa pojazdów.** Po restarcie integracja usuwa nieużywane wpisy pojazdów także wtedy, gdy korzysta z zapasowego źródła GPS.
+
+### English
+
+#### 🔧 Fixed
+
+- **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
+- **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
+- **Vehicle map.** After a restart, the integration can clean up unused vehicle entries while the backup GPS feed is active.
+
 ## [2.1.0] - 2026-12-28
 
 ### Polski

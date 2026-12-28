@@ -18,7 +18,7 @@ from .vehicles import GPS_ATTRIBUTION, Vehicle
 MAX_BYTES = 1_048_576
 MAX_AGE_SECONDS = 90
 type Fields = dict[int, bytes | int]
-type Resolver = Callable[[Fields, Fields], tuple[str, str | None, int | None]]
+type Resolver = Callable[[Fields, Fields, int], tuple[str, str | None, int | None]]
 
 
 class InvalidFeed(ValueError):
@@ -150,7 +150,7 @@ def _position(raw: bytes, now: float, attribution: str, resolve: Resolver | None
     if resolve is None:
         line, trip = _assignment(journey)
     else:
-        line, trip, evidence = resolve(journey, descriptor)
+        line, trip, evidence = resolve(journey, descriptor, stamp)
     return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution, evidence)
 
 
@@ -163,6 +163,7 @@ class Snapshot:
     usable: int
     positions: tuple[Vehicle, ...]
     assignment_error: str | None = None
+    verified_lines: frozenset[str] = frozenset()
 
 
 def _header(raw: bytes, now: float) -> int:
