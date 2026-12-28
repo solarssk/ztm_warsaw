@@ -1124,9 +1124,9 @@ function detailTiming(row, now, language, t, config) {
   return panel;
 }
 
-function sameDeparture(candidate, original) {
-  return candidate?.entity === original.entity && candidate.trip === original.trip &&
-    candidate.headsign === original.headsign && (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
+function sameSlot(candidate, original) {
+  return candidate?.entity === original.entity && candidate.headsign === original.headsign &&
+    (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
 }
 
 function followingDepartures(row, rows, config, now) {
@@ -1788,12 +1788,13 @@ class ZtmWarsawCard extends HTMLElement {
 
   selectedDeparture() {
     const {view, row} = this.selected;
-    if (sameDeparture(view.row, row) && Array.from(this.views.values()).includes(view)) {
-      return view.row;
+    if (sameSlot(view.row, row) && Array.from(this.views.values()).includes(view)) {
+      // A replacement in the same slot must never inherit an open map.
+      return view.row.trip === row.trip ? view.row : undefined;
     }
     // A faster service can overtake a delayed one on a single-row tile.
     return this.detailRows.find(item => item.live && item.at > item.planned &&
-      sameDeparture(item, row));
+      item.trip === row.trip && sameSlot(item, row));
   }
 
   refreshTrip(now, t) {
