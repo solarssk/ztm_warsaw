@@ -45,7 +45,7 @@ Si Transitous no ofrece una previsión para un autobús o tranvía, la tarjeta e
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
 
-La lista, las tarjetas de ambos tamaños y los detalles del viaje muestran la misma hora de salida. Si Transitous no indica la hora en tiempo real de un autobús o tranvía, la tarjeta puede usar los datos de Zbiorkom. Las salidas con retraso siguen visibles después de la hora prevista.
+La lista, las tarjetas de ambos tamaños y los detalles del viaje muestran la misma hora. Por defecto, la tarjeta usa los horarios de Transitous y las posiciones GPS de mkuran.pl. Añade `supplemental: true` al YAML de la tarjeta para mostrar las actualizaciones adicionales y las posiciones GPS de respaldo con un enlace a su fuente.
 
 ## 🕘 Detalles de la salida
 

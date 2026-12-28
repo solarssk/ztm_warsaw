@@ -142,6 +142,22 @@ async function live({size, largeText}) {
   host.hass = hass;
   await settle();
   const box = layout(size, "live");
+  const before = card.pages.get(sensor);
+  const primary = {...before.rows[0], estimated:stamp(10 + 4/60)};
+  const brief = {...before, rows:[primary]};
+  card.pages.set(sensor, brief);
+  card.render();
+  await settle();
+  check(!card.frame.querySelector(".provider-link,footer,.late,.early") && box.querySelector(".on-time")?.offsetWidth,
+    "Unexpected attribution or seconds in the default view");
+  card.pages.set(sensor, {...before, rows:[{...primary,scheduled:stamp(-1),estimated:stamp(0.5)}]});
+  card.render();
+  await settle();
+  check(layout(size, "primary delay").querySelector(".late")?.offsetWidth &&
+    !card.frame.querySelector(".provider-link"), "Delay is missing or has extra text");
+  card.pages.set(sensor, before);
+  card.setConfig({...card.config, supplemental:true});
+  await settle();
   const link = card.frame.querySelector(".provider-link");
   check(link?.href === "https://zbiorkom.live/" && !link.closest("button"), "Missing independent source link");
   check(box.querySelector(".on-time")?.offsetWidth, "No live dot");

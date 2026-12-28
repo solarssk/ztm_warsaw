@@ -866,7 +866,7 @@ test("the last trip stays visible with the first running line and destination to
 
 test("tomorrow previews use the same live clock beside today’s last trip", async t => {
   t.mock.method(Date, "now", () => now);
-  const base = {entity:"demo", show_tomorrow:false, limit:2};
+  const base = {entity:"demo", supplemental:true, show_tomorrow:false, limit:2};
   const data = {demo:sensor("101", at(5), "00:08", "tomorrow")};
   const tomorrow = {scheduled:"2026-01-03T23:08Z", estimated:"2026-01-03T23:10Z",
     headsign:"Test B", prediction_source:"zbiorkom.live"};
@@ -886,7 +886,7 @@ test("tomorrow previews use the same live clock beside today’s last trip", asy
 
 test("empty tiles and boards credit the next-day update only when its time is shown", async t => {
   t.mock.method(Date, "now", () => now);
-  const config = {entity:"demo", show_tomorrow:false};
+  const config = {entity:"demo", supplemental:true, show_tomorrow:false};
   const data = {demo:sensor("101", at(1440))};
   const card = await tripCard(t, config, data, [
     {scheduled:at(1440), headsign:"Test A", zbiorkom:{estimated:at(1442)}},
@@ -1784,7 +1784,7 @@ test("line map includes both directions without borrowing a vehicle for the sele
   const data = {...states, "geo_location.removed":undefined, "geo_location.a":marker({attribution:"Data: zbiorkom.live"}), "geo_location.b":marker({"Vehicle number":"2",Direction:"Other"}),
     "geo_location.c":marker({Line:"001"}), "geo_location.d":marker({source:"other"}),
     "geo_location.e":marker({"Position time":at(-2)}), "geo_location.f":{...marker(),state:"unavailable"}};
-  const card = await tripCard(t, {}, data, [{scheduled:at(45), headsign:"Test A"}]);
+  const card = await tripCard(t, {supplemental:true}, data, [{scheduled:at(45), headsign:"Test A"}]);
   card.content.children[0].dispatchEvent(new Event("click"));
   assert.match(card.dialog.text(), /All vehicles on line 000 \(2\)/);
   const toggle = () => card.toggle.dispatchEvent(new Event("click"));
@@ -1841,7 +1841,7 @@ test("details distinguish a GPS outage from an indirect match and a missing trip
   }
   const data = withPosition(at(0));
   data[markerId].attributes["Trip match"] = "schedule";
-  const backup = await tripCard(t, {}, data, [gpsRow]);
+  const backup = await tripCard(t, {supplemental:true}, data, [gpsRow]);
   backup.content.children[0].dispatchEvent(new Event("click"));
   assert.match(backup.dialog.text(), /Trip matched by schedule/);
   assert.equal(backup.dialog.querySelectorAll("a")[0].href, "https://zbiorkom.live/");
@@ -1854,6 +1854,33 @@ const surfaces = [{}, {tile:true, tile_size:"small"}, {tile:true, tile_size:"lar
 const hasMarker = (node, name) => node.all().some(n => n.className === name);
 const tapFirst = card => card.content.children[0].dispatchEvent(new Event("click"));
 
+test("default cards use direct times and pins only, including after a provider change", async t => {
+  t.mock.method(Date, "now", () => now);
+  const direct = {...gpsRow, estimated:at(10 + 4/60), zbiorkom:{estimated:at(14)}};
+  const data = withPosition(at(0));
+  data[markerId].attributes["Trip match"] = "schedule";
+  const legacy = {trip:"legacy", headsign:"Test A", scheduled:at(20),
+    estimated:at(21), prediction_source:"zbiorkom.live"};
+  for (const config of surfaces) {
+    const card = await tripCard(t, config, data, [direct, legacy]);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Scheduled 08:25 On time/);
+    assert.match(card.dialog.text(), /Next departures 08:35/);
+    assert.doesNotMatch(card.dialog.text(), /Vehicle TEST|08:36|All vehicles/);
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
+    assert.equal(card.dialog.querySelectorAll("a").length, 0);
+    card.hass = {...card._hass, states:withPosition(at(0))};
+    assert.match(card.dialog.text(), /Vehicle TEST/);
+    card.hass = {...card._hass, states:data};
+    assert.doesNotMatch(card.dialog.text(), /Vehicle TEST|zbiorkom/);
+    const page = card.pages.get("demo");
+    card.pages.set("demo", {...page, rows:[{...gpsRow, zbiorkom:{estimated:at(15)}}]});
+    card.render();
+    assert.doesNotMatch(card.frame.text() + card.dialog.text(), /08:30|zbiorkom|On time/);
+    assert.equal(hasMarker(card.frame, "on-time"), false);
+  }
+});
+
 test("the list, both tiles and details use one departure time until its page expires", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
@@ -1861,7 +1888,7 @@ test("the list, both tiles and details use one departure time until its page exp
   const second = {trip:"second", scheduled:at(18), headsign:"Test B", estimated:at(18)};
   for (const config of surfaces) {
     stamp = now;
-    const card = await tripCard(t, config, states, [first, second]);
+    const card = await tripCard(t, {...config, supplemental:true}, states, [first, second]);
     const front = card.content.children[0];
     assert.match(front.text(), /Test A/);
     assert.match(front.text(), /08:29/);
@@ -1891,7 +1918,7 @@ test("a fresh update can move an open departure behind a faster trip without swi
   const a = {trip:"a", scheduled:at(10), headsign:"Test A", zbiorkom:{estimated:at(10)}};
   const b = {trip:"b", scheduled:at(12), headsign:"Test B", estimated:at(12), zbiorkom:{estimated:at(20)}};
   for (const config of surfaces) {
-    const card = await tripCard(t, {...config, limit:1}, states, [a, b]);
+    const card = await tripCard(t, {...config, limit:1, supplemental:true}, states, [a, b]);
     assert.ok(hasMarker(card.frame, "on-time"));
     tapFirst(card);
     assert.match(card.dialog.text(), /On time/);
@@ -1909,7 +1936,7 @@ test("a fresh update can move an open departure behind a faster trip without swi
 test("a sensor advancing past a delayed trip cannot remove it before the live clock", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
-  const first = {trip:"176-a", scheduled:at(0), headsign:"Test A", zbiorkom:{estimated:at(65/60)}};
+  const first = {trip:"176-a", scheduled:at(0), headsign:"Test A", estimated:at(65/60)};
   const next = {trip:"176-b", scheduled:at(20), headsign:"Test B"};
   for (const config of surfaces) {
     stamp = now;
@@ -1935,7 +1962,7 @@ test("the walking filter and the live switch apply before limiting supplemental 
     {scheduled:at(-1), headsign:"Delayed", zbiorkom:{estimated:at(6)}},
     {scheduled:at(10), headsign:"Test A", zbiorkom:{estimated:at(4)}},
   ]}]]);
-  const first = options => board(data, ["demo"], 1, now, options, pages).rows[0];
+  const first = options => board(data, ["demo"], 1, now, {supplemental:true, ...options}, pages).rows[0];
   assert.equal(first({}).headsign, "Delayed");
   assert.equal(first({walking:false}).at, Date.parse(at(4)));
   assert.equal(first({realtime:false}).at, Date.parse(at(10)));
@@ -1952,7 +1979,7 @@ test("the same delayed vehicle stays on every surface after the scheduled time",
     const pending = Promise.withResolvers();
     window.loadCardHelpers = () => pending.promise;
     const data = {...withPosition(at(0)), demo:sensor("000", at(1))};
-    const card = await tripCard(t, config, data, [first, next]);
+    const card = await tripCard(t, {...config, supplemental:true}, data, [first, next]);
     tapFirst(card);
     assert.match(card.dialog.text(), /Expected 08:19 Scheduled 08:16/);
     stamp += 61000;
@@ -1984,7 +2011,7 @@ test("a growing delay spans two readings without leaving the list, tiles or dial
   t.mock.method(Date, "now", () => stamp);
   const first = {trip:"bus", scheduled:at(0), headsign:"Test A"};
   const next = {trip:"later", scheduled:at(30), headsign:"Test B"};
-  const rows = seconds => [{...first, zbiorkom:{estimated:at(seconds/60)}}, next];
+  const rows = seconds => [{...first, estimated:at(seconds/60)}, next];
   for (const config of surfaces) {
     stamp = now + 63000;
     const card = await tripCard(t, config, {demo:sensor("314", at(30))}, rows(111));
@@ -2030,7 +2057,7 @@ test("the last delayed trip and its dialog expire together when the page lapses"
     timers.set(fn, ms);
     return fn;
   });
-  const first = {trip:"last", scheduled:at(1), headsign:"Test A", zbiorkom:{estimated:at(1.5)}};
+  const first = {trip:"last", scheduled:at(1), headsign:"Test A", estimated:at(1.5)};
   const card = await tripCard(t, {tile:true}, {demo:sensor("000", at(1))}, [first]);
   tapFirst(card);
   stamp += 61000;
@@ -2054,7 +2081,7 @@ test("a replacement, withdrawn forecast or cancellation cannot prolong an elapse
   const row = {trip:"first", scheduled:at(1), headsign:"Test A", zbiorkom:{estimated:at(4)}};
   for (const change of [{trip:"other"}, {scheduled:at(0)}, {zbiorkom:null}, {zbiorkom:{cancelled:true}}]) {
     stamp = now;
-    const card = await tripCard(t, {}, {demo:sensor("000", at(1))}, [row]);
+    const card = await tripCard(t, {supplemental:true}, {demo:sensor("000", at(1))}, [row]);
     tapFirst(card);
     stamp += 61000;
     card.render();
@@ -2070,7 +2097,7 @@ test("a confirmed cancellation is marked on the list and skipped by tiles and fi
   t.mock.method(Date, "now", () => now);
   const row = {...gpsRow, wheelchair:true, zbiorkom:{cancelled:true}};
   const next = {scheduled:at(15), headsign:"Next"};
-  const board = await tripCard(t, {}, withPosition(at(0)), [row, next]);
+  const board = await tripCard(t, {supplemental:true}, withPosition(at(0)), [row, next]);
   assert.match(board.frame.text(), /Cancelled/);
   assert.equal(hasMarker(board.frame, "gps"), false);
   tapFirst(board);
@@ -2079,7 +2106,7 @@ test("a confirmed cancellation is marked on the list and skipped by tiles and fi
   assert.doesNotMatch(board.dialog.text(), /Vehicle TEST/);
   assert.equal(board.map, undefined);
   for (const config of surfaces) {
-    const card = await tripCard(t, {...config, show_cancelled:!!config.tile}, withPosition(at(0)), [row, next]);
+    const card = await tripCard(t, {...config, supplemental:true, show_cancelled:!!config.tile}, withPosition(at(0)), [row, next]);
     assert.match(card.content.children[0].text(), /Next/);
     assert.doesNotMatch(card.frame.text(), /Cancelled|zbiorkom|08:25/);
   }
@@ -2088,7 +2115,7 @@ test("a confirmed cancellation is marked on the list and skipped by tiles and fi
 test("a fallback GPS fix replaces a direct pin only inside details, even with no forecast", async t => {
   t.mock.method(Date, "now", () => now);
   for (const config of surfaces) {
-    const card = await tripCard(t, config, withPosition(at(0)), [gpsRow]);
+    const card = await tripCard(t, {...config, supplemental:true}, withPosition(at(0)), [gpsRow]);
     assert.ok(hasMarker(card.frame, "gps"));
     const data = withPosition(at(0));
     data[markerId].attributes.attribution = "Data: zbiorkom.live";
@@ -2109,11 +2136,11 @@ test("only displayed later predictions receive a credit, in predicted order", as
   const base = {headsign:"Test A", scheduled:at(10), estimated:at(10)};
   const rows = [base, {headsign:"Test A", scheduled:at(20), zbiorkom:{estimated:at(18)}},
     {...base, scheduled:at(19), estimated:at(19)}];
-  const hidden = await tripCard(t, {detail_count:0}, states, rows);
+  const hidden = await tripCard(t, {detail_count:0, supplemental:true}, states, rows);
   tapFirst(hidden);
   assert.match(hidden.dialog.text(), /On time/);
   assert.doesNotMatch(hidden.dialog.text(), /zbiorkom/);
-  const shown = await tripCard(t, {detail_count:1}, states, rows);
+  const shown = await tripCard(t, {detail_count:1, supplemental:true}, states, rows);
   tapFirst(shown);
   assert.match(shown.dialog.text(), /08:33 -2 min/);
   assert.doesNotMatch(shown.dialog.text(), /08:34/);
@@ -2125,14 +2152,14 @@ test("only displayed later predictions receive a credit, in predicted order", as
 test("invalid detail estimates leave the schedule intact and early trips never count below zero", async t => {
   t.mock.method(Date, "now", () => now);
   const open = async estimated => {
-    const card = await tripCard(t, {}, states, [{...gpsRow, zbiorkom:{estimated}}]);
+    const card = await tripCard(t, {supplemental:true}, states, [{...gpsRow, zbiorkom:{estimated}}]);
     tapFirst(card);
     return card.dialog;
   };
   for (const value of ["bad", at(1450)]) assert.doesNotMatch((await open(value)).text(), /On time|Expected|zbiorkom/);
   const early = await open(at(4));
   assert.match(early.text(), /Expected 08:19/);
-  const gone = await tripCard(t, {}, states, [{...gpsRow, zbiorkom:{estimated:at(-1)}}]);
+  const gone = await tripCard(t, {supplemental:true}, states, [{...gpsRow, zbiorkom:{estimated:at(-1)}}]);
   assert.doesNotMatch(gone.frame.text(), /08:14|08:25|zbiorkom/);
 });
 

@@ -45,7 +45,7 @@ Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte e
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
 
-La liste, les deux formats de tuile et le détail du trajet indiquent la même heure de départ. Si Transitous ne fournit pas d’horaire en temps réel pour un bus ou un tramway, la carte peut utiliser les données de Zbiorkom. En cas de retard, le départ reste affiché après l’heure prévue.
+La liste, les deux formats de tuile et le détail du trajet indiquent la même heure. Par défaut, la carte utilise les horaires de Transitous et les positions GPS de mkuran.pl. Ajoutez `supplemental: true` au YAML de la carte pour afficher les horaires complémentaires et les positions GPS de secours avec un lien vers leur source.
 
 ## 🕘 Détails du départ
 

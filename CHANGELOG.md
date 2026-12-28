@@ -6,6 +6,10 @@
 
 ### Polski
 
+#### 🔄 Zmieniono
+
+- **Widok karty.** Domyślnie widać czasy Transitous i GPS z mkuran.pl. Dodatkowe czasy i zapasowy GPS z podpisem można włączyć przez `supplemental: true` w YAML karty.
+
 #### 🔧 Naprawiono
 
 - **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
@@ -16,6 +20,10 @@
 - **Mapa pojazdów.** Po restarcie integracja usuwa nieużywane wpisy pojazdów także wtedy, gdy korzysta z zapasowego źródła GPS.
 
 ### English
+
+#### 🔄 Changed
+
+- **Card display.** The default view uses Transitous times and primary GPS positions. Add `supplemental: true` to the card YAML to show extra times and backup positions with their source link.
 
 #### 🔧 Fixed
 
