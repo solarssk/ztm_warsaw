@@ -1,0 +1,228 @@
+// A real Sections host and the bundled card, with synthetic local data only.
+await import("/panel.js");
+await globalThis.loadPanel();
+await import("/card.js");
+
+const start = Date.parse("2026-12-30T22:40Z");
+const sensor = "sensor.local_test";
+const pin = "geo_location.local_test";
+const trip = "test-trip";
+let now = start;
+let calls = 0;
+Date.now = () => now;
+const stamp = minutes => new Date(start + minutes * 60000).toISOString();
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+
+// No tile server. Test the real map handoff, lifetime and removal of the requested marker.
+window.loadCardHelpers = async () => ({
+  createCardElement(config) {
+    const map = document.createElement("div");
+    map.dataset.marker = config.entities.join(",");
+    return map;
+  },
+});
+
+function fixture(mode) {
+  const at = stamp(mode === "tomorrow" ? 29 : 10);
+  const state = {offline:"unavailable", empty:"unknown"}[mode] ?? at;
+  const attributes = {
+    "Line, Number":"101", "Stop, Name":"Test", "Stop, ID":"TEST", "Stop, Number":"01",
+    "Upcoming, Headsign":mode === "empty" ? "No service" : "Centrum",
+  };
+  const states = {[sensor]:{state, attributes}};
+  const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
+  return {
+    language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
+    user:{id:"local"}, connection:{}, states,
+    async callWS(message) {
+      check(message.type === "ztm_warsaw/board" && message.entity_id === sensor, "Unexpected request");
+      calls++;
+      return {age:0, rows:mode === "empty" ? [] : [row]};
+    },
+  };
+}
+
+function position() {
+  return {state:"1", attributes:{
+    "Trip ID":trip, "Position time":new Date(now).toISOString(), "Vehicle number":"TEST",
+    Line:"101", source:"ztm_warsaw",
+  }};
+}
+
+let host, card, hass, height;
+
+async function settle() {
+  await host.updateComplete;
+  for (let i = 0; i < 3; i++) await frame();
+}
+
+async function mount({width, size}) {
+  now = start;
+  document.body.style.margin = "0";
+  document.body.style.width = width + "px";
+  host = document.createElement("hui-card");
+  host.layout = "sections";
+  hass = fixture("offline");
+  host.hass = hass;
+  host.config = {type:"custom:ztm-warsaw-card", entities:[sensor], limit:3,
+    ...(size === "board" ? {} : {tile:true, tile_size:size})};
+  document.body.append(host);
+  await settle();
+  card = host.querySelector("ztm-warsaw-card");
+  check(card?.shadowRoot && card.inView, "Card not mounted in Sections");
+  const shell = card.shadowRoot.querySelector("ha-card");
+  height = shell.offsetHeight;
+  check(height > 0 && shell.offsetWidth <= width + 1, "Invalid Sections dimensions");
+}
+
+async function change(mode) {
+  hass = fixture(mode);
+  host.hass = hass;
+  await settle();
+}
+
+function layout(size, label) {
+  const root = card.shadowRoot;
+  const box = root.querySelector(size === "board" ? ".departures" : ".tile-button");
+  const actual = root.querySelector("ha-card").offsetHeight;
+  check(actual === height, label + " changed height " + height + " -> " + actual);
+  check(box?.clientWidth && box.clientHeight && box.scrollWidth <= box.clientWidth + 1 &&
+    box.scrollHeight <= box.clientHeight + 1, label + " overflow");
+  return box;
+}
+
+async function exercise({width, size, dark, largeText}) {
+  const style = document.documentElement.style;
+  style.colorScheme = dark ? "dark" : "light";
+  style.setProperty("--primary-text-color", dark ? "#fff" : "#101010");
+  style.setProperty("--ha-card-background", dark ? "#101010" : "#fff");
+  await mount({width, size});
+  const tile = size !== "board";
+  check(layout(size, "offline").textContent.includes(tile ? "No data" : "Departure data unavailable"), "Offline");
+  await change("empty");
+  const empty = layout(size, "no service");
+  check(empty.textContent.includes(tile ? "No departures" : "That’s all for today"), "No service: " + empty.textContent);
+  await change("tomorrow");
+  const next = layout(size, "tomorrow");
+  check(next.textContent.includes("00:09"), "Missing next-day time: " + next.textContent);
+  if (!tile) check(next.textContent.includes("Tomorrow"), "Missing next-day label");
+  await change("today");
+  const box = layout(size, "recovery");
+  check(!box.querySelector(".gps"), "GPS before the observation");
+  hass = {...hass, states:{...hass.states, [pin]:position()}};
+  host.hass = hass;
+  await settle();
+  const button = tile ? box : box.querySelector("button.ztm-entry");
+  const clock = button.querySelector(tile ? ".tile-time" : ".clock");
+  const direction = button.querySelector(".ztm-direction");
+  if (largeText) {
+    // The card uses px. Increase actual rendered fields instead of just the root em.
+    for (const field of [direction, clock]) {
+      const px = parseFloat(getComputedStyle(field).fontSize);
+      field.style.fontSize = px * 1.25 + "px";
+      check(parseFloat(getComputedStyle(field).fontSize) > px, "Text was not enlarged");
+    }
+  }
+  check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
+  check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
+  check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
+  return height;
+}
+
+async function expire() {
+  const marker = card.shadowRoot.querySelector("[data-marker]");
+  check(marker?.dataset.marker === pin, "Wrong map selection");
+  now += 90000;
+  card.render();
+  await settle();
+  check(!marker.isConnected && !card.map && !card.shadowRoot.querySelector(".gps,[data-marker]"), "Stale marker");
+  check(card.dialog?.textContent.includes("No confirmed GPS"), "Missing GPS expiry notice");
+}
+
+async function remove() {
+  host.remove();
+  await frame();
+  check(!card.isConnected && !document.querySelector("hui-card"), "Retained host");
+}
+
+// Count outstanding card-owned wakeups, including superseded handles.
+function trackTimers() {
+  const schedule = window.setTimeout;
+  const cancel = window.clearTimeout;
+  const active = new Set();
+  window.setTimeout = (fn, delay, ...args) => {
+    const id = schedule(() => {
+      active.delete(id);
+      fn(...args);
+    }, delay);
+    active.add(id);
+    return id;
+  };
+  window.clearTimeout = id => {
+    active.delete(id);
+    cancel(id);
+  };
+  const handles = new Set();
+  return {
+    count() {
+      handles.add(card.timer);
+      handles.add(card.poll);
+      return Array.from(handles).filter(id => active.has(id)).length;
+    },
+    restore() {
+      window.setTimeout = schedule;
+      window.clearTimeout = cancel;
+    },
+  };
+}
+
+async function visibility(shown) {
+  host.style.display = shown ? "" : "none";
+  for (let i = 0; i < 60 && card.inView !== shown; i++) await frame();
+  check(card.inView === shown, "Intersection did not change");
+  await settle();
+}
+
+async function lifecycle() {
+  const timers = trackTimers();
+  calls = 0;
+  let renders = 0;
+  let detachedSyncs = 0;
+  try {
+    for (let cycle = 0; cycle < 5; cycle++) {
+      await mount({width:320, size:"board"});
+      await change("today");
+      const button = card.shadowRoot.querySelector("button.ztm-entry");
+      check(button && timers.count() === 2, "Expected render and poll timers");
+      const before = calls;
+      const render = card.render.bind(card);
+      card.render = () => { renders++; render(); };
+      const count = renders;
+      for (let i = 0; i < 10; i++) {
+        host.hass = {...hass, states:{...hass.states}};
+        await host.updateComplete;
+      }
+      await settle();
+      check(calls === before && renders === count && button.isConnected, "Unchanged data caused work");
+      await visibility(false);
+      check(timers.count() === 0, "Hidden card still ticking");
+      await visibility(true);
+      check(calls === before && timers.count() === 2, "Fresh page not reused");
+      await change("today");  // new connection, same departure
+      check(calls === before + 1 && timers.count() === 2, "Reconnect duplicated or missed an update");
+      const sync = card.sync.bind(card);
+      card.sync = () => { detachedSyncs++; sync(); };
+      await remove();
+      document.dispatchEvent(new Event("visibilitychange"));
+      check(!button.isConnected && timers.count() === 0 && !detachedSyncs, "Retained UI or listener");
+    }
+    check(calls === 10, "Unexpected board request count " + calls);
+    return {cycles:5, calls, unchangedUpdates:50, unchangedRenders:0, detachedSyncs,
+      timersAfterRemoval:timers.count(), mountedHosts:document.querySelectorAll("hui-card").length};
+  } finally {
+    timers.restore();
+  }
+}
+
+window.lab = {exercise, expire, remove, lifecycle};
