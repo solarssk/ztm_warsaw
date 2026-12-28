@@ -152,10 +152,11 @@ class Transport:
                 body.extend(part)
             return bytes(body)
 
-    async def city_notice(self) -> tuple[str, float]:
-        """Return the public maintenance status and the minimum time before retrying."""
+    async def city_notice(self, defer_retry: Callable[[float], None]) -> str:
+        """Report Retry-After before reading a body that can time out or disconnect."""
         async with self.session.get(
             PORTAL, headers=self._no_cache(), allow_redirects=False, auto_decompress=False,
         ) as response:
-            delay = retry_seconds(response.headers.get("Retry-After")) if response.status in (429, 503) else 0
-            return await _notice(response), delay
+            if response.status in (429, 503):
+                defer_retry(retry_seconds(response.headers.get("Retry-After")))
+            return await _notice(response)

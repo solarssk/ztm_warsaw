@@ -861,6 +861,26 @@ async def test_generic_page_or_transport_status_cannot_confirm_maintenance(
     assert notice.status == expected
 
 
+@pytest.mark.parametrize("error", [TimeoutError, aiohttp.ClientPayloadError])
+async def test_city_retry_survives_interrupted_maintenance_html(runtime, portal, error):
+    hass, feed, clock = runtime
+    session, response = portal
+    response.status = 503
+    response.headers = {"Retry-After": "3600"}
+    body = response.content.iter_chunked.return_value
+    body.__aiter__.side_effect = error("synthetic read failure")
+    await feed.city_notice.check(hass)
+    assert feed.city_notice.status == "unknown"
+    body.__aiter__.side_effect = None
+    clock[0] = 3599
+    await feed.city_notice.check(hass)
+    session.get.assert_called_once()
+    clock[0] = 3600
+    await feed.city_notice.check(hass)
+    assert session.get.call_count == 2
+    assert feed.city_notice.status == "maintenance"
+
+
 async def test_city_notice_expires_before_a_long_retry_and_is_rechecked(runtime, portal):
     hass, feed, clock = runtime
     session, response = portal

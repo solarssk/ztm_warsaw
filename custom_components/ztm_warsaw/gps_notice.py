@@ -37,6 +37,10 @@ class CityNotice:
         self.checked_at = None
         self._result = "not_checked"
 
+    def _defer_retry(self, delay: float) -> None:
+        """Respect the portal's deadline independently of the notice lifetime."""
+        self._retry = max(self._retry, monotonic() + delay)
+
     async def check(self, hass: HomeAssistant) -> None:
         """Keep portal errors separate from fleet updates and provider retry timers."""
         if monotonic() < self._retry:
@@ -47,7 +51,6 @@ class CityNotice:
         try:
             async with asyncio.timeout(4):
                 client = await transport(hass)
-                self._result, delay = await client.city_notice()
-                self._retry = max(self._retry, monotonic() + delay)
+                self._result = await client.city_notice(self._defer_retry)
         except (TimeoutError, aiohttp.ClientError):
             return
