@@ -45,7 +45,7 @@ Se Transitous non fornisce una previsione per un autobus o un tram, la scheda in
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
 
-La lista, i riquadri di entrambi i formati e i dettagli della corsa mostrano lo stesso orario. Per impostazione predefinita la scheda usa gli orari di Transitous e le posizioni GPS di mkuran.pl. Aggiungi `supplemental: true` alla configurazione YAML della scheda per visualizzare gli aggiornamenti aggiuntivi e le posizioni GPS di riserva con un link alla fonte.
+Il tabellone e i riquadri di entrambi i formati mostrano gli orari e la puntualità secondo Transitous. Apri i dettagli della corsa per vedere eventuali previsioni aggiuntive, avvisi di cancellazione o posizioni GPS fornite da Zbiorkom in caso di guasto della fonte principale. Accanto ai dati trovi il link alla fonte.
 
 ## 🕘 Dettagli della partenza
 

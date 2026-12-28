@@ -45,7 +45,7 @@ Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi p
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
 
-Lista, oba kafelki i szczegóły pokazują ten sam czas. Karta domyślnie korzysta z czasów Transitous i pozycji GPS z mkuran.pl. Żeby włączyć dodatkowe czasy odjazdów i zapasowe pozycje GPS wraz z podpisem, ustaw `supplemental: true` w konfiguracji YAML karty.
+Tablica i oba kafelki pokazują godziny odjazdów i punktualność według Transitous. Jeśli Zbiorkom podaje dodatkową prognozę, informację o odwołaniu kursu lub zapasową pozycję GPS, zobaczysz ją w szczegółach odjazdu wraz z linkiem do źródła.
 
 ## 🕘 Szczegóły odjazdu
 

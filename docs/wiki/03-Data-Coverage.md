@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous with additional Zbiorkom updates for buses and trams | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous on the board and tiles. Additional Zbiorkom forecasts in bus and tram details | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -37,11 +37,11 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 ## Which time does the card show?
 
-The board, both tiles and trip details use the same live departure time. The calendar and timetable sensors keep the scheduled time. A green dot means a live time differs from the schedule by less than one minute. The card shows the scheduled minute for these trips but uses the exact time to order them and decide when they leave the board.
+The board, both tiles and the calendar use Transitous times. With predictions on, only Transitous estimates and cancellations affect the overview, including the countdown, the order of trips and the walking time filter. A scheduled time alone gives no information about punctuality.
 
-With predictions enabled, an estimate or cancellation from Transitous takes priority. With `supplemental: true`, a Warsaw bus or tram without an update can also use the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs), even with GPS off. A departure scheduled for 14:37 and expected at 14:41 stays on the list after 14:37. The updated time also controls the countdown, sorting and walking filter. A tile skips cancelled trips. If fresh updates run out, the card returns to the timetable.
+Open a Warsaw bus or tram departure to see any extra forecast or cancellation from the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs). This works with GPS off. For example, a tile can show 14:37 while the details show an expected departure at 14:41. A trip delayed only according to Zbiorkom drops off the overview at its scheduled time.
 
-The public stop name and number must match at a single location within 35 metres. A forecast needs one departure with the same line, destination, mode and scheduled instant on both boards. The duty must agree when supplied. If a match is ambiguous, the service fails or the provider reports only a scheduled time, the timetable remains available without a green dot. Without a live update the departure drops off at the scheduled time, even if the vehicle is running late.
+The public stop name and number must match at a single location within 35 metres. A forecast needs one departure with the same line, destination, mode and scheduled instant on both boards. The duty must agree when supplied. If a match is ambiguous, the service fails or the provider reports only a scheduled time, the timetable remains available without a green dot. A green dot means the reported time differs from the schedule by less than a minute. Only the displayed time is rounded. An open dialog follows the exact departure time and can wait up to one minute for a fresh reading if a delay grows.
 
 Rail and metro retain their Transitous predictions. The integration has no vehicle location feed for these services. It omits the missing GPS message in their trip details.
 
@@ -53,7 +53,7 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 - With GPS enabled, one shared request fetches vehicle positions from mkuran.pl. A unique dated trip ID links a vehicle to a departure. When the request fails or the data expires, the integration requests Warsaw vehicle positions and current duty information from Zbiorkom. It switches the entire fleet back on the next successful primary update.
 - The backup reports identify the same bus or tram by mode, fleet number and line. The service day, start time, duty and destination must identify one trip in the loaded timetable. This works even on the last trip or when vehicles start in opposite directions at the same time. A time such as 24:45 belongs to the previous service day.
 - If the reports differ by more than 30 seconds, the destination differs or the trip is ambiguous, a fresh position can still appear on the line map. The trip and distance stay unconfirmed. Position and duty evidence expire after 90 seconds.
-- The board and tiles show a GPS pin only for a direct match from mkuran.pl. When `supplemental: true` is enabled, trip details label backup matches and keep the timetable’s accessibility information. The map pin carries `Trip match: schedule` while the match is valid. Reading a position on the departure card requires permission to read the map entity.
+- The board and tiles show a GPS pin only for a direct match from mkuran.pl. Trip details label backup matches and keep the timetable’s accessibility information. The map pin carries `Trip match: schedule` while the match is valid. Reading a position on the departure card requires permission to read the map entity.
 - During backup operation, cleanup of old map entries requires two distinct snapshots. Each time, the line must have at least one GPS position and the duty report must include every vehicle with a position. A vehicle listed in either report keeps its registration. User customizations are preserved.
 
 ## Security and privacy
@@ -61,8 +61,6 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 Requests go to fixed HTTPS endpoints through Home Assistant. The integration does not follow redirects, forward legacy city credentials or use Home Assistant's home coordinates for stop discovery. The User-Agent identifies the project and version, not the household. Requests for boards use registered sensor metadata; the WebSocket handler checks Home Assistant read permissions for the sensor and any returned GPS entity.
 
 Transitous receives your search text and public stop-area coordinates or identifiers. For missing Warsaw bus and tram forecasts, Zbiorkom receives a small bounding box around the public stop and its provider-specific ID. This can happen even with GPS disabled. Disable predictions on the card to avoid these lookups. The integration shares a live board for one minute and caches the resolved ID for up to a day. GPS requests cover the Warsaw network and exclude your chosen stops and lines. If both position feeds fail, the integration also checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice at most once every ten minutes. The portal and both GPS providers can see the request IP and integration version. The check uses no API key and sends no selections. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
-
-The default card uses Transitous times and mkuran.pl positions only. The optional card setting `supplemental: true` displays additional stop updates and backup vehicle positions with a source link. This is a display setting. It does not change what the shared board or the map entities fetch.
 
 Read the [source credits and terms](https://github.com/solarssk/ztm_warsaw/blob/main/NOTICE.md). Keep [Data: zbiorkom.live](https://zbiorkom.live/) visible beside derived times, map pins and distances in your own views.
 

@@ -6,30 +6,22 @@
 
 ### Polski
 
-#### 🔄 Zmieniono
-
-- **Widok karty.** Domyślnie widać czasy Transitous i GPS z mkuran.pl. Dodatkowe czasy i zapasowy GPS z podpisem można włączyć przez `supplemental: true` w YAML karty.
-
 #### 🔧 Naprawiono
 
 - **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
 - **Kolejne pociągi.** W szczegółach wieczornego kursu znów widać poranne odjazdy w wybranym kierunku.
-- **Opóźnione odjazdy.** Gdy karta otrzyma informację o opóźnieniu, lista, oba kafelki i szczegóły uwzględniają nową godzinę odjazdu. Bez aktualizacji kurs znika o godzinie rozkładowej.
+- **Opóźnione odjazdy.** Otwarte szczegóły pozostają przy wybranym kursie, nawet gdy inny pojazd odjedzie wcześniej.
 - **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
 - **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
 - **Mapa pojazdów.** Po restarcie integracja usuwa nieużywane wpisy pojazdów także wtedy, gdy korzysta z zapasowego źródła GPS.
 
 ### English
 
-#### 🔄 Changed
-
-- **Card display.** The default view uses Transitous times and primary GPS positions. Add `supplemental: true` to the card YAML to show extra times and backup positions with their source link.
-
 #### 🔧 Fixed
 
 - **On time.** When the reported time differs by less than a minute, the card shows a green dot and marks the trip as on time.
 - **Next trains.** Evening trip details can show the next morning’s departures in the selected direction.
-- **Delayed departures.** When the card receives a delay, the list, both tile sizes and trip details use the updated departure time. Without an update, the trip disappears at its scheduled time.
+- **Delayed departures.** Open trip details stay with the selected departure even when another service overtakes it.
 - **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
 - **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
 - **Vehicle map.** After a restart, the integration can clean up unused vehicle entries while the backup GPS feed is active.
