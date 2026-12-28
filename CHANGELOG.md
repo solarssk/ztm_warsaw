@@ -8,6 +8,7 @@
 
 #### 🔧 Naprawiono
 
+- **GPS przed odjazdem.** Gdy znamy przydział na kolejny kurs tej samej linii, na mapie zobaczysz autobus już podczas poprzedniego przejazdu, także w nocy.
 - **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
 - **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
 - **Pinezka GPS.** Lista i oba kafelki znów pokazują pinezkę, gdy znamy aktualną pozycję pojazdu obsługującego dany kurs.
@@ -23,6 +24,7 @@
 
 #### 🔧 Fixed
 
+- **GPS before departure.** When a bus is assigned to another trip on the same line, you can see its location while it finishes the previous trip, even across midnight.
 - **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.
 - **Departure details.** When GPS is unavailable, the card no longer shows the time at the first stop alongside the departure time at your stop.
 - **GPS indicator.** The list and both tile sizes show a pin whenever a fresh vehicle position matches that departure.

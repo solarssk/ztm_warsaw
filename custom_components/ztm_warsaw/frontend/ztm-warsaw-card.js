@@ -1007,7 +1007,9 @@ function mapPin(hass, row, now) {
   if (row.cancelled || !link?.trip || link.trip !== row.trip || !link.entity?.startsWith("geo_location.")) return null;
   const pin = hass.states[link.entity];
   const attrs = pin?.attributes;
-  if (!attrs || pin.state === "unavailable" || attrs["Trip ID"] !== link.trip || attrs.Line !== row.line) return null;
+  if (!attrs || pin.state === "unavailable" || attrs.Line !== row.line) return null;
+  const upcoming = attrs["Upcoming trip IDs"];
+  if (attrs["Trip ID"] !== link.trip && !(Array.isArray(upcoming) && upcoming.includes(link.trip))) return null;
   const seen = Date.parse(attrs["Position time"]);
   return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], backup:backupPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
 }

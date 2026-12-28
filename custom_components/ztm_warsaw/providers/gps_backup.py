@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from copy import replace
 from typing import NamedTuple
 
 from .gps_schedule import Schedule, Timetable, timetable
-from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, _text, parse
+from .gps_wire import (
+    MAX_AGE_SECONDS, Fields, InvalidFeed, Match, Snapshot, _bytes, _envelope, _fields, _text, parse_positions,
+)
 
-POSITIONS = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions"
+POSITIONS = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions,tripUpdates"
+COMBINED_LIMIT = 4 * 1024 * 1024  # positions plus up to six trip updates per vehicle
 DUTIES = "https://api.zbiorkom.live/api6-open/warsaw/positions/20.35,51.85,21.65,52.65?agencies=default"
 DUTY_LIMIT = 3 * 1024 * 1024
 SOURCE = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · Data: zbiorkom.live (https://zbiorkom.live/)"
+MAX_UPCOMING = 5
 MAX_SKEW = 30  # one GPS polling interval
 
 
@@ -62,25 +67,77 @@ def _reports(data: bytes, now: float) -> Reports:
     return result
 
 
+# The combined feed dates a vehicle position and its trip updates to the same observation.
+type Updates = dict[tuple[str, str, int, str], set[tuple[str, str]]]
+
+
+def _index_update(raw: bytes, reports: Reports, runs: Timetable, updates: Updates) -> None:
+    """Accept an explicit first-stop assignment on the vehicle's duty, including 24:xx starts."""
+    update = dict(_fields(raw))
+    descriptor = dict(_fields(_bytes(update, 3)))
+    ident = _text(descriptor, 1)
+    report = reports.get(ident)
+    stamp = update.get(4)
+    if not report or not isinstance(stamp, int) or _text(descriptor, 2) != report.number:
+        return
+    trip = dict(_fields(_bytes(update, 1)))
+    line = _text(trip, 5).upper()
+    if line != report.line or trip.get(4, 0) != 0:
+        return
+    day, start = _text(trip, 3), _text(trip, 2)
+    entry = runs.get((line, day, start, report.duty.lstrip("0") or "0"))
+    if not entry:
+        return
+    stop = dict(_fields(_bytes(update, 2)))
+    if stop.get(1) != 0 or stop.get(5, 0) != 0:
+        return
+    group = updates.setdefault((ident, line, stamp, day), set())
+    if len(group) <= MAX_UPCOMING + 1:
+        group.add((start, entry[0]))
+
+
+def _split(entities: list[bytes], reports: Reports, runs: Timetable) -> tuple[list[bytes], Updates]:
+    """Isolate optional trip updates from positions regardless of their order on the wire."""
+    positions: list[bytes] = []
+    updates: Updates = {}
+    for raw in entities:
+        try:
+            entity = dict(_fields(raw))
+            if 3 not in entity:
+                positions.append(raw)
+            elif not entity.get(2) and 4 not in entity:
+                _index_update(_bytes(entity, 3), reports, runs, updates)
+        except InvalidFeed:
+            continue
+    return positions, updates
+
+
 def _resolve(
-    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: Timetable,
-) -> tuple[str, str | None, int | None]:
+    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: Timetable, updates: Updates,
+) -> Match:
     """Fail closed at a turnaround or on conflicting reports without losing a line pin."""
     line = _text(trip, 5).upper()
-    unmatched: tuple[str, None, None] = line, None, None
+    unmatched: Match = line, None, None, ()
     try:
-        report = reports.get(_text(vehicle, 1))
+        ident = _text(vehicle, 1)
+        report = reports.get(ident)
         if not report or report.line != line or report.number != _text(vehicle, 2):
             return unmatched
         if not report.duty or abs(report.stamp - stamp) > MAX_SKEW or trip.get(4, 0) != 0:
             return unmatched
-        run = line, _text(trip, 3), _text(trip, 2), report.duty.lstrip("0") or "0"
+        day, start = _text(trip, 3), _text(trip, 2)
     except InvalidFeed:
         return unmatched
-    entry = runs.get(run)
-    if not entry or entry[1] != report.destination:
+    if not re.fullmatch(r"[0-4]\d:[0-5]\d:[0-5]\d", start):
         return unmatched
-    return line, entry[0], report.stamp
+    entry = runs.get((line, day, start, report.duty.lstrip("0") or "0"))
+    current = entry[0] if entry and entry[1] == report.destination else None
+    later = updates.get((ident, line, stamp, day), set())
+    # At most the current trip and five following runs belong to one observation.
+    upcoming = tuple(key for time, key in sorted(later) if time > start)
+    if len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
+        upcoming = ()
+    return line, current, report.stamp if current or upcoming else None, upcoming
 
 
 def _inventory(
@@ -108,10 +165,13 @@ def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float,
         reports = {}
     runs = timetable(schedule)
 
-    def resolve(trip: Fields, vehicle: Fields, stamp: int) -> tuple[str, str | None, int | None]:
-        """Resolve only against the two reports of this poll."""
-        return _resolve(trip, vehicle, stamp, reports, runs)
+    timestamp, entities = _envelope(data, now, COMBINED_LIMIT, 32000)
+    positions, updates = _split(entities, reports, runs)
 
-    snapshot = parse(data, lines, now, resolve, SOURCE)
+    def resolve(trip: Fields, vehicle: Fields, stamp: int) -> Match:
+        """Resolve only against the two reports of this poll."""
+        return _resolve(trip, vehicle, stamp, reports, runs, updates)
+
+    snapshot = parse_positions(timestamp, positions, lines, now, resolve, SOURCE)
     verified, members = _inventory(snapshot, reports, lines)
     return replace(snapshot, assignment_error=problem, verified_lines=verified, reported_members=members)

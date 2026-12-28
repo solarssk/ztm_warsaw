@@ -397,12 +397,15 @@ class LineVehicles:
 
     def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
         """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
+        details: dict[str, Any] = {}
         if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id):
-            details = {"Trip ID": vehicle.trip_id}
-            if vehicle.assignment_time is not None:
-                details["Trip match"] = "schedule"
-            return details
-        return {}
+            details["Trip ID"] = vehicle.trip_id
+        upcoming = [key for key in vehicle.upcoming_trips if self._feed.find(self._line, key)]
+        if upcoming:
+            details["Upcoming trip IDs"] = upcoming
+        if details and vehicle.assignment_time is not None:
+            details["Trip match"] = "schedule"
+        return details
 
     @callback
     def _update(self) -> None:

@@ -18,7 +18,8 @@ from .vehicles import GPS_ATTRIBUTION, Vehicle
 MAX_BYTES = 1_048_576
 MAX_AGE_SECONDS = 90
 type Fields = dict[int, bytes | int]
-type Resolver = Callable[[Fields, Fields, int], tuple[str, str | None, int | None]]
+type Match = tuple[str, str | None, int | None, tuple[str, ...]]
+type Resolver = Callable[[Fields, Fields, int], Match]
 
 
 class InvalidFeed(ValueError):
@@ -147,11 +148,12 @@ def _position(raw: bytes, now: float, attribution: str, resolve: Resolver | None
     if access not in (0, 1, 2, 3):
         raise InvalidFeed
     evidence = None
+    upcoming: tuple[str, ...] = ()
     if resolve is None:
         line, trip = _assignment(journey)
     else:
-        line, trip, evidence = resolve(journey, descriptor, stamp)
-    return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution, evidence)
+        line, trip, evidence, upcoming = resolve(journey, descriptor, stamp)
+    return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution, evidence, upcoming)
 
 
 @dataclass(frozen=True)
@@ -198,11 +200,16 @@ def _envelope(data: bytes, now: float, limit: int = MAX_BYTES, count: int = 1000
     return timestamp, entities
 
 
-def parse(
-    data: bytes, lines: set[str], now: float, resolve: Resolver | None = None, source: str = GPS_ATTRIBUTION,
-) -> Snapshot:
-    """Decode in an executor. A malformed response must never look like an empty fleet."""
+def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
+    """Keep the original size and entity bounds for the primary positions-only feed."""
     timestamp, entities = _envelope(data, now)
+    return parse_positions(timestamp, entities, lines, now, None, GPS_ATTRIBUTION)
+
+
+def parse_positions(
+    timestamp: int, entities: list[bytes], lines: set[str], now: float, resolve: Resolver | None, source: str,
+) -> Snapshot:
+    """Count only position entities so trip updates cannot certify a fleet snapshot."""
     attribution = f"{source} · {datetime.fromtimestamp(timestamp, UTC).isoformat()} · HA {datetime.fromtimestamp(int(now), UTC).isoformat()}"
     usable = 0
     expired: list[int] = []

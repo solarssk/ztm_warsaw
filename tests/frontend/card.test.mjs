@@ -2040,6 +2040,22 @@ test("switching GPS feeds keeps the pin on every surface and the credit inside d
   }
 });
 
+test("an upcoming assignment shows the same pin until the vehicle is reassigned", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const config of surfaces) {
+    const data = withPosition(at(0), "current");
+    data[markerId].attributes["Upcoming trip IDs"] = ["example"];
+    data[markerId].attributes["Trip match"] = "schedule";
+    const card = await tripCard(t, config, data, [{...gpsRow, trip:"example"}]);
+    assert.ok(hasMarker(card.frame, "gps"));
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Vehicle TEST/);
+    card.hass = {...card._hass, states:withPosition(at(0), "current")};
+    assert.equal(hasMarker(card.frame, "gps"), false);
+    assert.doesNotMatch(card.dialog.text(), /Vehicle TEST/);
+  }
+});
+
 test("the GPS indicator needs a fresh position for this departure, even with a busy line map", async t => {
   t.mock.method(Date, "now", () => now);
   const position = withPosition(at(0));

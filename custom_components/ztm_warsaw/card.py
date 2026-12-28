@@ -73,7 +73,11 @@ def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure
     if not pin or not connection.user.permissions.check_entity(pin, POLICY_READ):
         return {}
     state = hass.states.get(pin)
-    if not state or state.attributes.get("Trip ID") != departure.trip_id:
+    if not state:
+        return {}
+    attrs = state.attributes
+    upcoming = attrs.get("Upcoming trip IDs")
+    if attrs.get("Trip ID") != departure.trip_id and not (isinstance(upcoming, (list, tuple)) and departure.trip_id in upcoming):
         return {}
     result: dict[str, Any] = {"gps": {"entity": pin, "trip": departure.trip_id}}
     if vehicle.wheelchair and vehicle.assignment_time is None:

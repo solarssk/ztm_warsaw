@@ -19,6 +19,87 @@ from custom_components.ztm_warsaw.providers.gps_schedule import parse_primary
 from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _fleet, _header, _report
 
 
+NIGHT = "20261223_23:55_pl-Warszawa_2026-12-23:N64:PcS:135:2355"
+AFTER_MIDNIGHT = NIGHT.replace("23:55", "24:55").replace("2355", "2455")
+
+
+def _next_run(*, start=b"24:55:00", stamp=STAMP, day=b"20261223", line=b"n64", vehicle=b"3:TEST",
+              number=b"TEST", relation=0, sequence=0, stop_status=0):
+    """Describe a later run in a combined GTFS-RT report, separate from the GPS observation."""
+    trip = _field(1, b"later") + _field(2, start) + _field(3, day) + _field(4, relation) + _field(5, line)
+    descriptor = _field(1, vehicle) + _field(2, number)
+    stop = _field(1, sequence) + _field(5, stop_status)
+    update = _field(1, trip) + _field(2, stop) + _field(3, descriptor) + _field(4, stamp)
+    return _field(2, _field(3, update))
+
+
+def test_night_assignment_across_midnight_and_turnaround(runtime):
+    hass, feed, clock = runtime
+    data = _header() + _next_run() + _assignment(line=b"n64", start=b"23:36:00")
+    data += _next_run(start=b"23:55:00") + _next_run()
+    fleet = _fleet(_report(routeName="N64", brigade="135", headsign="Depot", stamp=STAMP - 10))
+    schedule = {(NIGHT, "Centre"), (AFTER_MIDNIGHT, "Terminus")}
+    snapshot = parse_backup(data, fleet, {"N64"}, STAMP, schedule)
+    assert snapshot.received == snapshot.usable == 1
+    (bus,) = snapshot.positions
+    assert bus.trip_id is None
+    assert bus.upcoming_trips == (NIGHT, AFTER_MIDNIGHT)
+    feed._accept(snapshot, {"N64"}, backup=True)
+    assert feed.diagnostics("N64")["matched_on_line"] == 1
+    pins = geo_location.LineVehicles(hass, "N64", feed, MagicMock())
+    pins._update()
+    pin = pins._pins["TEST"]
+    assert "Trip ID" not in pin.extra_state_attributes
+    assert pin.extra_state_attributes["Upcoming trip IDs"] == [NIGHT, AFTER_MIDNIGHT]
+    assert pin.extra_state_attributes["Trip match"] == "schedule"
+    assert feed.find("N64", NIGHT).number == feed.find("N64", AFTER_MIDNIGHT).number == "TEST"
+    feed._positions = (bus, replace(bus, number="OTHER"))
+    assert feed.find("N64", NIGHT) is None
+    feed._positions = (bus,)
+    clock[0] = 80
+    pins._update()
+    assert feed.find("N64", NIGHT) is None
+    assert "Upcoming trip IDs" not in pin.extra_state_attributes
+    assert "Trip match" not in pin.extra_state_attributes
+
+
+def test_withdrawn_assignment_never_replaces_the_current_trip(runtime):
+    _, feed, _ = runtime
+    data = _header() + _assignment(line=b"n64", start=b"23:55:00")
+    fleet = _fleet(_report(routeName="N64", brigade="135"))
+    schedule = {(NIGHT, "Centre"), (AFTER_MIDNIGHT, "Terminus")}
+    for update in (_next_run(), b""):
+        snapshot = parse_backup(data + update, fleet, {"N64"}, STAMP, schedule)
+        feed._accept(snapshot, {"N64"}, backup=True)
+        assert feed.find("N64", NIGHT).trip_id == NIGHT
+        assert (feed.find("N64", AFTER_MIDNIGHT) is not None) == bool(update)
+
+
+@pytest.mark.parametrize("change", [
+    {"number": b"OTHER"}, {"vehicle": b"3:OTHER"}, {"day": b"20261224"}, {"stamp": STAMP - 1},
+    {"line": b"n65"}, {"relation": 3}, {"sequence": 1}, {"stop_status": 1}, {"start": b"00:55:00"},
+])
+def test_unconfirmed_future_trip_keeps_only_the_position(change):
+    data = _header() + _assignment(line=b"n64", start=b"23:36:00") + _next_run(**change)
+    data += _field(2, _field(3, b"bad"))
+    fleet = _fleet(_report(routeName="N64", brigade="135"))
+    snapshot = parse_backup(data, fleet, {"N64"}, STAMP, {(AFTER_MIDNIGHT, "Centre")})
+    (bus,) = snapshot.positions
+    assert not bus.upcoming_trips and bus.assignment_time is None
+
+
+@pytest.mark.parametrize("start", [b"broken", b"25:10:00", b"23:36:00"])
+def test_invalid_or_excessive_assignments_do_not_create_trips(start):
+    data = _header() + _assignment(line=b"n64", start=start)
+    fleet = _fleet(_report(routeName="N64", brigade="135"))
+    schedule = set()
+    for minute in range(8):
+        schedule.add((f"20261223_24:0{minute}_pl-Warszawa_2026-12-23:N64:PcS:135:240{minute}", "Centre"))
+        data += _next_run(start=f"24:0{minute}:00".encode())
+    (bus,) = parse_backup(data, fleet, {"N64"}, STAMP, schedule).positions
+    assert bus.upcoming_trips == ()
+
+
 def test_night_trip_preserves_service_date_and_exact_duty(runtime):
     _, feed, _ = runtime
     raw = _header() + _event(line=b"N64", start=b"2455", duty=b"132")
@@ -834,7 +915,7 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     download = AsyncMock(side_effect=[expired, positions, updates, expired, positions, updates, positions, updates, primary])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
-    assert [call.args[1:] for call in download.await_args_list] == [(), (POSITIONS,), (DUTIES, gps.DUTY_LIMIT)]
+    assert [call.args[1:] for call in download.await_args_list] == [(), (POSITIONS, gps.COMBINED_LIMIT), (DUTIES, gps.DUTY_LIMIT)]
     assert not feed.failed
     assert feed.has_polled("151")
     assert not feed.outage("151")
