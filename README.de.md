@@ -45,7 +45,7 @@ Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die 
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
 
-Die Abfahrtstafel und beide Kacheln zeigen Abfahrtszeiten und Pünktlichkeit laut Transitous. Öffne eine Fahrt, um zusätzliche Prognosen, Ausfälle oder ersatzweise bereitgestellte GPS-Positionen von Zbiorkom zu sehen. Der Link zur Quelle steht direkt bei den Angaben.
+Die Liste, beide Kachelgrößen und die Fahrtdetails zeigen dieselbe Abfahrtszeit. Fehlt bei Transitous die Echtzeit für einen Bus oder eine Straßenbahn, kann die Karte eine Meldung von Zbiorkom nutzen. Verspätete Fahrten bleiben auch nach der planmäßigen Abfahrt sichtbar.
 
 ## 🕘 Abfahrtsdetails
 

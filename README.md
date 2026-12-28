@@ -45,7 +45,7 @@ When Transitous lacks a bus or tram forecast, a card with predictions enabled se
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.
 
-The board and both tiles use Transitous for departure times and punctuality. Open a trip to see any additional forecast, cancellation or backup GPS position from Zbiorkom, with a link to the source.
+The list, both tile sizes and trip details show the same departure time. When Transitous has no live time for a bus or tram, the card can use an update from Zbiorkom. A delayed trip stays visible past its scheduled departure.
 
 ## 🕘 Trip details
 

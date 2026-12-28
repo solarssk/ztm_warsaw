@@ -377,11 +377,20 @@ function predictionRow(entity, attrs, raw) {
   const planned = Date.parse(dep.scheduled);
   const live = !dep.cancelled && dep.estimated != null;
   const at = live ? Date.parse(dep.estimated) : planned;
-  return { entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? raw, gps:dep.gps, outage:dep.gps_unavailable === true,
-    supplement:dep.zbiorkom,
+  return applyUpdate({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? raw, gps:dep.gps, outage:dep.gps_unavailable === true,
     maintenance:dep.city_maintenance === true, accessible:dep.wheelchair === true,
     cancelled: dep.cancelled, headsign: dep.headsign,
-    line: String(attrs["Line, Number"]) };
+    line: String(attrs["Line, Number"]) }, dep.zbiorkom);
+}
+
+// Resolve once, before filtering or sorting. Keep the original boarding event
+// for identity and prefer a direct Transitous estimate or cancellation.
+function applyUpdate(row, update) {
+  if (!update || row.live || row.cancelled) return row;
+  if (update.cancelled === true) return {...row, cancelled:true, zbiorkom:true};
+  const at = Date.parse(update.estimated);
+  if (!Number.isFinite(at) || Math.abs(at - row.planned) >= 86400000) return row;
+  return {...row, at, live:true, zbiorkom:true};
 }
 
 function predictedRows(entity, attrs, departures, options, now) {
@@ -740,7 +749,35 @@ const styles = `
       .large .tile-meta { font-size:12px; }
       .large .tile-meta .early, .large .tile-meta .late { font-size:11px; }
     }
-    ha-card .card-content { padding:4px 16px; }
+    ha-card .card-content { padding:4px 16px; position:relative; }
+    /* One independent link inside the existing top line, outside the trip buttons. */
+    .card-content > .provider-link {
+      position:absolute; z-index:1; inset-block-start:3px; inset-inline-start:16px;
+      white-space:nowrap; font-size:11px; line-height:17px; text-decoration:none;
+    }
+    .card-content > .provider-link:is(:hover,:focus-visible) { text-decoration:underline; }
+    .card-content > h2:has(+ .provider-link) { padding-inline-end:112px; }
+    .card-content > h2 + .provider-link { inset-inline:auto 16px; inset-block-start:16px; }
+    .card-content:not(.tile) > .provider-link:first-child + .departures > :first-child {
+      padding-block-start:13px; box-sizing:border-box;
+    }
+    .tile > .provider-link { inset-inline-start:8px; inset-block-start:2px; font-size:10px; }
+    .tile.tall > .provider-link { inset-inline:auto 12px; inset-block-start:5px; font-size:11px; }
+    .tile.tall .tile-origin { padding-block-start:14px; }
+    .tile > .provider-link + .departures .tile-button:not(.large) {
+      grid-template-rows:17px minmax(0,1fr); padding:2px 8px 4px; column-gap:5px;
+    }
+    .tile > .provider-link + .departures .tile-button:not(.large) .ztm-line {
+      grid-area:2/1; padding:2px 4px; min-width:1.6em;
+    }
+    .tile > .provider-link + .departures .tile-button:not(.large) .tile-heading { grid-area:2/2; }
+    .tile > .provider-link + .departures .tile-button:not(.large) .tile-time { grid-area:2/3; }
+    .tile > .provider-link + .departures .tile-button:not(.large) .tile-meta {
+      grid-area:1/1/2/4; justify-self:end; max-width:calc(100% - 92px); font-size:11px; gap:3px;
+    }
+    .tile > .provider-link + .departures .tile-button:not(.large) .tile-meta small {
+      display:inline; font-size:10px; padding-inline:2px;
+    }
     .ztm-entry {
       display:flex; gap:12px; align-items:center; width:100%;
       padding:11px 0; min-height:48px; border:0; background:transparent;
@@ -1060,17 +1097,6 @@ function detailTiming(row, now, language, t, config) {
   return panel;
 }
 
-// Apply the supplement only after selecting the original boarding event. A delay
-// must never reorder the dashboard, change its walking filter or replace the trip.
-function detailDeparture(row) {
-  const update = row.supplement;
-  if (!update || row.live || row.cancelled) return row;
-  if (update.cancelled === true) return {...row, cancelled:true, zbiorkom:true};
-  const at = Date.parse(update.estimated);
-  if (!Number.isFinite(at) || Math.abs(at - row.planned) >= 86400000) return row;
-  return {...row, at, live:true, zbiorkom:true};
-}
-
 function sameDeparture(candidate, original) {
   return candidate?.entity === original.entity && candidate.trip === original.trip &&
     candidate.headsign === original.headsign && (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
@@ -1081,7 +1107,6 @@ function followingDepartures(row, rows, config, now) {
   if (!Number.isInteger(count) || count < 1 || count > 5) return [];
   return rows.filter(next => next.entity === row.entity &&
       (!config.detail_direction || next.headsign === row.headsign))
-    .map(detailDeparture)
     .filter(next => !next.cancelled && next.at > row.at && next.at >= now &&
       (config.show_tomorrow || localDate(next.at) === localDate(now)))
     .sort((a, b) => a.at - b.at).slice(0, count);
@@ -1505,12 +1530,18 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   // Lovelace assigns the public layout property before it connects the card.
-  #applyLayout() {
+  #applyLayout(credited) {
+    const links = [];
+    if (credited) {
+      this.credit ??= sourceLink(this._hass.language);
+      setText(this.credit, sourceLabel(this._hass.language));
+      links.push(this.credit);
+    }
     const { compact, fixed_height: fixed, entities, limit, title } = this.config;
     if (this.config.tile) {
-      this.frame.className = "card-content tile";
+      this.frame.className = credited && tileRows(this.config) === 2 ? "card-content tile tall" : "card-content tile";
       this.content.className = "departures";
-      reconcile(this.frame, [this.content]);
+      reconcile(this.frame, [...links, this.content]);
       return;
     }
     const frame = compact ? "card-content compact" : "card-content";
@@ -1523,7 +1554,7 @@ class ZtmWarsawCard extends HTMLElement {
       this.content.style.setProperty("--ztm-slots", slots);
     }
     if (title) setText(this.heading, title);
-    reconcile(this.frame, [title && this.heading, this.content].filter(Boolean));
+    reconcile(this.frame, [title && this.heading, ...links, this.content].filter(Boolean));
   }
 
   render() {
@@ -1542,10 +1573,11 @@ class ZtmWarsawCard extends HTMLElement {
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
+    this.preview = undefined;
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
-    this.#applyLayout();
+    this.#applyLayout(this.preview?.zbiorkom || Array.from(this.views.values()).some(view => view.row?.zbiorkom));
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1553,7 +1585,8 @@ class ZtmWarsawCard extends HTMLElement {
     this.refreshTrip(now, t);
     const expiry = Array.from(this.views.values(), view =>
       view.row && mapPin(this._hass, view.row, now)?.seen + 90000).filter(Number.isFinite);
-    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
+    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, visible[0]?.at ?? Infinity,
+      this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
@@ -1648,6 +1681,7 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   endOfDay(next, message, occupied) {
+    this.preview = next;
     if (!this.finished) {
       this.finished = element("div", "day-end");
       this.moon = element("ha-icon", "");
@@ -1728,19 +1762,11 @@ class ZtmWarsawCard extends HTMLElement {
   selectedDeparture(now) {
     const {view, row} = this.selected;
     if (sameDeparture(view.row, row) && view.row.at >= now && Array.from(this.views.values()).includes(view)) {
-      return detailDeparture(view.row);
+      return view.row;
     }
-    // The board may have advanced. Only a fresh delay for the same boarding
-    // event can keep its dialog open. Never reuse a previous page's forecast.
-    const page = this.pages.get(row.entity);
-    if (!page || page.expires <= now) return;
-    const attrs = this._hass.states[row.entity].attributes;
-    for (const raw of page.rows) {
-      const candidate = predictionRow(row.entity, attrs, raw);
-      if (!sameDeparture(candidate, row)) continue;
-      const detail = detailDeparture(candidate);
-      if (detail.zbiorkom && detail.at > detail.planned && detail.at >= now) return detail;
-    }
+    // A faster service can overtake a delayed one on a single-row tile.
+    return this.detailRows.find(item => item.zbiorkom && item.at > item.planned &&
+      item.at >= now && sameDeparture(item, row));
   }
 
   refreshTrip(now, t) {
@@ -1854,6 +1880,7 @@ class ZtmWarsawCard extends HTMLElement {
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
+        if (state.time) this.preview = next;
         emptyTile(state, view, attrs, this.config, large);
       }
       return [button];

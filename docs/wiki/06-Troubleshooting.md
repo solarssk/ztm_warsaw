@@ -12,7 +12,7 @@
 | A train is missing | Select the railway station. Check for a separate WKD entry and service today or tomorrow. |
 | The card is missing, blank or still has the old layout | Restart Home Assistant, remove older standalone copies from dashboard resources and reload the dashboard. Check that the selected sensors are available. |
 | Fewer rows than expected | Check the destination, walking time, day and cancellation filters. The row count is a maximum. |
-| Different times on the tile and in trip details | The tile follows Transitous. Open the departure to check for an extra prediction or cancellation from Zbiorkom. A scheduled time without a green dot does not confirm punctuality. |
+| A delayed departure disappeared | Check **Predictions**, the walking time and the last update. A live time applies to the list, both tile sizes and the details. A cancelled trip drops off the tile. When live data expires, the card uses the timetable. |
 | No prediction | Check **Predictions** and tile **Punctuality**. If the Transitous board request fails, the board shows a warning and the tile keeps the scheduled time. If only the Zbiorkom stop lookup fails, the card keeps the Transitous times without a warning. A plain time alone cannot confirm punctuality. [Stop forecasts](03-Data-Coverage.md) work independently of GPS. A vehicle location on its own cannot predict an arrival. |
 | My reminder fired early | The calendar follows the [scheduled time](04-Concepts.md), even during delays. |
 | A tile opens another view | Clear the navigation path under **Appearance** to open trip details. |

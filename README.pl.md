@@ -45,7 +45,7 @@ Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi p
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
 
-Tablica i oba kafelki pokazują godziny odjazdów i punktualność według Transitous. Jeśli Zbiorkom podaje dodatkową prognozę, informację o odwołaniu kursu lub zapasową pozycję GPS, zobaczysz ją w szczegółach odjazdu wraz z linkiem do źródła.
+Lista, oba kafelki i szczegóły kursu pokazują ten sam czas odjazdu. Gdy Transitous nie podaje aktualnego czasu odjazdu autobusu lub tramwaju, karta może uzupełnić go danymi ze Zbiorkomu. Opóźniony kurs pozostaje widoczny po godzinie rozkładowej.
 
 ## 🕘 Szczegóły odjazdu
 

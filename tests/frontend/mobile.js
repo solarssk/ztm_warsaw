@@ -32,7 +32,7 @@ function fixture(mode) {
   };
   const states = {[sensor]:{state, attributes}};
   const row = {trip, headsign:"Centrum", scheduled:at, gps:{entity:pin, trip}};
-  if (mode === "today") row.zbiorkom = {estimated:at, cancelled:false};
+  if (mode === "live") row.zbiorkom = {estimated:at, cancelled:false};
   return {
     language:"en", locale:{language:"en"}, localize:key=>key, config:{state:"RUNNING"}, entities:{},
     user:{id:"local"}, connection:{}, states,
@@ -131,9 +131,39 @@ async function exercise({width, size, dark, largeText}) {
   check(layout(size, "late GPS").querySelector(".gps")?.offsetWidth, "No GPS after observation");
   check(button.offsetHeight >= 44 && direction.offsetWidth && clock.offsetWidth, "Missing tap target or content");
   check(clock.scrollWidth <= clock.clientWidth + 1, "Time clipped");
-  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Supplement leaked into the overview");
+  check(!card.shadowRoot.querySelector(".provider-link,.on-time"), "Missing live data looked confirmed");
   check(box.textContent.includes("23:50"), "Scheduled time missing");
   return height;
+}
+
+async function live({size, largeText}) {
+  await change("live");
+  hass = {...hass, states:{...hass.states, [pin]:position()}};
+  host.hass = hass;
+  await settle();
+  const box = layout(size, "live");
+  const link = card.frame.querySelector(".provider-link");
+  check(link?.href === "https://zbiorkom.live/" && !link.closest("button"), "Missing independent source link");
+  check(box.querySelector(".on-time")?.offsetWidth, "No live dot");
+  const page = card.pages.get(sensor);
+  const updated = {...page.rows[0], scheduled:stamp(-1), zbiorkom:{estimated:stamp(0.5)}};
+  card.pages.set(sensor, {...page, rows:[updated]});
+  card.render();
+  await settle();
+  const clock = box.querySelector(size === "board" ? ".clock" : ".tile-time");
+  if (largeText) clock.style.fontSize = parseFloat(getComputedStyle(clock).fontSize) * 1.25 + "px";
+  check(layout(size, "delay").querySelector(".late")?.offsetWidth, "Delayed trip dropped or hidden");
+  const bounds = link.getBoundingClientRect();
+  check(bounds.width > 0 && bounds.height > 0 && bounds.left >= 0 &&
+    bounds.right <= card.frame.getBoundingClientRect().right + 1, "Source outside the card");
+  for (const field of box.querySelectorAll(".ztm-line,.late,.tile-time,.clock,.ztm-direction,.origin-name")) {
+    const rect = field.getBoundingClientRect();
+    check(rect.right <= bounds.left || rect.left >= bounds.right ||
+      rect.top >= bounds.bottom || rect.bottom <= bounds.top, "Source overlaps " + field.className);
+  }
+  card.pages.set(sensor, page);
+  card.render();
+  await settle();
 }
 
 async function expire() {
@@ -143,7 +173,8 @@ async function expire() {
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(!card.frame.querySelector(".gps,.provider-link"), "Backup position leaked into the overview");
+  check(!card.frame.querySelector(".gps") && card.frame.querySelectorAll(".provider-link").length === 1,
+    "Backup GPS changed the forecast credit");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
   const source = card.dialog.querySelector(".provider-link");
@@ -290,4 +321,4 @@ async function lifecycle() {
   }
 }
 
-window.lab = {exercise, expire, remove, lifecycle};
+window.lab = {exercise, live, expire, remove, lifecycle};
