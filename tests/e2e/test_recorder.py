@@ -19,7 +19,8 @@ async def test_identical_board_updates_leave_recorder_history_unchanged(recorder
         return [(s.state, s.last_updated) for s in rows[ident]]
 
     original = await history()
-    assert original and hass.states.get(ident).state in {state for state, _ in original}
+    assert original
+    assert hass.states.get(ident).state in {state for state, _ in original}
     assert coordinator.data.departures
     for _ in range(10):
         coordinator.async_set_updated_data(coordinator.data)
