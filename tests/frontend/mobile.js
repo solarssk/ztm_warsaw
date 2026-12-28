@@ -146,35 +146,63 @@ async function remove() {
   check(!card.isConnected && !document.querySelector("hui-card"), "Retained host");
 }
 
-// Count outstanding card-owned wakeups, including superseded handles.
+// Capture each assignment before a later render can overwrite the handle.
 function trackTimers() {
+  const prototype = customElements.get("ztm-warsaw-card").prototype;
+  const fields = ["timer", "poll"];
+  const active = new Set();
+  for (const field of fields) {
+    check(!(field in prototype), "Unexpected timer descriptor");
+    const values = new WeakMap();
+    Object.defineProperty(prototype, field, {
+      configurable:true,
+      get() { return values.get(this); },
+      set(id) {
+        values.set(this, id);
+        if (id != null) active.add(id);
+      },
+    });
+  }
   const schedule = window.setTimeout;
   const cancel = window.clearTimeout;
-  const active = new Set();
   window.setTimeout = (fn, delay, ...args) => {
     const id = schedule(() => {
       active.delete(id);
       fn(...args);
     }, delay);
-    active.add(id);
     return id;
   };
   window.clearTimeout = id => {
     active.delete(id);
     cancel(id);
   };
-  const handles = new Set();
   return {
-    count() {
-      handles.add(card.timer);
-      handles.add(card.poll);
-      return Array.from(handles).filter(id => active.has(id)).length;
-    },
+    count: () => active.size,
     restore() {
+      for (const field of fields) Reflect.deleteProperty(prototype, field);
       window.setTimeout = schedule;
       window.clearTimeout = cancel;
     },
   };
+}
+
+function checkSupersededHandle(timers) {
+  const probe = document.createElement("ztm-warsaw-card");
+  const wake = () => probe.render();
+  const first = setTimeout(wake, 60000);
+  probe.timer = first;
+  probe.timer = setTimeout(wake, 60000);
+  probe.poll = setTimeout(wake, 60000);
+  try {
+    check(timers.count() === 3, "Missed a superseded timer");
+    probe.stop();
+    check(timers.count() === 1, "Lost the leaked timer on stop");
+  } finally {
+    clearTimeout(first);
+    clearTimeout(probe.timer);
+    clearTimeout(probe.poll);
+  }
+  check(timers.count() === 0, "Probe cleanup failed");
 }
 
 async function visibility(shown) {
@@ -190,6 +218,7 @@ async function lifecycle() {
   let renders = 0;
   let detachedSyncs = 0;
   try {
+    checkSupersededHandle(timers);
     for (let cycle = 0; cycle < 5; cycle++) {
       await mount({width:320, size:"board"});
       await change("today");
