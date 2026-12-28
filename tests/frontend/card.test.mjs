@@ -1806,6 +1806,31 @@ test("line map includes both directions without borrowing a vehicle for the sele
   assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 0);
 });
 
+test("a default fleet map keeps primary vehicles when another vehicle switches sources", async t => {
+  t.mock.method(Date, "now", () => now);
+  const maps = [];
+  window.loadCardHelpers = async () => ({createCardElement:config => {
+    maps.push(config.entities);
+    return document.createElement("hui-map-card");
+  }});
+  t.after(() => { delete window.loadCardHelpers; });
+  const primary = withPosition(at(0))[markerId];
+  primary.attributes.source = "ztm_warsaw";
+  const other = {state:"1", attributes:{...primary.attributes, "Vehicle number":"SECOND", "Trip ID":"other"}};
+  const data = {...states, [markerId]:primary, "geo_location.other":other};
+  const card = await tripCard(t, {}, data, [{scheduled:at(10), headsign:"Test A"}]);
+  tapFirst(card);
+  card.toggle.dispatchEvent(new Event("click"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(maps.at(-1).toSorted(), ["geo_location.other",markerId]);
+  const backup = {state:"1", attributes:{...other.attributes, "Trip match":"schedule"}};
+  card.hass = {...card._hass, states:{...data, "geo_location.other":backup}};
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(maps.at(-1), [markerId]);
+  assert.equal(card.dialog.querySelectorAll("a").length, 0);
+  assert.doesNotMatch(card.dialog.text(), /zbiorkom/);
+});
+
 test("only a GPS outage with a confirmed city notice shows municipal maintenance", async t => {
   t.mock.method(Date, "now", () => now);
   const row = {scheduled:at(10), headsign:"Test A", city_maintenance:true};
@@ -1859,6 +1884,7 @@ test("default cards use direct times and pins only, including after a provider c
   const direct = {...gpsRow, estimated:at(10 + 4/60), zbiorkom:{estimated:at(14)}};
   const data = withPosition(at(0));
   data[markerId].attributes["Trip match"] = "schedule";
+  data[markerId].attributes.source = "ztm_warsaw";
   const legacy = {trip:"legacy", headsign:"Test A", scheduled:at(20),
     estimated:at(21), prediction_source:"zbiorkom.live"};
   for (const config of surfaces) {
