@@ -14,7 +14,7 @@
 
 - **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
 - **Kolejne pociągi.** W szczegółach wieczornego kursu znów widać poranne odjazdy w wybranym kierunku.
-- **Opóźnione odjazdy.** Lista, oba kafelki i szczegóły pokazują ten sam czas, więc opóźniony kurs pozostaje widoczny po godzinie rozkładowej.
+- **Opóźnione odjazdy.** Gdy karta otrzyma informację o opóźnieniu, lista, oba kafelki i szczegóły uwzględniają nową godzinę odjazdu. Bez aktualizacji kurs znika o godzinie rozkładowej.
 - **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
 - **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
 - **Mapa pojazdów.** Po restarcie integracja usuwa nieużywane wpisy pojazdów także wtedy, gdy korzysta z zapasowego źródła GPS.
@@ -29,7 +29,7 @@
 
 - **On time.** When the reported time differs by less than a minute, the card shows a green dot and marks the trip as on time.
 - **Next trains.** Evening trip details can show the next morning’s departures in the selected direction.
-- **Delayed departures.** The list, both tile sizes and trip details use the same time, so a delayed trip stays visible past its scheduled departure.
+- **Delayed departures.** When the card receives a delay, the list, both tile sizes and trip details use the updated departure time. Without an update, the trip disappears at its scheduled time.
 - **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
 - **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
 - **Vehicle map.** After a restart, the integration can clean up unused vehicle entries while the backup GPS feed is active.

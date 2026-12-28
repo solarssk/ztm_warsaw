@@ -12,7 +12,7 @@
 | A train is missing | Select the railway station. Check for a separate WKD entry and service today or tomorrow. |
 | The card is missing, blank or still has the old layout | Restart Home Assistant, remove older standalone copies from dashboard resources and reload the dashboard. Check that the selected sensors are available. |
 | Fewer rows than expected | Check the destination, walking time, day and cancellation filters. The row count is a maximum. |
-| A delayed departure disappeared | Check **Predictions**, the walking time and the last update. A live time applies to the list, both tile sizes and the details. A cancelled trip drops off the tile. When live data expires, the card uses the timetable. |
+| A delayed departure disappeared | Check **Predictions**, the walking time and the last update. A live time applies to the list, both tile sizes and the details. A cancelled trip drops off the tile. If a fresh update withdraws the delay, or the live data expires, the card uses the timetable. The default card cannot keep a bus on screen past its scheduled time when only the optional source reports its delay. |
 | No prediction | Check **Predictions** and tile **Punctuality**. If the Transitous board request fails, the board shows a warning and the tile keeps the scheduled time. For extra bus and tram times with their attribution, use `supplemental: true` in the card YAML. If the additional lookup fails, the card keeps the Transitous times without a warning. A plain time alone cannot confirm punctuality. [Stop forecasts](03-Data-Coverage.md) work independently of GPS. A vehicle location on its own cannot predict an arrival. |
 | My reminder fired early | The calendar follows the [scheduled time](04-Concepts.md), even during delays. |
 | A tile opens another view | Clear the navigation path under **Appearance** to open trip details. |
@@ -34,7 +34,7 @@ Open the card with predictions enabled. Within one minute, download diagnostics 
 | Field or value | What it means |
 |---|---|
 | `transitous` | `received` means a board arrived, even if empty. `unavailable` means the request failed. `no_recent_request` means no result in the last minute. |
-| `zbiorkom` | `applied` means the card matched an estimate or cancellation. `no_match` means there was no safe match. |
+| `zbiorkom` | `applied` means the integration matched a time or cancellation. The card uses it only when `supplemental: true` is enabled. `no_match` means there was no safe match. |
 | `not_needed` or `not_requested` | No gap needed filling, or there was no usable primary board to supplement. |
 | `unconfirmed_pole` | The stop could not be uniquely verified. Check its name and number. |
 | `timeout` or `unavailable` | The extra forecast was late, inaccessible or invalid. The primary board remains usable. |

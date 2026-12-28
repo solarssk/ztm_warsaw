@@ -25,7 +25,7 @@ On a **Sections** dashboard, setting a tile to one or two rows in **Layout** als
 
 | Indicator | What it means |
 | --- | --- |
-| 🟢 Green dot | The current estimate agrees with the timetable. |
+| 🟢 Green dot | The reported time differs from the timetable by less than one minute. |
 | **+5 min** / **−1 min** | Five minutes late or one minute early. The crossed-out time is the original schedule. |
 | 📍 Pin on the line badge | A fresh mkuran.pl position matches this trip. Tap to see the vehicle. |
 | Cancelled | The board suppresses the countdown. You can hide cancelled trips. |

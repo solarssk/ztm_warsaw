@@ -1981,6 +1981,31 @@ test("a sensor advancing past a delayed trip cannot remove it before the live cl
   }
 });
 
+test("an open train stays past its scheduled time until a new reading withdraws the delay", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const first = {trip:"north", scheduled:at(0), estimated:at(1), headsign:"Test A"};
+  const next = {trip:"south", scheduled:at(23), headsign:"Test B"};
+  const sensorAfter = sensor("S4", next.scheduled);
+  sensorAfter.attributes["Upcoming, Headsign"] = next.headsign;
+  for (const config of surfaces) {
+    stamp = now - 17000;
+    const card = await tripCard(t, config, {demo:sensor("S4", first.scheduled)}, [first, next]);
+    tapFirst(card);
+    stamp = now + 34000;
+    card.hass = {...card._hass, states:{demo:sensorAfter}};
+    assert.match(card.content.children[0].text(), /Test A/);
+    assert.equal(card.dialog.open, true);
+    assert.match(card.dialog.text(), /Expected 08:16 Scheduled 08:15/);
+    stamp = now + 47000;
+    card._hass.callWS = async () => ({age:0, rows:[{...first, estimated:first.scheduled}, next]});
+    await card.refresh();
+    assert.equal(card.dialog.open, false);
+    assert.match(card.content.children[0].text(), /Test B/);
+    assert.doesNotMatch(card.frame.text(), /Test A|08:15|08:16/);
+  }
+});
+
 test("the walking filter and the live switch apply before limiting supplemental departures", () => {
   const data = structuredClone(states);
   data.demo.attributes["Walking time, Minutes"] = 5;
