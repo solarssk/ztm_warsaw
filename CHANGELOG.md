@@ -4,32 +4,27 @@
 
 ## [Unreleased]
 
-### Adopter action
-
-- **Własne karty mapy.** Jeśli karta wskazuje konkretny identyfikator znacznika przystanku, po aktualizacji sprawdź, czy nadal pasuje.
-- **Custom map cards.** If a card references a stop marker by entity ID, check that ID after upgrading.
+## [2.0.2] - 2026-12-28
 
 ### Polski
 
-- **Metro.** Na Świętokrzyskiej wybierzesz właściwą linię dla danego peronu, a duże rozkłady łatwiej się wczytują.
-- **Operator linii.** Gdy zmieni się identyfikator operatora warszawskiej linii, zobaczysz błąd aktualizacji zamiast pustego rozkładu.
-- **Wyszukiwanie przystanków.** Znów można wybrać słupek po nazwie lub wpisać jego numer, np. `1146/03`.
-- **Zapisane przystanki.** Rozkłady wracają po zmianie formatu danych bez ponownego dodawania przystanków.
-- **Dostępność GPS.** Pojazdy widać na mapie linii, ale przy różnych identyfikatorach kursu w rozkładzie i GPS brakuje pozycji i odległości dla konkretnego odjazdu.
-- **Mapa całej linii.** W szczegółach odjazdu sprawdzisz planowy start kursu, gdy brakuje GPS, i zobaczysz na mapie pojazdy linii w obu kierunkach.
-- **Własna nazwa przystanku na mapie.** Nazwa i ikona znacznika zostają po usunięciu jednej z kilku linii na tym samym przystanku.
-- **Mniejsze zużycie pamięci.** Po wyszukaniu wielu przystanków Home Assistant automatycznie zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
+Po zmianie formatu danych w Transitous rozkłady zapisanych przystanków znów się wczytują bez ponownej konfiguracji. Przystanek można wyszukać po nazwie lub pełnym numerze słupka, np. `1146/03`.
+
+- 📌 **Własne karty mapy.** Jeśli karta odwołuje się do znacznika przystanku po identyfikatorze encji, po aktualizacji sprawdź ten identyfikator. Usunięcie jednej z kilku linii nie zmienia już nazwy ani ikony wspólnego znacznika.
+- 🗺️ **Mapa linii.** W szczegółach odjazdu można zobaczyć pojazdy linii w obu kierunkach. Gdy brakuje pozycji GPS, widać planową godzinę rozpoczęcia kursu.
+- 📍 **Pozycja pojazdu.** Gdy rozkład i GPS używają różnych identyfikatorów kursu, pojazdy widać na mapie linii, ale przy konkretnym odjeździe brakuje pozycji i odległości.
+- 🚇 **Metro.** Na Świętokrzyskiej po wybraniu A14 widać tylko M1, a po wybraniu C11 tylko M2. Duże rozkłady wczytują się teraz w mniejszych częściach, jeśli przekroczą limit rozmiaru.
+- 🗓️ **Zapisane rozkłady.** Zmiana identyfikatora operatora linii miejskiej powoduje błąd aktualizacji zamiast pustego rozkładu. Home Assistant zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
 
 ### English
 
-- **Metro.** At Świętokrzyska, each platform shows its own line, and large timetables load more reliably.
-- **Line operator.** If the operator ID changes for a Warsaw line, you’ll see an update error instead of an empty timetable.
-- **Stop search.** Find a stop by name again or enter its full number, such as `1146/03`.
-- **Saved stops.** Timetables work again after the data format change without having to add your stops again.
-- **GPS availability.** Vehicles still appear on the line map, but when the timetable and GPS use different trip IDs, the selected departure has no position or distance.
-- **Line map.** Open a departure to see the scheduled start when GPS is missing or view vehicles in both directions on one map.
-- **Custom stop names on the map.** A stop marker keeps its name and icon when one of several lines serving the stop is removed.
-- **Lower memory use.** After a search across many stops, Home Assistant automatically frees the memory used by expired timetables.
+Saved timetables load again after a change to the Transitous data format. There’s no need to add stops again. Search by stop name or the full boarding point number, such as `1146/03`.
+
+- 📌 **Custom map cards.** If your card uses a stop marker’s entity ID, check that ID after updating. Removing one of several lines at a stop now preserves the shared marker’s name and icon.
+- 🗺️ **Line map.** Open a departure to see vehicles in both directions. When GPS is unavailable, the details show the scheduled start of the trip.
+- 📍 **Vehicle location.** When the timetable and GPS use different trip IDs, vehicles still appear on the line map, but the selected departure has no position or distance.
+- 🚇 **Metro.** At Świętokrzyska, choosing A14 shows only M1 and choosing C11 shows only M2. Timetables that exceed the size limit now load in smaller parts.
+- 🗓️ **Saved timetables.** A change to a city line’s operator ID triggers an update error instead of showing an empty timetable. Home Assistant frees the memory used by expired timetables.
 
 ## [2.0.1] - 2026-12-27
 
