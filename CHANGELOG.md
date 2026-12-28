@@ -8,7 +8,14 @@
 
 ### Polski
 
+#### ➕ Dodano
+
+- **Diagnostyka prognoz.** W diagnostyce przystanku widać, czy pobrano odjazdy z Transitous, czy Zbiorkom uzupełnił prognozy i kiedy można ponowić próbę.
+
 #### 🔄 Zmieniono
+
+- **Ponowny wybór przystanku.** Formularz podpowiada zapisaną nazwę, zachowuje wpisany tekst po błędzie i wyjaśnia, kiedy trzeba wybrać ten sam numer słupka.
+- **Ustawienia GPS.** Opis wskazuje oba źródła pozycji i wyjaśnia, kiedy pojawi się odległość pojazdu.
 
 - **Źródła danych.** Przy danych ze Zbiorkomu widać link do serwisu, a w dokumentacji opisano zasady korzystania z każdego źródła.
 
@@ -23,7 +30,14 @@
 
 ### English
 
+#### ➕ Added
+
+- **Forecast diagnostics.** Stop diagnostics show whether Transitous returned departures, whether Zbiorkom filled any gaps and how long to wait before retrying.
+
 #### 🔄 Changed
+
+- **Selecting a stop again.** The form suggests the saved name, keeps your search after an error and explains when to choose the same stop number.
+- **GPS settings.** The description names both sources of vehicle positions and explains when distance is available.
 
 - **Data sources.** A link appears alongside Zbiorkom data, and the documentation explains the terms for each source.
 

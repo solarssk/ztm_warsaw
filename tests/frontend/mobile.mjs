@@ -1,5 +1,6 @@
 // Repeatable emulation. This does not claim coverage of physical phones or tablets.
 import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium, firefox, webkit } from "playwright-core";
 
 async function measure(page, width) {
@@ -17,20 +18,67 @@ async function measure(page, width) {
     console.table(samples);
     const delta = samples.at(-1).usedSize - samples[0].usedSize;
     console.log("Retained JS heap delta (bytes), viewport", width, delta);
-    assert.ok(delta < 4 * 1024 * 1024, "More than 4 MiB retained in ten warmed cycles");
+    const last = samples.at(-1);
+    await writeFile(width === 360 ? "browser-results/phone.json" : "browser-results/tablet.json",
+      JSON.stringify({width, samples, retainedBytes:delta}, null, 2));
+    assert.ok(delta < 4 * 1024 * 1024, "Retained at least 4 MiB in ten warmed cycles");
+    assert.ok(last.nodes <= samples[0].nodes + 10, "DOM nodes grew after unmount");
+    assert.ok(last.jsEventListeners <= samples[0].jsEventListeners + 2, "Listeners grew after unmount");
   } finally {
     await session.detach();
   }
 }
 
+// Compare decoded pixels, independent of PNG compression or metadata.
+async function difference([actual, expected]) {
+  async function decode(data) {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(img, 0, 0);
+    return context.getImageData(0, 0, canvas.width, canvas.height);
+  }
+  const a = await decode(actual);
+  const b = await decode(expected);
+  if (a.width !== b.width || a.height !== b.height) return 1;
+  let changed = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    for (let channel = i; channel < i + 4; channel++) {
+      if (Math.abs(a.data[channel] - b.data[channel]) > 24) {
+        changed++;
+        break;
+      }
+    }
+  }
+  return changed / (a.width * a.height);
+}
+
+const references = {
+  board:["board-light.png", "board-dark.png"],
+  small:["small-light.png", "small-dark.png"],
+  large:["large-light.png", "large-dark.png"],
+};
+
 async function capture(page, size, dark) {
-  const name = size + (dark ? "-dark" : "-light");
+  const name = references[size][Number(dark)];
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const png = await page.locator("ztm-warsaw-card ha-card").first().screenshot({
     animations:"disabled", scale:"css",
   });
-  const encoded = png.toString("base64");
-  for (const chunk of encoded.match(/.{1,3000}/g)) console.log("REFERENCE", name, chunk);
+  await writeFile("browser-results/" + name, png);
+  const read = file => readFile(new URL("./references/" + file, import.meta.url), "base64");
+  const actual = png.toString("base64");
+  const fraction = await page.evaluate(difference, [actual, await read(name)]);
+  console.log("Visual difference", name, fraction);
+  assert.ok(fraction <= 0.001, name + " changed. Review the browser-results artifact.");
+  if (!dark) {
+    const opposite = await read(references[size][1]);
+    assert.ok(await page.evaluate(difference, [actual, opposite]) > 0.5, "Theme regression went undetected");
+  }
 }
 
 async function keyboard(page, size) {
@@ -86,6 +134,7 @@ async function screen(browser, origin, viewport) {
 }
 
 export async function runMobile(origin) {
+  await mkdir("browser-results", {recursive:true});
   for (const engine of [chromium, webkit, firefox]) {
     const browser = await engine.launch();
     try {

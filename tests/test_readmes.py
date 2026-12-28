@@ -51,3 +51,15 @@ def test_readme_links_software_license_and_data_terms_separately(name):
     text = (ROOT / name).read_text(encoding="utf-8")
     assert "](LICENSE)" in text
     assert "](NOTICE.md)" in text
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_current_guide_covers_the_installed_major_series(name):
+    """Catch obsolete minor versions in both the banner and the manual link."""
+    import json
+
+    manifest = json.loads((ROOT / "custom_components/ztm_warsaw/manifest.json").read_text())
+    series = manifest["version"].split(".")[0] + ".x"
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert any(line.startswith("> ") and series in line and "1.x" in line for line in text.splitlines())
+    assert f"[{series}](docs/wiki/Home.md)" in text

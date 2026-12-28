@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Diese Anleitung gilt für 2.0. Du nutzt noch 1.x? [Zur Anleitung für 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.de.md)
+> Diese Anleitung gilt für 2.x. Du nutzt noch 1.x? [Zur Anleitung für 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.de.md)
 
 ## 🚀 Erste Schritte
 
@@ -75,7 +75,7 @@ Du siehst noch die alte Karte? Entferne die separat installierte Version aus den
 - [Sensoren verstehen](docs/wiki/04-Concepts.md)
 - [Karten und Benachrichtigungen](docs/wiki/05-Examples.md)
 - [GPS und fehlende Daten prüfen](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Mitwirken und Sicherheit
 

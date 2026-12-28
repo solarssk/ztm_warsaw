@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from math import ceil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from .providers.vehicles import distance_m
 
 
 # Per cache, independent of the number of lines or dashboards sharing a stop.
+BOARDS_KEY = "ztm_warsaw_boards"
 MAX_STOPS = 128
 LIVE_TTL = 60
 SCHEDULE_TTL = 3600
@@ -135,7 +137,7 @@ class Boards:
         self._live_retry: dict[Stop, tuple[float]] = {}
         self._schedule_retry: dict[Stop, tuple[float]] = {}
         self._locations: dict[Stop, tuple[float, str]] = {}
-        self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
+        self._pages: dict[Stop, tuple[float, api.BoardPage | None, str]] = {}
         self._locks: dict[Stop, _Gate] = {}
         self._expiry: asyncio.TimerHandle | None = None
         self._schedules: dict[Stop, tuple[float, tuple[datetime, datetime], api.BoardPage]] = {}
@@ -234,13 +236,38 @@ class Boards:
         """Keep live estimates for a minute and reuse the exact timetable during a live rate limit."""
         if window is None:
             cached = self._pages.get(stop)
-            if cached and now - cached[0] < LIVE_TTL:
+            if cached and cached[1] is not None and now - cached[0] < LIVE_TTL:
                 return cached[1], now - cached[0]
         else:
             saved = self._schedules.get(stop)
             if saved and saved[1] == window and (now - saved[0] < SCHEDULE_TTL or now < self._live_blocked_until):
                 return saved[2], now - saved[0]
         return None
+
+    def diagnostics(self, stop: Stop) -> dict[str, str | int]:
+        """Report recent activity for the whole pole without refreshing or prolonging its cache."""
+        now = monotonic()
+        pause = max(self._blocked_until, self._live_blocked_until, self._live_retry.get(stop, (0.0,))[0])
+        forecasts = max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0])
+        result: dict[str, str | int] = {
+            "transitous": "no_recent_request",
+            "zbiorkom": "not_requested",
+            "transitous_retry_seconds": max(0, ceil(pause - now)),
+            "zbiorkom_retry_seconds": max(0, ceil(forecasts - now)),
+        }
+        cached = self._pages.get(stop)
+        if cached and now - cached[0] < LIVE_TTL:
+            stamp, page, outcome = cached
+            result["age_seconds"] = int(now - stamp)
+            if page is None:
+                result["transitous"] = "unavailable"
+            else:
+                result.update(
+                    transitous="received", zbiorkom=outcome, departures=len(page.departures),
+                    estimates=sum(d.estimated is not None and not d.cancelled for d in page.departures),
+                    supplemented=sum(d.from_zbiorkom for d in page.departures),
+                )
+        return result
 
     def boarding_id(self, stop: Stop) -> str | None:
         """Expose the current physical grouping key without making it an entity ID."""
@@ -284,26 +311,34 @@ class Boards:
             self._poles[stop] = now, code
         return code
 
-    async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> api.BoardPage:
-        """Share stop predictions under the board lock, with independent limits and failure handling."""
-        retry = max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0])
-        if stop.station or stop.wkd or not predictions.needed(page) or monotonic() < retry:
-            return page
+    async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> tuple[api.BoardPage, str]:
+        """Return the usable board and a bounded diagnostic outcome for optional street forecasts."""
+        if stop.station or stop.wkd or not predictions.needed(page):
+            return page, "not_needed"
+        if monotonic() < max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0]):
+            return page, "cooldown"
         try:
             async with asyncio.timeout(3):
                 code = await self._forecast_pole(hass, stop)
-                if code and monotonic() >= self._predictions_after:
-                    return await predictions.enrich(partial(api._request, hass), code, page)
+                if not code:
+                    return page, "unconfirmed_pole"
+                if monotonic() < self._predictions_after:
+                    return page, "cooldown"
+                merged = await predictions.enrich(partial(api._request, hass), code, page)
+                return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
         except api.RateLimited as err:
             self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
+            return page, "rate_limited"
         except api.ServiceUnavailable as err:
             self._forecast_retry[stop] = (_retry_deadline(err.retry_after),)
         except api.StopNotFound:
             self._poles.pop(stop, None)
-        except (api.TransitousError, TimeoutError):
-            # The normal one-minute page cache already limits retries at this stop.
-            return page
-        return page
+            return page, "unconfirmed_pole"
+        except TimeoutError:
+            return page, "timeout"
+        except api.TransitousError:
+            return page, "unavailable"
+        return page, "unavailable"
 
     async def _fetch(
         self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,
@@ -314,12 +349,14 @@ class Boards:
             self._check_limit()
             if window is None:
                 page = stop.for_platform(await api.async_board(hass, ident, station=stop.station))
-                page = await self._supplement(hass, stop, page)
-                self._pages[stop] = (monotonic(), page)
+                page, outcome = await self._supplement(hass, stop, page)
+                self._pages[stop] = (monotonic(), page, outcome)
             else:
                 page = stop.for_platform(await api.async_schedule(hass, ident, stop.station, *window))
                 self._schedules[stop] = (monotonic(), window, page)
         except api.TransitousError as err:
+            if window is None:
+                self._pages[stop] = (monotonic(), None, "not_requested")
             if not isinstance(err, (api.RateLimited, api.ServiceUnavailable)):
                 self._locations.pop(stop, None)
             raise
@@ -328,9 +365,9 @@ class Boards:
 
 def shared_boards(hass: HomeAssistant) -> Boards:
     """Use one location cache, request lock and rate limit per Home Assistant instance."""
-    boards: Boards | None = hass.data.get("ztm_warsaw_boards")
+    boards: Boards | None = hass.data.get(BOARDS_KEY)
     if boards is None:
         boards = Boards(hass.loop)
-        hass.data["ztm_warsaw_boards"] = boards
+        hass.data[BOARDS_KEY] = boards
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, boards.shutdown)
     return boards

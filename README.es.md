@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/ztm_warsaw" alt="License: MIT"></a>
 </p>
 
-> Esta guía corresponde a la versión 2.0. ¿Sigues con la 1.x? [Ver la guía de la versión 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.es.md)
+> Esta guía corresponde a la versión 2.x. ¿Sigues con la 1.x? [Ver la guía de la versión 1.2](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.es.md)
 
 ## 🚀 Primeros pasos
 
@@ -75,7 +75,7 @@ Haz una copia de seguridad de Home Assistant antes de actualizar. Se conservan l
 - [Entender los sensores](docs/wiki/04-Concepts.md)
 - [Configurar tarjetas y avisos](docs/wiki/05-Examples.md)
 - [Revisar el GPS y los datos que faltan](docs/wiki/06-Troubleshooting.md)
-- [2.0](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
+- [2.x](docs/wiki/Home.md) · [Wiki](https://github.com/solarssk/ztm_warsaw/wiki) · [CHANGELOG](CHANGELOG.md)
 
 ## 🧑‍💻 Colaboración y seguridad
 

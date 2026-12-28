@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Fahrzeugpositionen",
-        "description": "Alle Linien nutzen dieselben GPS-Daten von mkuran.pl. Die Entfernung zur Haltestelle bezieht sich auf das Fahrzeug der nächsten planmäßigen Fahrt und wird als Luftlinie gemessen. Ohne aktuelle Position bleibt sie unbekannt.",
+        "description": "Die Fahrzeugpositionen stammen von mkuran.pl. Fehlen aktuelle Daten, wird zbiorkom.live verwendet. Die Entfernung von der Haltestelle in Luftlinie wird nur angezeigt, wenn sich eine aktuelle Position der nächsten Fahrt zuordnen lässt.",
         "data": {
           "gps_map": "Fahrzeuge dieser Linie auf der Karte anzeigen",
           "gps_distance": "Entfernung des Fahrzeugs zur Haltestelle anzeigen"
@@ -145,6 +145,7 @@
       "error": {
         "no_stop_found": "Keine Haltestelle gefunden. Versuche es mit einem anderen Teil des Namens.",
         "no_match": "Keine passenden Abfahrten gefunden. Prüfe den Namen und die Nummer oder wähle eine andere Haltestelle.",
+        "wrong_pole": "Die Haltestellennummer stimmt nicht überein. Wähle die für diese Linie gespeicherte Nummer.",
         "transitous_unavailable": "Die Haltestelle konnte über Transitous nicht bestätigt werden. Versuche es später erneut."
       },
       "abort": {

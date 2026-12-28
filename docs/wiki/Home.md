@@ -8,7 +8,7 @@ Check the next departure at a glance, compare several lines or get a reminder wh
 
 ![Sample departures in the light theme, with large and small tiles in the dark theme](https://raw.githubusercontent.com/solarssk/ztm_warsaw/99e70eca7b7278eb2e57281ce0ad857776915a67/docs/images/board-en.png)
 
-**New to 2.0?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
+**New to the integration?** [Install](01-Installation.md) → [Choose a stop and line](02-Configuration.md) → [Build a board](05-Examples.md#dashboard-cards)
 
 **Already using 1.2?** [Back up and upgrade](01-Installation.md#upgrading-from-12) or [read the 1.2 guide](https://github.com/solarssk/ztm_warsaw/blob/v1.2.1/README.md).
 

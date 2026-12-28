@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Posizione dei veicoli",
-        "description": "Le linee condividono i dati GPS di mkuran.pl. La distanza in linea d’aria va dalla fermata al veicolo della prossima corsa in orario. Senza una posizione recente, la distanza resta sconosciuta.",
+        "description": "Le posizioni dei veicoli provengono da mkuran.pl. In assenza di dati recenti viene usato zbiorkom.live. La distanza in linea d’aria dalla fermata viene mostrata solo se è possibile associare una posizione recente alla prossima corsa.",
         "data": {
           "gps_map": "Mostra i veicoli di questa linea sulla mappa",
           "gps_distance": "Mostra la distanza del veicolo dalla fermata"
@@ -145,6 +145,7 @@
       "error": {
         "no_stop_found": "Nessuna fermata trovata. Prova con un’altra parte del nome.",
         "no_match": "Nessuna partenza corrisponde alla ricerca. Controlla il nome e il numero della fermata o scegline un’altra.",
+        "wrong_pole": "Il numero della fermata è diverso. Scegli il numero salvato per questa linea.",
         "transitous_unavailable": "Non è stato possibile confermare la fermata su Transitous. Riprova più tardi."
       },
       "abort": {

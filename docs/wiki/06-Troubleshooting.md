@@ -26,6 +26,22 @@
 - **Filter** means the destination or walking time may be hiding the remaining departures. Try clearing the destination or shortening the walk.
 - **Warning above the times** means some data is missing. On short boards, look for the warning icon beside the first departure. Scheduled times can still be useful when predictions are unavailable.
 
+## Check a stop’s forecasts
+
+Open the card with predictions enabled. Within one minute, download diagnostics for the line and find `coordinator.stop_board` under the stop. This reads the existing cache and never starts a request. Counts cover **all lines at that boarding place**. The timetable and GPS have separate reports.
+
+| Field or value | What it means |
+|---|---|
+| `transitous` | `received` means a board arrived, even if empty. `unavailable` means the request failed. `no_recent_request` means no result in the last minute. |
+| `zbiorkom` | `applied` means the card matched an estimate or cancellation. `no_match` means there was no safe match. |
+| `not_needed` or `not_requested` | No gap needed filling, or there was no usable primary board to supplement. |
+| `unconfirmed_pole` | The stop could not be uniquely verified. Check its name and number. |
+| `timeout` or `unavailable` | The extra forecast was late, inaccessible or invalid. The primary board remains usable. |
+| `rate_limited` or `cooldown` | Requests are temporarily limited. The two `*_retry_seconds` fields show provider pauses separately. |
+| `age_seconds`, `departures`, `estimates`, `supplemented` | Age of the result, number of rows, live estimates for running trips and rows updated by Zbiorkom. |
+
+An absent report gives no evidence of an outage. A provider failure alone cannot identify a fault at the city.
+
 ## Map and GPS
 
 1. Enable [vehicle pins](02-Configuration.md#vehicle-gps) on the line. For a separate map card, check the [map source](05-Examples.md#stops-on-a-map).
@@ -45,7 +61,7 @@
 
 A general map can show vehicles without a match to your particular departure. The card needs a unique, fresh trip match. KM and WKD can have estimates without map coverage.
 
-## Vehicle distance in 2.0
+## Vehicle distance
 
 Enable vehicle distance in **Configure** on the line. If you previously disabled the entity in Home Assistant, enable it in the entity settings as well. The sensor's `Status` tells you what is happening.
 

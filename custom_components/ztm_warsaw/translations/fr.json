@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Position des véhicules",
-        "description": "Les lignes partagent les données GPS de mkuran.pl. La distance à vol d’oiseau est mesurée entre l’arrêt et le véhicule du prochain départ prévu. Sans position récente, elle reste inconnue.",
+        "description": "Les positions des véhicules proviennent de mkuran.pl. En l’absence de données récentes, l’intégration utilise zbiorkom.live. La distance à vol d’oiseau depuis l’arrêt s’affiche uniquement si une position récente peut être associée au prochain départ.",
         "data": {
           "gps_map": "Afficher les véhicules de cette ligne sur la carte",
           "gps_distance": "Afficher la distance entre le véhicule et l’arrêt"
@@ -145,6 +145,7 @@
       "error": {
         "no_stop_found": "Aucun arrêt trouvé. Essayez une autre partie du nom.",
         "no_match": "Aucun départ ne correspond à votre recherche. Vérifiez le nom et le numéro de l’arrêt ou choisissez-en un autre.",
+        "wrong_pole": "Le numéro de l’arrêt est différent. Sélectionnez le numéro enregistré pour cette ligne.",
         "transitous_unavailable": "Impossible de confirmer l’arrêt dans Transitous. Réessayez plus tard."
       },
       "abort": {

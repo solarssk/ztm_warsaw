@@ -45,6 +45,7 @@ async def test_public_contract_and_refresh(hass, enable_custom_integrations):
     assert hass.states.get(ident).state == before.state
     report = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
     assert report["stops"][0]["coordinator"]["current"]["departures"] == 1
+    assert report["stops"][0]["coordinator"]["stop_board"]["transitous"] == "no_recent_request"
     assert "api_key" not in report["stops"][0]["data"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 

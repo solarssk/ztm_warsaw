@@ -96,7 +96,8 @@ for module in pkgutil.iter_modules(providers.__path__):
     __import__("providers." + module.name)
 
 session = MagicMock()
-response = session.get.return_value.__aenter__.return_value
+response = MagicMock()
+session.get.return_value.__aenter__.return_value = response
 response.status = 200
 response.headers = {}
 response.content_type = "application/json"
