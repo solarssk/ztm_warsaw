@@ -72,6 +72,15 @@ def test_last_section_drops_link_references(release_check: ModuleType, tmp_path:
     assert "example.invalid" not in notes
 
 
+def test_bilingual_legacy_beta_uses_unreleased(release_check: ModuleType, tmp_path: Path) -> None:
+    notes = (
+        "### Polski\n\n#### 🔧 Naprawiono\n\n- **Mapa.** Widać pojazdy.\n\n"
+        "### English\n\n#### 🔧 Fixed\n\n- **Map.** Vehicles appear on the map."
+    )
+    repo = make_repo(tmp_path, "1.2.2b1", f"## [Unreleased]\n\n{notes}\n\n## [1.2.1]\n\n- Older notes.")
+    assert release_check.check(repo, "v1.2.2b1") == notes
+
+
 def test_beta_takes_the_unreleased_section(release_check: ModuleType, tmp_path: Path) -> None:
     repo = make_repo(tmp_path, "1.3.0b1")
     assert release_check.check(repo, "v1.3.0b1") == "### 🔧 Fixed\n\n- Pending fix."

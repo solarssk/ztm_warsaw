@@ -102,7 +102,7 @@
 
 #### ➕ Dodano
 
-- **Tablica odjazdów i kafelki.** Karty można skonfigurować w edytorze Home Assistanta. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
+- **Tablica odjazdów i kafelki.** Karty można skonfigurować w edytorze Home Assistant. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
 - **Pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
 
 #### 🔄 Zmieniono
@@ -128,7 +128,7 @@
 
 #### 🔧 Naprawiono
 
-- **Start Home Assistanta.** Grupowanie pojazdów nie powoduje już dwóch ostrzeżeń. Ustawienia linii pozostają bez zmian.
+- **Start Home Assistant.** Grupowanie pojazdów nie powoduje już dwóch ostrzeżeń. Ustawienia linii pozostają bez zmian.
 
 ### English
 
@@ -254,8 +254,8 @@
 
 #### ⚠️ Przy aktualizacji
 
-- **Instalacja.** Zaktualizuj integrację przez Marketplace lub HACS i uruchom ponownie Home Assistant. Linie i przystanki zachowują ustawienia, a minimalna wersja Home Assistanta to nadal 2026.1.
-- **Przejście z HACS.** Po aktualizacji do Home Assistanta 2026.11 zainstalowane repozytoria HACS i ich aktualizacje trafiają automatycznie do Marketplace.
+- **Instalacja.** Zaktualizuj integrację przez Marketplace lub HACS i uruchom ponownie Home Assistant. Linie i przystanki zachowują ustawienia, a minimalna wersja Home Assistant to nadal 2026.1.
+- **Przejście z HACS.** Po aktualizacji do Home Assistant 2026.11 zainstalowane repozytoria HACS i ich aktualizacje trafiają automatycznie do Marketplace.
 
 #### ➕ Dodano
 
@@ -263,7 +263,7 @@
 
 #### 🔄 Zmieniono
 
-- **Marketplace i HACS.** Instrukcje w ośmiu wersjach językowych README i w wiki opisują instalację przez Marketplace od Home Assistanta 2026.11 oraz przez HACS na wcześniejszych wersjach.
+- **Marketplace i HACS.** Instrukcje w ośmiu wersjach językowych README i w wiki opisują instalację przez Marketplace od Home Assistant 2026.11 oraz przez HACS na wcześniejszych wersjach.
 - **Narzędzia projektu.** Zaktualizowano zależności używane do sprawdzania kodu i przygotowywania wydań.
 
 #### ℹ️ Znane ograniczenia
@@ -297,7 +297,7 @@
 #### ⚠️ Przy aktualizacji
 
 - **Kopia zapasowa.** Przed aktualizacją z 1.1.4 przez HACS wykonaj kopię zapasową, bo migracji nie można cofnąć. Po aktualizacji uruchom ponownie Home Assistant.
-- **Wersja Home Assistanta.** Wymagana jest wersja 2026.1 lub nowsza. Na starszych wersjach HACS pozostawia integrację w wersji 1.1.4.
+- **Wersja Home Assistant.** Wymagana jest wersja 2026.1 lub nowsza. Na starszych wersjach HACS pozostawia integrację w wersji 1.1.4.
 - **Token zamiast klucza.** Stare API miasta przestało odpowiadać 21 października 2026 r. Wygeneruj bezpłatny [token](https://dane.um.warszawa.pl/pl/key-api) dla wszystkich linii i wklej go w sekcji Naprawy.
 - **Urządzenia.** Czujniki zachowują nazwy, identyfikatory i ustawienia. W automatyzacjach i kartach wskazujących stare urządzenie wybierz je ponownie.
 - **Powielone wpisy.** Jeśli sekcja Naprawy wskazuje drugi wpis tej samej linii i przystanku, usuń wpis bez czujnika.

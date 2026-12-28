@@ -86,18 +86,33 @@ def _text(fields: Fields, key: int) -> str:
     return raw.decode("ascii")
 
 
-def _trip(fields: Fields) -> tuple[str, str]:
+def _trip(fields: Fields) -> tuple[str, str | None]:
     """Recover the line and exact MOTIS key from mkuran's dated Warsaw trip ID."""
     raw = _text(fields, 1)
     match = re.fullmatch(r"(\d{4}-\d\d-\d\d):([A-Za-z0-9-]+):[A-Za-z0-9]+:[A-Za-z0-9]+:(\d\d)([0-5]\d)", raw)
     if not match or fields.get(4, 0) != 0:
         raise InvalidFeed
     day, line, hour, minute = match.groups()
-    date = _text(fields, 3)
-    if date != day.replace("-", ""):
-        raise InvalidFeed
+    date = day.replace("-", "")
+    start = f"{hour}:{minute}:00".encode()
+    if fields.get(3) != date.encode() or fields.get(2, start) != start:
+        return line.upper(), None
     # Keep 24:xx and later on the original service day, including the full duty ID.
     return line.upper(), f"{date}_{hour}:{minute}_pl-Warszawa_{raw}"
+
+
+def _assignment(fields: Fields) -> tuple[str, str | None]:
+    """Keep explicit route evidence for the map and fleet even when a trip cannot be confirmed."""
+    route = _text(fields, 5).upper() if 5 in fields else None
+    try:
+        line, trip = _trip(fields)
+    except InvalidFeed:
+        if route is None:
+            raise
+        return route, None
+    if route is not None and route != line:
+        return route, None
+    return line, trip
 
 
 def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
@@ -109,7 +124,7 @@ def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
     stamp = vehicle.get(5)
     if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS or 1 not in vehicle:
         return None
-    line, trip = _trip(dict(_fields(_bytes(vehicle, 1))))
+    line, trip = _assignment(dict(_fields(_bytes(vehicle, 1))))
     pos = dict(_fields(_bytes(vehicle, 2)))
     lat, lon = _coordinate(pos, 1), _coordinate(pos, 2)
     if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):

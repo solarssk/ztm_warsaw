@@ -214,7 +214,7 @@ class GPSFeed:
     def find(self, line: str, trip_id: object) -> Vehicle | None:
         """Require one vehicle on the exact service instance. Never infer one by proximity."""
         vehicles = self._fresh(line)
-        matches = [v for v in vehicles if v.trip_id == trip_id]
+        matches = [v for v in vehicles if v.trip_id and v.trip_id == trip_id]
         if len(matches) != 1:
             return None
         match = matches[0]

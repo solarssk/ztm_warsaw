@@ -109,7 +109,7 @@ def check(root: Path, tag: str | None) -> str:
             "(a beta uses [Unreleased]). Move the Unreleased notes under the version heading."
         )
     if notes.startswith("### Polski\n"):
-        return bilingual_notes(root, changelog, version)
+        return _render_notes(root, notes, version)
     return _with_intro(root, version, notes)
 
 
@@ -196,7 +196,12 @@ def _upgrade_steps(root: Path) -> tuple[list[str], list[str]]:
 
 def bilingual_notes(root: Path, changelog: str, version: str) -> str:
     """Check the same bilingual Markdown for pending changes, betas and stable releases."""
-    polish, english = _languages(extract_section(changelog, version))
+    return _render_notes(root, extract_section(changelog, version), version)
+
+
+def _render_notes(root: Path, notes: str, version: str) -> str:
+    """Validate the selected section even when a legacy beta uses Unreleased."""
+    polish, english = _languages(notes)
     check_voice(" ".join(polish), " ".join(english))
     pl = _groups(polish, 0)
     en = _groups(english, 1)
@@ -207,7 +212,7 @@ def bilingual_notes(root: Path, changelog: str, version: str) -> str:
         pl = {0: pl_steps + pl.pop(0, []), **pl}
         en = {0: en_steps + en.pop(0, []), **en}
     if version.startswith("1."):
-        return extract_section(changelog, version)
+        return notes
     base = f"https://github.com/solarssk/ztm_warsaw/blob/v{version}"
     return "\n\n".join([
         "### Polski", _render_language(pl, 0), f"[Instrukcja]({base}/README.pl.md)",

@@ -31,10 +31,11 @@ def _header(stamp=STAMP, incremental=0):
     return _field(1, _field(1, b"2.0") + _field(2, incremental) + _field(3, stamp))
 
 
-def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"1245", access=0, day=b"20261223", duty=b"1", relationship=0):
+def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"1245", access=0, day=b"20261223", duty=b"1", relationship=0,
+           *, extra_fields=b""):
     """Build a compact VehiclePosition using public field numbers only."""
     raw = b":".join((b"2026-12-23", line, b"PcS", duty, start))
-    trip = _field(1, raw) + _field(3, day) + _field(4, relationship)
+    trip = _field(1, raw) + _field(3, day) + _field(4, relationship) + extra_fields
     pos = _field(1, lat) + _field(2, 21.01)
     vehicle = _field(1, trip) + _field(2, pos) + _field(5, stamp) + _field(8, _field(2, number) + _field(4, access))
     return _field(2, _field(1, number) + _field(4, vehicle))

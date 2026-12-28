@@ -31,8 +31,52 @@ def test_inconsistent_or_cancelled_trips_do_not_claim_a_departure():
     raw = _header() + _event(line=b"L-8", duty=b"M2")
     raw += _event(day=b"20261222") + _event(relationship=3) + _event(start=b"1260")
     snapshot = wire.parse(raw, {"151", "L-8"}, STAMP)
-    assert snapshot.usable == 1
+    assert snapshot.usable == 2
     assert snapshot.positions[0].line == "L-8"
+    assert snapshot.positions[1].trip_id is None
+
+
+def test_matching_explicit_fields_confirm_a_trip(runtime):
+    _, feed, _ = runtime
+    raw = _header() + _event(extra_fields=_field(5, b"151") + _field(2, b"12:45:00"))
+    feed._accept(wire.parse(raw, {"151"}, STAMP), {"151"})
+    assert feed.find("151", TRIP).number == "TEST"
+
+
+@pytest.mark.parametrize(("route", "start", "day"), [
+    (b"176", b"12:45:00", b"20261223"),
+    (b"151", b"12:45:01", b"20261223"),
+    (b"151", b"12:45:00", b"20261222"),
+])
+def test_conflicting_descriptor_keeps_only_the_line_pin(runtime, route, start, day):
+    hass, feed, clock = runtime
+    line = route.decode()
+    cleanup = MagicMock()
+    pins = geo_location.LineVehicles(hass, line, feed, MagicMock(), reconcile=cleanup)
+    event = _event(day=day, extra_fields=_field(5, route) + _field(2, start))
+    lines = {"151", line}
+    for elapsed in (0, 45):
+        clock[0] = elapsed
+        raw = _header(STAMP + elapsed) + event + _event(line=b"126", number=b"OTHER")
+        feed._accept(wire.parse(raw, lines, STAMP + elapsed), lines)
+        pins._update()
+        assert feed.find("151", TRIP) is None
+        assert feed.find(line, None) is None
+        assert "Trip ID" not in pins._pins["TEST"].extra_state_attributes
+    cleanup.assert_called_once_with({f"vehicle_{line}_TEST"})
+
+
+@pytest.mark.parametrize("event", [
+    _event(day=b"20261222"),
+    _event(start=b"1260", extra_fields=_field(5, b"151")),
+])
+def test_map_only_observation_disputes_fleet_number(runtime, event):
+    _, feed, _ = runtime
+    raw = _header() + _event() + event
+    feed._accept(wire.parse(raw, {"151"}, STAMP), {"151"})
+    assert feed.find("151", TRIP) is None
+    assert feed.vehicles_of("151") == []
+    assert feed.registry_snapshot("151") == (STAMP, {"TEST"})
 
 
 def test_exact_trip_and_usable_rows_only():

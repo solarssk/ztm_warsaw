@@ -39,7 +39,7 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
 - A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
-- Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via [mkuran.pl](https://mkuran.pl/gtfs/). The attribution on a vehicle or distance sensor includes the feed timestamp in UTC.
+- Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via [mkuran.pl](https://mkuran.pl/gtfs/). Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
 - GPS uses the Warsaw GTFS-RT **vehicle positions** endpoint only. A map pin can represent a vehicle without a matching departure; the departure card requires the same line and unique trip ID, a fresh position and permission to read the map entity.
 - Confirmed positions expire after 90 seconds. Fleet number is not a brigade number; the latter is not supplied by this connector.
 
