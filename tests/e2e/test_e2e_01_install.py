@@ -154,6 +154,9 @@ async def test_device_removal_protects_legacy_lines_and_checks_older_core_member
     assert not await integration.async_remove_config_entry_device(hass, entry, device)
     entry.version = 2
     entry.subentries = {"stop": SimpleNamespace(subentry_type="stop", data=entry.data)}
+    entry.subentries["sibling"] = SimpleNamespace(subentry_type="stop", data={**entry.data, "busstop_nr": "81"})
+    device.identifiers = {(DOMAIN, "line_S3_1000_80"), (DOMAIN, "line_S3_1000_81")}
+    assert not await integration.async_remove_config_entry_device(hass, entry, device)
     device.identifiers = {(DOMAIN, "line_S3_1000_80")}
     device.config_entries_subentries = {"test": {"stop", "other"}}
     assert not await integration.async_remove_config_entry_device(hass, entry, device)
