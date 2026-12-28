@@ -57,6 +57,7 @@ class Departure:
     mode: str | None = None
     agency_id: str | None = None
     platform_code: str | None = None
+    from_zbiorkom: bool = False
 
     @property
     def operator(self) -> str:
@@ -179,6 +180,10 @@ async def async_board(
     """Request a pole by default. Rail stations need the wider search to include their platforms."""
     params = {"stopId": _text(stop_id), "n": "20"}
     _scope(params, stop_id, station)
+    if when is None and cursor is None and not station and stop_id.startswith("pl-Warszawa_"):
+        # A late bus may still be approaching after its scheduled departure.
+        when = datetime.now(UTC) - timedelta(minutes=10)
+        params["n"] = "40"
     if when is not None:
         if when.tzinfo is None or cursor is not None:
             raise ValueError("Provide an aware time or a page cursor")
@@ -208,7 +213,7 @@ async def async_nearby(hass: HomeAssistant, lat: float, lon: float, *, area: boo
 
 
 async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> object:
-    """Identify this integration on both endpoints and never forward a city key."""
+    """Fetch JSON from fixed provider endpoints with no redirects or city credentials."""
     session = async_get_clientsession(hass)
     headers = {"User-Agent": await user_agent(hass), "Accept-Encoding": "identity"}
     try:
@@ -218,7 +223,7 @@ async def _request(hass: HomeAssistant, url: str, params: dict[str, str]) -> obj
         ):
             if response.status == 404:
                 raise StopNotFound("Transitous HTTP 404")
-            if response.status == 429:
+            if response.status == 429 or (response.status == 503 and response.headers.get("Retry-After")):
                 raise RateLimited(response.headers.get("Retry-After"))
             if response.status != 200:
                 raise TransitousError(f"Transitous HTTP {response.status}")

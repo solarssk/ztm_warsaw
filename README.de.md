@@ -39,6 +39,8 @@
 
 **Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. [mkuran.pl](https://mkuran.pl/gtfs/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. Bei aktiviertem GPS ruft die Integration bei Ausfall der Hauptquelle Fahrzeugpositionen und Fahrtzuordnungen von [Zbiorkom](https://zbiorkom.live/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
+Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die Karte bei eingeschalteten Prognosen den Bereich um die öffentliche Haltestelle und die Haltestellenkennung an Zbiorkom, auch ohne GPS. Schalte die Prognosen auf der Karte aus, um diese Anfragen zu unterbinden.
+
 ## 📱 Auf dem Dashboard
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
@@ -120,4 +122,4 @@ Du kannst das Projekt mit Ideen, Fehlermeldungen und Verbesserungsvorschlägen u
 
 ## 📄 Lizenz
 
-MIT-Lizenz
+Für Code und Dokumentation gilt die [MIT-Lizenz](LICENSE). Für Daten und API-Zugriff gelten [eigene Bedingungen](NOTICE.md). Der Link [Data: zbiorkom.live](https://zbiorkom.live/) muss neben den Daten von Zbiorkom sichtbar bleiben, auch auf eigenen Karten.

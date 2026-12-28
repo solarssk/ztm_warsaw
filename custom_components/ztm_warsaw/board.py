@@ -15,6 +15,7 @@ from typing import Any, Mapping
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
+from . import predictions
 from . import transitous as api
 from .vehicles import distance_m
 
@@ -134,6 +135,8 @@ class Boards:
     def __init__(self, loop: asyncio.AbstractEventLoop | None = None) -> None:
         """Keep data in memory for this HA instance only."""
         self._loop = loop
+        self._poles: dict[Stop, tuple[float, str | None]] = {}
+        self._predictions_after = 0.0
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage]] = {}
         self._locks: dict[Stop, _Gate] = {}
@@ -193,6 +196,7 @@ class Boards:
         deadline = min(
             self._trim(self._pages, LIVE_TTL, now),
             self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
+            self._trim(self._poles, LOCATION_TTL, now),
             self._trim(self._locations, LOCATION_TTL, now),
         )
         if self._loop is not None and deadline < float("inf"):
@@ -262,6 +266,30 @@ class Boards:
                 with self.request(live=window is None):
                     return await self._fetch(hass, stop, now, window)
 
+    async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> api.BoardPage:
+        """Share stop predictions under the board lock, with independent limits and failure handling."""
+        if stop.station or stop.wkd or not predictions.needed(page) or monotonic() < self._predictions_after:
+            return page
+        try:
+            async with asyncio.timeout(3):
+                now = monotonic()
+                cached = self._poles.get(stop)
+                if cached is None or now - cached[0] >= LOCATION_TTL:
+                    code = await predictions.locate(hass, stop.name, stop.pole, stop.lat, stop.lon)
+                    if code:
+                        self._poles[stop] = now, code
+                else:
+                    code = cached[1]
+                if code and monotonic() >= self._predictions_after:
+                    return await predictions.enrich(hass, code, page)
+        except api.RateLimited as err:
+            self._predictions_after = max(self._predictions_after, monotonic() + _retry_seconds(err.retry_after))
+        except api.StopNotFound:
+            self._poles.pop(stop, None)
+        except (api.TransitousError, TimeoutError):
+            self._predictions_after = max(self._predictions_after, monotonic() + LIVE_TTL)
+        return page
+
     async def _fetch(
         self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,
     ) -> tuple[api.BoardPage, float]:
@@ -271,6 +299,7 @@ class Boards:
             self._check_limit()
             if window is None:
                 page = stop.for_platform(await api.async_board(hass, ident, station=stop.station))
+                page = await self._supplement(hass, stop, page)
                 self._pages[stop] = (monotonic(), page)
             else:
                 page = stop.for_platform(await api.async_schedule(hass, ident, stop.station, *window))

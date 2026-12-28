@@ -231,3 +231,17 @@ async def test_missing_sign_is_not_an_empty_timetable(session):
     assert await api.async_sign(None, "1146", "03") is None
     with pytest.raises(api.TransitousError):
         await api.async_board(None, "pl-Warszawa_114603")
+
+
+async def test_warsaw_live_window_keeps_late_trips_and_honours_busy_servers(session):
+    client, response = session
+    before = datetime.now(UTC).timestamp()
+    await api.async_board(None, "pl-Warszawa_test")
+    params = client.get.call_args.kwargs["params"]
+    assert params["n"] == "40"
+    assert before - 601 <= datetime.fromisoformat(params["time"]).timestamp() <= datetime.now(UTC).timestamp() - 600
+    response.status = 503
+    response.headers = {"Retry-After": "100"}
+    with pytest.raises(api.RateLimited) as error:
+        await api.async_board(None, "pl-Warszawa_test")
+    assert error.value.retry_after == "100"

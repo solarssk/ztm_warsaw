@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous first, then Zbiorkom for missing bus and tram times | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -35,6 +35,14 @@ The search window spans 51.85–52.65° N and 20.35–21.65° E. Within that win
 
 Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro identifier). A station parent can include its own platforms; the internal `00` placeholder is not a platform number. New entries use local stable IDs; migrated entries keep their old IDs for existing dashboards and automations. If the match is ambiguous, setup fails rather than guessing.
 
+## Which time does the card show?
+
+The schedule and calendar always come from Transitous. With predictions on, a visible board or tile keeps Transitous estimates and cancellations. If a Warsaw bus or tram has no estimate, the card can also use the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs). No GPS is required. A late vehicle can still appear for up to ten minutes past its planned time if both boards include the trip.
+
+The public stop name and number must match at a single location within 35 metres. A forecast needs one departure with the same line, destination, mode and scheduled instant on both boards. The duty must agree when supplied. If a match is ambiguous, the service fails or the provider reports only a scheduled time, the timetable remains available without a green dot. Zero delay counts only on an explicit live report. Small differences appear in seconds.
+
+Rail and metro retain their Transitous predictions. The integration has no vehicle location feed for these services. It omits the missing GPS message in their trip details.
+
 ## Live data, accessibility and vehicle identity
 
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
@@ -49,6 +57,8 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 Requests go to fixed HTTPS endpoints through Home Assistant. The integration does not follow redirects, forward legacy city credentials or use Home Assistant's home coordinates for stop discovery. The User-Agent identifies the project and version, not the household. Requests for boards use registered sensor metadata; the WebSocket handler checks Home Assistant read permissions for the sensor and any returned GPS entity.
 
-Transitous receives your search text and public stop-area coordinates or identifiers. GPS requests cover the Warsaw network and exclude your chosen stops and lines. If both position feeds fail, the integration also checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice at most once every ten minutes. The portal and both GPS providers can see the request IP and integration version. The check uses no API key and sends no selections. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
+Transitous receives your search text and public stop-area coordinates or identifiers. For missing Warsaw bus and tram forecasts, Zbiorkom receives a small bounding box around the public stop and its provider-specific ID. This can happen even with GPS disabled. Disable predictions on the card to avoid these lookups. The integration shares a live board for one minute and caches the resolved ID for up to a day. GPS requests cover the Warsaw network and exclude your chosen stops and lines. If both position feeds fail, the integration also checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice at most once every ten minutes. The portal and both GPS providers can see the request IP and integration version. The check uses no API key and sends no selections. Normal Home Assistant history may retain entity information. Diagnostics redact city credentials but can contain public boarding-place names and identifiers that describe your choices. Review them before sharing publicly.
+
+Read the [source credits and terms](https://github.com/solarssk/ztm_warsaw/blob/main/NOTICE.md). Keep [Data: zbiorkom.live](https://zbiorkom.live/) visible beside derived times, map pins and distances in your own views.
 
 See [troubleshooting](06-Troubleshooting.md) for missing data and [security reporting](https://github.com/solarssk/ztm_warsaw/blob/main/SECURITY.md) for vulnerabilities.

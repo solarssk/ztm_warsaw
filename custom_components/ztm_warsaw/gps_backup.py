@@ -12,7 +12,7 @@ from .gps_wire import MAX_AGE_SECONDS, Fields, InvalidFeed, Snapshot, StaleFeed,
 POSITIONS = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/vehiclePositions"
 UPDATES = "https://api.zbiorkom.live/api6-open/warsaw/gtfsRealtime/default/tripUpdates"
 UPDATE_LIMIT = 3 * 1024 * 1024
-SOURCE = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · zbiorkom.live"
+SOURCE = "Miasto Stołeczne Warszawa (https://api.um.warszawa.pl/) · Data: zbiorkom.live (https://zbiorkom.live/)"
 type Schedule = set[tuple[str, str]]
 type Slot = tuple[str, str, str]  # line, service date, time at origin
 _DATED = re.compile(r"(\d{4})-(\d\d)-(\d\d):([A-Za-z0-9-]+):[A-Za-z0-9]+:[A-Za-z0-9]+:([0-4]\d)([0-5]\d)")
@@ -37,7 +37,7 @@ def _assignment(trip: Fields, vehicle: Fields) -> tuple[Slot, Assignment]:
 
 
 def _update(raw: bytes, now: float, lines: set[str]) -> tuple[Slot, Assignment, int] | None:
-    """Read assignment evidence only. Stop predictions stay with Transitous."""
+    """Read assignment evidence only. The separate stop board supplies predictions."""
     entity = dict(_fields(raw))
     if entity.get(2) or 3 not in entity:
         return None
