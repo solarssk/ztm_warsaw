@@ -21,6 +21,7 @@
 #### 🔧 Naprawiono
 
 - **Autobusy i tramwaje.** Przy włączonych prognozach szczegóły kursu mogą pokazać opóźnienie lub odwołanie ze Zbiorkomu nawet przy wyłączonym GPS.
+- **Szczegóły opóźnionego kursu.** Po planowej godzinie odjazdu szczegóły pozostają otwarte, dopóki aktualna prognoza wskazuje późniejszy odjazd.
 - **Ruchliwe przystanki.** Karta uwzględnia spóźnione kursy z ostatnich 10 minut i nadal sprawdza prognozy oraz odwołania dla 20 nadchodzących odjazdów.
 - **Punktualność.** Karta pokazuje różnice poniżej minuty w sekundach i oznacza punktualny odjazd tylko wtedy, gdy prognoza zgadza się z rozkładem.
 - **Kolej i metro.** W szczegółach kursu nie pojawia się już komunikat o braku GPS dla linii bez obsługi lokalizacji.
@@ -43,6 +44,7 @@
 #### 🔧 Fixed
 
 - **Buses and trams.** With predictions on, trip details can show a delay or cancellation from Zbiorkom even with GPS off.
+- **Delayed trips.** After the scheduled departure time, trip details stay open as long as a fresh forecast still puts the departure ahead.
 - **Busy stops.** The card checks for late trips from the past 10 minutes while keeping forecasts and cancellations for the next 20 departures.
 - **Punctuality.** The card shows differences of less than a minute in seconds and marks a trip on time only if the prediction matches the timetable.
 - **Rail and metro.** Trip details no longer report missing GPS for services without location support.

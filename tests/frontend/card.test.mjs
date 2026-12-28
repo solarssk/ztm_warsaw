@@ -1884,6 +1884,81 @@ test("a supplement changes only the selected departure in details and expires wi
   }
 });
 
+test("an open delay follows the same vehicle after the board or tile advances", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  t.after(() => { delete window.loadCardHelpers; });
+  const first = {...gpsRow, scheduled:at(1), zbiorkom:{estimated:at(4)}};
+  const next = {trip:"next", scheduled:at(11), headsign:"Test B"};
+  for (const config of surfaces) {
+    stamp = now;
+    const pending = Promise.withResolvers();
+    window.loadCardHelpers = () => pending.promise;
+    const data = {...withPosition(at(0)), demo:sensor("000", at(1))};
+    const card = await tripCard(t, config, data, [first, next]);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Expected 08:19 Scheduled 08:16/);
+    stamp += 61000;
+    card.render();
+    assert.match(card.content.text(), /Test B/);
+    assert.doesNotMatch(card.frame.text(), /Test A|08:19|zbiorkom/);
+    assert.equal(card.dialog.open, true);
+    assert.equal(card.dialog.headerTitle, "000 → Test A");
+    assert.match(card.dialog.text(), /Vehicle TEST/);
+    assert.match(card.dialog.text(), /Data: zbiorkom.live/);
+    pending.resolve({createCardElement:() => document.createElement("hui-map-card")});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(card.dialog.querySelectorAll("hui-map-card").length, 1);
+    const page = card.pages.get("demo");
+    card.pages.set("demo", {...page, rows:[next, {...first, zbiorkom:{estimated:at(3)}}]});
+    card.render();
+    assert.match(card.dialog.text(), /Expected 08:18/);
+    stamp = page.expires;
+    card.render();
+    assert.equal(card.dialog.open, false);
+    assert.equal(card.map, undefined);
+  }
+});
+
+test("the last delayed trip closes on its forecast even with an empty tile", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const timers = new Map();
+  t.mock.method(globalThis, "setTimeout", (fn, ms) => {
+    timers.set(fn, ms);
+    return fn;
+  });
+  const first = {trip:"last", scheduled:at(1), headsign:"Test A", zbiorkom:{estimated:at(1.5)}};
+  const card = await tripCard(t, {tile:true}, {demo:sensor("000", at(1))}, [first]);
+  tapFirst(card);
+  stamp += 61000;
+  card.render();
+  assert.equal(card.content.children[0].disabled, true);
+  assert.equal(card.dialog.open, true);
+  assert.equal(timers.get(card.timer), 29001);
+  stamp += timers.get(card.timer);
+  card.timer();
+  assert.equal(card.dialog.open, false);
+});
+
+test("a replacement, withdrawn forecast or cancellation cannot prolong an elapsed trip", async t => {
+  let stamp = now;
+  t.mock.method(Date, "now", () => stamp);
+  const row = {trip:"first", scheduled:at(1), headsign:"Test A", zbiorkom:{estimated:at(4)}};
+  for (const change of [{trip:"other"}, {scheduled:at(0)}, {zbiorkom:null}, {zbiorkom:{cancelled:true}}]) {
+    stamp = now;
+    const card = await tripCard(t, {}, {demo:sensor("000", at(1))}, [row]);
+    tapFirst(card);
+    stamp += 61000;
+    card.render();
+    assert.equal(card.dialog.open, true);
+    const page = card.pages.get("demo");
+    card.pages.set("demo", {...page, rows:[{...row, ...change}]});
+    card.render();
+    assert.equal(card.dialog.open, false);
+  }
+});
+
 test("secondary cancellations are visible on tap without hiding or changing the primary trip", async t => {
   t.mock.method(Date, "now", () => now);
   const row = {...gpsRow, wheelchair:true, zbiorkom:{cancelled:true}};

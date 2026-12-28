@@ -370,23 +370,28 @@ function nextInstant(first, attributes, label, previous) {
   return Number.NaN;
 }
 
+function predictionRow(entity, attrs, raw) {
+  // Older board responses tagged a replacement estimate or cancellation inline.
+  const dep = raw.prediction_source === "zbiorkom.live" ?
+    {...raw, estimated:null, cancelled:false, zbiorkom:raw} : raw;
+  const planned = Date.parse(dep.scheduled);
+  const live = !dep.cancelled && dep.estimated != null;
+  const at = live ? Date.parse(dep.estimated) : planned;
+  return { entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? raw, gps:dep.gps, outage:dep.gps_unavailable === true,
+    supplement:dep.zbiorkom,
+    maintenance:dep.city_maintenance === true, accessible:dep.wheelchair === true,
+    cancelled: dep.cancelled, headsign: dep.headsign,
+    line: String(attrs["Line, Number"]) };
+}
+
 function predictedRows(entity, attrs, departures, options, now) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
   for (const raw of departures) {
-    // Older board responses tagged a replacement estimate or cancellation inline.
-    const dep = raw.prediction_source === "zbiorkom.live" ?
-      {...raw, estimated:null, cancelled:false, zbiorkom:raw} : raw;
-    const planned = Date.parse(dep.scheduled);
-    const live = !dep.cancelled && dep.estimated != null;
-    const at = live ? Date.parse(dep.estimated) : planned;
-    if (!Number.isFinite(at) || !Number.isFinite(planned) || at < now) continue;
-    if (dep.cancelled ? options.show_cancelled === false : at < now + walk * 60000) continue;
-    rows.push({ entity, at, planned, live, trip:dep.trip ?? dep.gps?.trip ?? raw, gps:dep.gps, outage:dep.gps_unavailable === true,
-      supplement:dep.zbiorkom,
-      maintenance:dep.city_maintenance === true, accessible:dep.wheelchair === true,
-      cancelled: dep.cancelled, headsign: dep.headsign,
-      line: String(attrs["Line, Number"]) });
+    const row = predictionRow(entity, attrs, raw);
+    if (!Number.isFinite(row.at) || !Number.isFinite(row.planned) || row.at < now) continue;
+    if (row.cancelled ? options.show_cancelled === false : row.at < now + walk * 60000) continue;
+    rows.push(row);
   }
   return rows;
 }
@@ -1066,6 +1071,11 @@ function detailDeparture(row) {
   return {...row, at, live:true, zbiorkom:true};
 }
 
+function sameDeparture(candidate, original) {
+  return candidate?.entity === original.entity && candidate.trip === original.trip &&
+    candidate.headsign === original.headsign && (candidate.planned ?? candidate.at) === (original.planned ?? original.at);
+}
+
 function followingDepartures(row, rows, config, now) {
   const count = config.detail_count;
   if (!Number.isInteger(count) || count < 1 || count > 5) return [];
@@ -1420,7 +1430,7 @@ class ZtmWarsawCard extends HTMLElement {
 
   lineChanged(old, value) {
     if (!this.selected || !this.config.detail_map || old.states === value.states) return false;
-    const line = this.selected.view.row.line;
+    const line = this.selected.row.line;
     return [old, value].some(hass => linePins(hass, line, Date.now()).some(p => old.states[p.id] !== value.states[p.id]));
   }
 
@@ -1543,7 +1553,7 @@ class ZtmWarsawCard extends HTMLElement {
     this.refreshTrip(now, t);
     const expiry = Array.from(this.views.values(), view =>
       view.row && mapPin(this._hass, view.row, now)?.seen + 90000).filter(Number.isFinite);
-    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, this.nextTick(now, rows.length, upcoming.length), ...expiry,
+    const wake = Math.min(this.selected?.wake ?? Infinity, deadline, this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
@@ -1697,7 +1707,7 @@ class ZtmWarsawCard extends HTMLElement {
       this.shadowRoot.append(this.dialog);
     }
     // A tile and same-time board rows reuse their DOM across different trips.
-    this.selected = {view, trip:view.row.trip};
+    this.selected = {view, row:view.row};
     this.render();
     this.dialog.open = true;
   }
@@ -1715,15 +1725,32 @@ class ZtmWarsawCard extends HTMLElement {
     }
   }
 
+  selectedDeparture(now) {
+    const {view, row} = this.selected;
+    if (sameDeparture(view.row, row) && view.row.at >= now && Array.from(this.views.values()).includes(view)) {
+      return detailDeparture(view.row);
+    }
+    // The board may have advanced. Only a fresh delay for the same boarding
+    // event can keep its dialog open. Never reuse a previous page's forecast.
+    const page = this.pages.get(row.entity);
+    if (!page || page.expires <= now) return;
+    const attrs = this._hass.states[row.entity].attributes;
+    for (const raw of page.rows) {
+      const candidate = predictionRow(row.entity, attrs, raw);
+      if (!sameDeparture(candidate, row)) continue;
+      const detail = detailDeparture(candidate);
+      if (detail.zbiorkom && detail.at > detail.planned && detail.at >= now) return detail;
+    }
+  }
+
   refreshTrip(now, t) {
     if (!this.selected) return;
-    const {view, trip} = this.selected;
-    const primary = view.row;
-    if (!primary || primary.trip !== trip || primary.at < now || !Array.from(this.views.values()).includes(view)) {
+    const row = this.selectedDeparture(now);
+    if (!row) {
       this.clearTrip();
       return;
     }
-    const row = detailDeparture(primary);
+    this.selected.row = row;
     const following = followingDepartures(row, this.detailRows, this.config, now);
     const pin = this.config.detail_map ? mapPin(this._hass, row, now) : null;
     const attrs = this._hass.states[row.entity].attributes;
@@ -1759,7 +1786,8 @@ class ZtmWarsawCard extends HTMLElement {
   updateToggle(pins, row, t) {
     const now = Date.now();
     const start = scheduledStart(row);
-    const wake = Math.min(start > now ? start : Infinity, ...pins.map(p => p.seen + 90000));
+    const wake = Math.min(row.at >= now ? row.at : Infinity, start > now ? start : Infinity,
+      ...pins.map(p => p.seen + 90000));
     this.selected.wake = wake;
     if (!pins.length) {
       this.selected.fleet = false;
@@ -1794,7 +1822,7 @@ class ZtmWarsawCard extends HTMLElement {
     const card = await pending;
     clearTimeout(timeout);
     if (target !== this.map) return;
-    const row = this.selected.view.row;
+    const row = this.selected.row;
     const current = this.selected.fleet ? fleetKey(linePins(this._hass, row.line, Date.now())) :
       mapPin(this._hass, row, Date.now())?.id;
     if (!card || current !== target.id) {
@@ -1813,8 +1841,6 @@ class ZtmWarsawCard extends HTMLElement {
     const attrs = this._hass.states[id]?.attributes;
     const line = row?.line || attrs?.["Line, Number"] || "–";
     const view = this.tileView ??= this.createRow({line});
-    if (this.selected && (view.row?.entity !== row?.entity ||
-        (view.row?.planned ?? view.row?.at) !== (row?.planned ?? row?.at))) this.clearTrip();
     view.row = row;
     this.views = new Map([["tile", view]]);
     const {button, badge, direction} = view;
