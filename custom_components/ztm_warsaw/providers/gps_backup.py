@@ -89,7 +89,7 @@ def _verified(snapshot: Snapshot, reports: Reports) -> frozenset[str]:
         return frozenset()
     observed = Counter((v.line, v.number) for v in snapshot.positions)
     listed = Counter((r.line, r.number) for r in reports.values() if r)
-    lines = {line for line, _ in observed}
+    lines = {vehicle.line for vehicle in snapshot.positions}
     for key, count in (observed | listed).items():
         if count != 1 or key not in observed or key not in listed:
             lines.discard(key[0])
