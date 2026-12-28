@@ -4,130 +4,237 @@
 
 ## [Unreleased]
 
-### Adopter action
-
-- **Własne karty mapy.** Jeśli karta wskazuje konkretny identyfikator znacznika przystanku, po aktualizacji sprawdź, czy nadal pasuje.
-- **Custom map cards.** If a card references a stop marker by entity ID, check that ID after upgrading.
+## [2.0.2] - 2026-12-28
 
 ### Polski
 
-- **Metro.** Na Świętokrzyskiej wybierzesz właściwą linię dla danego peronu, a duże rozkłady łatwiej się wczytują.
-- **Operator linii.** Gdy zmieni się identyfikator operatora warszawskiej linii, zobaczysz błąd aktualizacji zamiast pustego rozkładu.
-- **Wyszukiwanie przystanków.** Znów można wybrać słupek po nazwie lub wpisać jego numer, np. `1146/03`.
-- **Zapisane przystanki.** Rozkłady wracają po zmianie formatu danych bez ponownego dodawania przystanków.
-- **Dostępność GPS.** Pojazdy widać na mapie linii, ale przy różnych identyfikatorach kursu w rozkładzie i GPS brakuje pozycji i odległości dla konkretnego odjazdu.
-- **Mapa całej linii.** W szczegółach odjazdu sprawdzisz planowy start kursu, gdy brakuje GPS, i zobaczysz na mapie pojazdy linii w obu kierunkach.
-- **Własna nazwa przystanku na mapie.** Nazwa i ikona znacznika zostają po usunięciu jednej z kilku linii na tym samym przystanku.
-- **Mniejsze zużycie pamięci.** Po wyszukaniu wielu przystanków Home Assistant automatycznie zwalnia pamięć zajmowaną przez nieaktualne rozkłady.
+#### ⚠️ Przy aktualizacji
+
+- **Własne karty mapy.** Jeśli karta wskazuje znacznik przystanku po identyfikatorze encji, sprawdź, czy identyfikator nadal się zgadza.
+
+#### ➕ Dodano
+
+- **Mapa całej linii.** W szczegółach odjazdu można wyświetlić pojazdy z aktualną pozycją GPS w obu kierunkach.
+- **Wyszukiwanie po numerze.** Wpisanie pełnego numeru, np. `1146/03`, pozwala wybrać konkretny słupek.
+
+#### 🔄 Zmieniono
+
+- **GPS autobusów i tramwajów.** Pozycje z mkuran.pl znów można powiązać z kursami w Transitous. Dotychczasowe ustawienia mapy i odległości pozostają bez zmian.
+- **Szczegóły kursu.** Przed startem karta pokazuje planową godzinę rozpoczęcia kursu, jeśli jest znana. Po starcie pokazuje potwierdzoną pozycję z godziną pomiaru albo informację o braku pozycji.
+- **Operator linii.** Gdy identyfikator zapisanego operatora nie pasuje już do kursów linii miejskiej, czujnik zgłasza błąd aktualizacji zamiast pustego rozkładu.
+
+#### 🔧 Naprawiono
+
+- **Zapisane przystanki.** Po zmianie formatu danych w Transitous rozkłady znów się wczytują bez ponownego dodawania przystanków.
+- **Wyszukiwanie po nazwie.** Po wyborze przystanku znów widać dostępne słupki i perony metra.
+- **Metro Świętokrzyska.** Wybór A14 pokazuje odjazdy M1, a C11 odjazdy M2. Każda lista obejmuje oba kierunki.
+- **Duże rozkłady.** Zapytania o metro pomijają pobliskie przystanki uliczne. Jeśli rozkład przekracza limit rozmiaru, integracja pobiera go w dwóch częściach i zapisuje dopiero po otrzymaniu obu.
+- **Wspólne znaczniki.** Usunięcie jednej z kilku linii na przystanku nie zmienia już identyfikatora, własnej nazwy ani ikony wspólnego znacznika.
+- **Zużycie pamięci.** Home Assistant zwalnia pamięć po nieudanych wyszukiwaniach i usuwa nieaktualne rozkłady również po zamknięciu pulpitu.
+
+#### 🔒 Bezpieczeństwo
+
+- **Testy kart.** Serwer testowy Lovelace udostępnia tylko pliki z listy utworzonej przy starcie. Zmiana dotyczy wyłącznie testów.
+
+#### ℹ️ Znane ograniczenia
+
+- **GPS konkretnego kursu.** Jeśli brakuje aktualnej pozycji lub nie da się jednoznacznie przypisać pojazdu do odjazdu, karta nie pokazuje jego odległości. Mapa linii nadal pokazuje pojazdy z aktualną pozycją.
 
 ### English
 
-- **Metro.** At Świętokrzyska, each platform shows its own line, and large timetables load more reliably.
-- **Line operator.** If the operator ID changes for a Warsaw line, you’ll see an update error instead of an empty timetable.
-- **Stop search.** Find a stop by name again or enter its full number, such as `1146/03`.
-- **Saved stops.** Timetables work again after the data format change without having to add your stops again.
-- **GPS availability.** Vehicles still appear on the line map, but when the timetable and GPS use different trip IDs, the selected departure has no position or distance.
-- **Line map.** Open a departure to see the scheduled start when GPS is missing or view vehicles in both directions on one map.
-- **Custom stop names on the map.** A stop marker keeps its name and icon when one of several lines serving the stop is removed.
-- **Lower memory use.** After a search across many stops, Home Assistant automatically frees the memory used by expired timetables.
+#### ⚠️ Adopter action
+
+- **Custom map cards.** If a card references a stop marker by entity ID, check that the ID still matches after updating.
+
+#### ➕ Added
+
+- **Line map.** Open a departure to see vehicles with recent GPS positions in both directions.
+- **Search by number.** Enter the full boarding point number, such as `1146/03`, to select a specific stop pole.
+
+#### 🔄 Changed
+
+- **Bus and tram GPS.** Positions from mkuran.pl can now be matched to Transitous trips again. Existing map and distance settings are preserved.
+- **Trip details.** Before a trip starts, the card shows its scheduled start time when known. Once the trip starts, it shows a confirmed position with its timestamp or indicates that no position is available.
+- **Line operator.** If the saved operator ID no longer matches a city line’s trips, the sensor reports an update error instead of showing an empty timetable.
+
+#### 🔧 Fixed
+
+- **Saved stops.** Timetables load again after the Transitous data format change without having to add stops again.
+- **Search by name.** Selecting a stop once again lists its boarding points and metro platforms.
+- **Świętokrzyska metro station.** Selecting A14 shows M1 departures and C11 shows M2 departures. Each list covers both directions.
+- **Large timetables.** Metro requests exclude nearby street stops. If a timetable exceeds the size limit, the integration fetches it in two parts and saves it only after both arrive.
+- **Shared markers.** Removing one of several lines at a stop now preserves the shared marker’s entity ID, custom name and icon.
+- **Memory use.** Home Assistant frees memory after unsuccessful searches and clears expired timetables even after the dashboard closes.
+
+#### 🔒 Security
+
+- **Card tests.** The Lovelace test server serves only files listed at startup. This change affects tests only.
+
+#### ℹ️ Known limitations
+
+- **GPS for individual trips.** If the position is stale or no single vehicle matches a departure, the distance is unavailable. The line map still shows vehicles with recent positions.
 
 ## [2.0.1] - 2026-12-27
 
 ### Polski
 
-Po aktualizacji do 2.0 na części przystanków mogło zabraknąć odjazdów. Teraz Home Assistant podpowiada, jak je przywrócić.
+#### 🔄 Zmieniono
 
-- 🛠️ **Przywracanie odjazdów.** Jeśli brakuje lokalizacji przystanku, w sekcji Naprawy pojawia się instrukcja ponownego wyboru przystanku.
-- 🕒 **Przerwa w wyszukiwaniu.** Po przekroczeniu limitu zapytań wyszukiwanie przystanków zostaje wstrzymane na czas wskazany przez Transitous.
+- **Przerwa w wyszukiwaniu.** Po przekroczeniu limitu zapytań wyszukiwanie przystanków zostaje wstrzymane na czas wskazany przez Transitous.
+
+#### 🔧 Naprawiono
+
+- **Przywracanie odjazdów.** Jeśli brakuje lokalizacji przystanku, w sekcji Naprawy pojawia się instrukcja ponownego wyboru przystanku.
 
 ### English
 
-Departures could disappear from some stops after the upgrade to 2.0. Home Assistant now explains how to restore them.
+#### 🔄 Changed
 
-- 🛠️ **Restoring departures.** If a stop has no location, Repairs shows how to select the stop again.
-- 🕒 **Stop searches pause automatically.** When Transitous limits requests, Home Assistant waits as long as the service recommends before searching again.
+- **Stop searches pause automatically.** When Transitous limits requests, Home Assistant waits as long as the service recommends before searching again.
+
+#### 🔧 Fixed
+
+- **Restoring departures.** If a stop has no location, Repairs shows how to select the stop again.
 
 ## [2.0.0] - 2026-12-27
 
 ### Polski
 
-- **Przeniosłem rozkłady do Transitous.** Integracja działa bez klucza miejskiego API i pobierania plików GTFS. Obejmuje też połączenia KM i WKD w aglomeracji warszawskiej.
-- **Zachowałem identyfikatory encji z 1.2.1.** Jeśli nie uda się dopasować przystanku, wybierz go ponownie w ustawieniach linii.
-- **Dodałem tablicę odjazdów i kafelki** z edytorem w Home Assistant. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
-- **Dodałem pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
+#### ➕ Dodano
+
+- **Tablica odjazdów i kafelki.** Karty można skonfigurować w edytorze Home Assistant. Szczegóły kursu pokazują kolejne odjazdy, prognozy i potwierdzoną dostępność dla osób na wózkach.
+- **Pozycje GPS ze zbiorkom.live.** Mapę i odległość pojazdu możesz włączyć osobno dla każdej linii.
+
+#### 🔄 Zmieniono
+
+- **Rozkłady z Transitous.** Integracja działa bez klucza miejskiego API i pobierania plików GTFS. Obejmuje też połączenia KM i WKD w aglomeracji warszawskiej.
+- **Identyfikatory encji z 1.2.1 pozostają bez zmian.** Jeśli nie uda się dopasować przystanku, wybierz go ponownie w ustawieniach linii.
 
 ### English
 
-- **I moved timetables to Transitous.** The integration works without a city API key or GTFS downloads. It also covers KM and WKD services in the Warsaw area.
-- **I kept entity IDs from 1.2.1.** If a stop cannot be matched, select it again in the line settings.
-- **I added a departure board and tiles** with a visual editor in Home Assistant. Trip details show later departures, predictions and confirmed wheelchair access.
-- **I added GPS positions from zbiorkom.live.** You can enable the map and vehicle distance separately for each line.
+#### ➕ Added
+
+- **Departure board and tiles.** Configure both in the Home Assistant visual editor. Trip details show later departures, predictions and confirmed wheelchair access.
+- **GPS positions from zbiorkom.live.** You can enable the map and vehicle distance separately for each line.
+
+#### 🔄 Changed
+
+- **Timetables from Transitous.** The integration works without a city API key or GTFS downloads. It also covers KM and WKD services in the Warsaw area.
+- **Entity IDs from 1.2.1 stay the same.** If a stop cannot be matched, select it again in the line settings.
 
 ## [2.0.0b6] - 2026-12-26
 
 ### Polski
 
-- **Usunąłem dwa ostrzeżenia** pojawiające się przy starcie Home Assistanta podczas grupowania pojazdów. Ustawienia linii pozostają bez zmian.
+#### 🔧 Naprawiono
+
+- **Start Home Assistant.** Grupowanie pojazdów nie powoduje już dwóch ostrzeżeń. Ustawienia linii pozostają bez zmian.
 
 ### English
 
-- **I fixed two startup warnings** that Home Assistant logged when grouping vehicles. Your line settings stay the same.
+#### 🔧 Fixed
+
+- **Startup warnings.** Home Assistant no longer logs two warnings when grouping vehicles. Your line settings stay the same.
 
 ## [2.0.0b5] - 2026-12-26
 
 ### Polski
 
+#### ➕ Dodano
+
 - **Każda linia z włączoną mapą** ma osobną grupę pojazdów. Możesz wyłączyć pinezki i nadal mierzyć odległość.
+- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
+
+#### 🔄 Zmieniono
+
 - **Pinezka pojazdu** pokazuje numer taborowy i znany kierunek. Jeśli dostawca potwierdzi przydział brygady, jej numer zastąpi numer taborowy.
 - **Wyszukiwanie przystanków** obejmuje aglomerację warszawską, a na wspólnych stacjach kolejowych znajdziesz SKM i KM. Zapisane przystanki zachowują identyfikatory.
-- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
+
+#### 🔧 Naprawiono
+
+- **Odpowiedzi Transitous.** Zbyt duża lub nieprawidłowa odpowiedź nie zastępuje już rozkładu pustą tablicą.
 
 ### English
 
+#### ➕ Added
+
 - **Each line with map pins** has its own vehicle group. You can turn off pins and keep distance tracking on.
+- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
+
+#### 🔄 Changed
+
 - **Vehicle pins** show the fleet number and the destination when known. A confirmed brigade number replaces the fleet number.
 - **Stop search** covers the Warsaw metropolitan area and offers SKM and KM at shared mainline stations. Saved stops keep their IDs.
-- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
+
+#### 🔧 Fixed
+
+- **Transitous responses.** An oversized or malformed response no longer replaces the timetable with an empty board.
 
 ## [2.0.0b4] - 2026-12-25
 
 ### Polski
 
-- **Rozszerzyłem testy** kart, czujników i obsługi dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
+#### 🔄 Zmieniono
+
+- **Testy kart i czujników.** Dodatkowe testy obejmują też dni bez odjazdów. Wygląd kart i ustawienia pozostają bez zmian.
 
 ### English
 
-- **I expanded tests** for cards, sensors and days without departures. Card layouts and settings stay the same.
+#### 🔄 Changed
+
+- **Card and sensor tests.** Additional tests cover days without departures. Card layouts and settings stay the same.
 
 ## [2.0.0b3] - 2026-12-25
 
 ### Polski
 
+#### ➕ Dodano
+
 - **Wybierz przewoźnika**, gdy kilku operatorów używa tego samego numeru linii na przystanku. Jeśli po aktualizacji przystanek jest niedostępny, wyszukaj go ponownie w ustawieniach.
+
+#### 🔧 Naprawiono
+
 - **Status linii** pozostaje widoczny, nawet gdy brakuje części danych przewoźnika.
 
 ### English
 
+#### ➕ Added
+
 - **Choose the operator** when several operators use the same line number at a stop. If a stop becomes unavailable after upgrading, search for it again in its settings.
+
+#### 🔧 Fixed
+
 - **Service status** stays visible when some operator details are missing.
 
 ## [2.0.0b2] - 2026-12-25
 
 ### Polski
 
+#### ➕ Dodano
+
 - **Symbol wózka** pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
-- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Usunąłem puste pola po miejskim API.
+
+#### 🔄 Zmieniono
+
+- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Puste pola po miejskim API zniknęły.
 - **W Marketplace** znajdziesz integrację w kategorii transportu publicznego.
 
 ### English
 
+#### ➕ Added
+
 - **The wheelchair symbol** appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
-- **Departure attributes** show the operator, transport mode and route ID when available. I removed empty fields from the former city API.
+
+#### 🔄 Changed
+
+- **Departure attributes** show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
 - **In Marketplace**, find the integration under Public transport.
 
 ## [2.0.0b1] - 2026-12-25
 
 ### Polski
+
+#### ➕ Dodano
 
 - **Transitous** dostarcza rozkłady i prognozy bez klucza miejskiego API. Możesz wyszukać również połączenia SKM, KM i WKD.
 - **W edytorze pulpitu** wybierz tablicę odjazdów lub kafelek. Dotknij odjazdu, żeby zobaczyć kolejne kursy i mapę, jeśli pojazd ma potwierdzoną pozycję.
@@ -135,87 +242,204 @@ Departures could disappear from some stops after the upgrade to 2.0. Home Assist
 
 ### English
 
+#### ➕ Added
+
 - **Transitous** provides timetables and predictions without a city API key. You can also search for SKM, KM and WKD services.
 - **In the dashboard editor**, choose a departure board or tile. Tap a departure to see later trips and a map when the vehicle position is confirmed.
 - **Map pins and vehicle distance** can be enabled separately for each line. Positions come from zbiorkom.live without downloading the full GTFS timetable.
 
 ## [1.2.1] - 2026-11-04
 
-Update through Marketplace or HACS and restart Home Assistant. No reconfiguration is needed.
+### Polski
 
-### Changed
+#### ⚠️ Przy aktualizacji
 
-- **Installation with Marketplace**: the installation guide now covers Home Assistant 2026.11 and keeps the HACS instructions for older versions.
+- **Instalacja.** Zaktualizuj integrację przez Marketplace lub HACS i uruchom ponownie Home Assistant. Linie i przystanki zachowują ustawienia, a minimalna wersja Home Assistant to nadal 2026.1.
+- **Przejście z HACS.** Po aktualizacji do Home Assistant 2026.11 zainstalowane repozytoria HACS i ich aktualizacje trafiają automatycznie do Marketplace.
+
+#### ➕ Dodano
+
+- **Test na Home Assistant 2026.11.0.** Automatyczny test konfiguruje linię, pobiera rozkład z symulatora miejskiego API, sprawdza czujnik i wyładowuje integrację.
+
+#### 🔄 Zmieniono
+
+- **Marketplace i HACS.** Instrukcje w ośmiu wersjach językowych README i w wiki opisują instalację przez Marketplace od Home Assistant 2026.11 oraz przez HACS na wcześniejszych wersjach.
+- **Narzędzia projektu.** Zaktualizowano zależności używane do sprawdzania kodu i przygotowywania wydań.
+
+#### ℹ️ Znane ograniczenia
+
+- **Zakres testów.** Pełny zestaw testów przeszedł na wersjach 2026.1 i 2026.10.4. Na wersji 2026.11.0 narzędzia testowe pozwalały wówczas sprawdzić tylko podstawowy scenariusz.
+
+### English
+
+#### ⚠️ Adopter action
+
+- **Installation.** Update through Marketplace or HACS and restart Home Assistant. Lines and stops keep their settings, and the minimum Home Assistant version remains 2026.1.
+- **Moving from HACS.** Upgrading to Home Assistant 2026.11 automatically transfers installed HACS repositories and their updates to Marketplace.
+
+#### ➕ Added
+
+- **Home Assistant 2026.11.0 test.** An automated check sets up a line, fetches a timetable from a local simulation of the city API, checks the sensor and unloads the integration.
+
+#### 🔄 Changed
+
+- **Marketplace and HACS.** The README in all eight languages and the wiki cover Marketplace installation from Home Assistant 2026.11 and HACS on older versions.
+- **Project tools.** Dependencies for code checks and release preparation were updated.
+
+#### ℹ️ Known limitations
+
+- **Test scope.** The full suite passed on 2026.1 and 2026.10.4. At the time, the test tools supported only the basic scenario on 2026.11.0.
 
 ## [1.2.0] - 2026-10-23
 
-Upgrading from 1.1.4: update through HACS and restart Home Assistant. Nothing has to be set up again.
+### Polski
 
-### Adopter action
+#### ⚠️ Przy aktualizacji
 
-- **Your stops are grouped by line**: each line becomes one entry with its stops under it, and your sensors keep their names, IDs and settings. An automation or card that points at the old *device* needs choosing again, and there is no way back to 1.1.4, so take a backup first.
-- **Home Assistant 2026.1 or newer**: this version needs it, and HACS will not offer the update on an older one, so you stay on 1.1.4 until you upgrade Home Assistant.
-- **Replace an old key with a token now**: the City's old API stopped answering on 21 October 2026, so a line with an old key gets no new timetables. Get a token at [dane.um.warszawa.pl/pl/key-api](https://dane.um.warszawa.pl/pl/key-api) and paste it in the notice in Repairs.
-- **More departures on every sensor**: each sensor now lists the next departure and the three after it, so the "number of departures" choice is gone.
-- **Two entries for the same stop and line?** The second one never had a sensor, so remove it when Repairs tells you.
+- **Kopia zapasowa.** Przed aktualizacją z 1.1.4 przez HACS wykonaj kopię zapasową, bo migracji nie można cofnąć. Po aktualizacji uruchom ponownie Home Assistant.
+- **Wersja Home Assistant.** Wymagana jest wersja 2026.1 lub nowsza. Na starszych wersjach HACS pozostawia integrację w wersji 1.1.4.
+- **Token zamiast klucza.** Stare API miasta przestało odpowiadać 21 października 2026 r. Wygeneruj bezpłatny [token](https://dane.um.warszawa.pl/pl/key-api) dla wszystkich linii i wklej go w sekcji Naprawy.
+- **Urządzenia.** Czujniki zachowują nazwy, identyfikatory i ustawienia. W automatyzacjach i kartach wskazujących stare urządzenie wybierz je ponownie.
+- **Powielone wpisy.** Jeśli sekcja Naprawy wskazuje drugi wpis tej samej linii i przystanku, usuń wpis bez czujnika.
 
-### Added
+#### ➕ Dodano
 
-- **Works with the City's new API**: log in with a token from the new portal, and each key goes only to the right server.
-- **A friendlier setup**: type a part of the stop's name, pick the pole and then a line that really stops there, and the City's abbreviations are understood. Tick *I know the numbers* to type them yourself.
-- **Every stop of a line under one entry**: add another with **Add stop**, and each stop is a device of its own. Entries you already have are grouped for you.
-- **Change your key any time**: **Configure** or **Reconfigure** swaps the key or token, and a token you already use is offered again instead of being pasted twice.
-- **One notice for an old key**: Repairs and the integration page ask once for the whole line, and you can paste a token, reuse another line's (picked by its last four characters) or ignore the notice.
-- **A notice when the City stays silent**: if a line gets no answer for hours (a revoked or expired token looks exactly like that), Repairs says so and tells you what to check. It goes by itself when the City answers.
-- **A status in words**: every stop has a *Status* sensor that says what is going on (runs today, no more today, does not run today, timetables are being updated ...) in your language.
-- **Next departures as their own entities** (off by default): switch on *Next 1*, *Next 2* or *Next 3* in the entity settings to use each following departure in a card or an automation.
-- **First and last bus of the day**: every sensor has `Timetable, First Departure` and `Timetable, Last Departure`, so a card can still say "the last bus left at 23:41" after the last departure.
-- **A walking time for every stop**: set how many minutes it takes you to walk to a stop (*Reconfigure* on the stop), and its sensor skips the departures you could not catch any more.
-- **A calendar of departures** (off by default): switch it on in the entity settings to see the whole day in Home Assistant's calendar, or start an automation "8 minutes before the bus".
-- **Stops and vehicles on the map**: every stop pole is one pin, and a line can show its vehicles too (*Configure* on the line, token needed) with the badge of its line in the colours of ZTM's own signs.
-- **Everything the City says about a vehicle**: its brigade and planned destination, route, operator, depot, registration, year, make, model, floor, number of places, speed and course.
-- **How far the bus is** (off by default, needs a token): switch on *Vehicle distance* in a stop's entity settings for an automation such as "the bus is 500 m away".
-- **Entity names in your language**: the names of the sensors and the calendar are translated, and their IDs stay the same, so nothing you built on them breaks.
-- **Eight languages**: the setup, notices, dialogs and README are now in Polish, Ukrainian, Russian, German, Spanish, French and Italian too. The new languages are machine-translated, so corrections are welcome.
-- **Error messages in your language**: when the City does not answer or refuses a request, the message in the log and in the entry's state is translated too.
-- **Download diagnostics**: one click gives you a file for bug reports, with your key hidden.
-- **Delete a stop's old device**: when a stop is gone from a line, its leftover device has a *Delete* button, and a device still in use cannot be deleted by mistake.
-- **Logo and icons**: the integration carries its own logo, and the next departures, the last update and the calendar have icons of their own.
-- **Releases you can check**: each release has the integration as a signed zip, and the steps to verify it are in SECURITY.md.
-- **A real manual**: the wiki is rewritten in short pages with a quick start, cards and automations to copy, and answers to common questions.
+- **Nowe API miasta.** Integracja obsługuje tokeny i wysyła każde poświadczenie tylko do właściwego serwera.
+- **Wybór przystanku.** Wpisz fragment nazwy lub miejski skrót, wybierz słupek i jedną z obsługujących go linii. Numery można też wpisać ręcznie.
+- **Przystanki jednej linii.** Istniejące przystanki trafiają automatycznie pod jeden wpis linii. Każdy ma osobne urządzenie, a kolejne można dodać w ustawieniach linii.
+- **Zmiana danych dostępowych.** Konfiguracja linii pozwala zmienić klucz lub token i ponownie użyć zapisanego tokenu.
+- **Powiadomienie o starym kluczu.** W sekcji Naprawy i na stronie integracji pojawia się jedno zgłoszenie na linię. Można je zignorować, wkleić nowy token lub wybrać istniejący po czterech ostatnich znakach.
+- **Brak odpowiedzi miasta.** Po kilku godzinach bez odpowiedzi w sekcji Naprawy pojawia się sugestia sprawdzenia ważności tokenu. Znika po wznowieniu odpowiedzi.
+- **Stan kursowania.** Czujnik statusu informuje, czy linia dziś kursuje, czy odjechał ostatni pojazd lub czy trwa aktualizacja rozkładu.
+- **Kolejne odjazdy.** W ustawieniach encji można osobno włączyć trzy domyślnie wyłączone czujniki kolejnych odjazdów do kart i automatyzacji.
+- **Pierwszy i ostatni odjazd.** Atrybuty `Timetable, First Departure` i `Timetable, Last Departure` pozostają dostępne również po ostatnim kursie.
+- **Czas dojścia.** Po ustawieniu czasu dojścia dla przystanku czujnik pomija odjazdy, na które nie można już zdążyć.
+- **Kalendarz odjazdów.** Po włączeniu domyślnie wyłączonego kalendarza można przeglądać rozkład dnia i uruchamiać automatyzacje przed odjazdem.
+- **Mapa.** Każdy słupek ma jeden znacznik. Po podaniu tokenu można włączyć pojazdy dla wybranej linii z oznaczeniami w kolorach ZTM.
+- **Dane pojazdu.** Zależnie od danych miasta widać brygadę, kierunek, trasę, operatora, zajezdnię, rejestrację, rocznik, markę, model, rodzaj podłogi, liczbę miejsc, prędkość i kierunek jazdy.
+- **Odległość od pojazdu.** Domyślnie wyłączony czujnik wymaga tokenu. Można go użyć do uruchomienia automatyzacji, gdy autobus zbliży się do przystanku na 500 m.
+- **Nazwy encji.** Nazwy czujników i kalendarza są tłumaczone bez zmiany identyfikatorów encji.
+- **Osiem języków.** Konfiguracja, komunikaty, okna i README są dostępne po angielsku, polsku, ukraińsku, rosyjsku, niemiecku, hiszpańsku, francusku i włosku. Nowe tłumaczenia przygotowano maszynowo.
+- **Komunikaty błędów.** Dziennik i stan wpisu pokazują przetłumaczone informacje o braku odpowiedzi lub odrzuceniu zapytania.
+- **Diagnostyka.** Plik dołączany do zgłoszenia błędu ukrywa klucz dostępu.
+- **Usuwanie urządzeń.** Po usunięciu przystanku można usunąć pozostałe urządzenie. Urządzenia nadal używane są chronione przed usunięciem.
+- **Logo i ikony.** Integracja ma własne logo, a kolejne odjazdy, ostatnia aktualizacja i kalendarz mają osobne ikony.
+- **Podpisane wydania.** Do wydania dołączono podpisane archiwum ZIP. Instrukcja weryfikacji znajduje się w `SECURITY.md`.
+- **Wiki.** Krótkie instrukcje obejmują pierwsze kroki, przykładowe karty i automatyzacje oraz odpowiedzi na częste pytania.
 
-### Changed
+#### 🔄 Zmieniono
 
-- **The stop's name where you look for it**: entries are titled "Line 176 from Rondo Daszyńskiego 15" (a title you chose stays), and notices in Repairs name the line and the stop.
-- **Clearer texts**: the README and the setup messages explain configuration, keys and errors more naturally in all eight languages.
-- **Proper credits**: the sensor names the City of Warsaw, ZTM and the licence, and the README says plainly that these are scheduled departures.
+- **Tytuły wpisów.** Wpisy i komunikaty w sekcji Naprawy zawierają linię i przystanek. Własne tytuły pozostają bez zmian.
+- **Teksty konfiguracji.** README i komunikaty w ośmiu językach dokładniej opisują konfigurację, dane dostępowe i błędy.
+- **Źródło danych.** Czujnik podaje miasto Warszawę, ZTM i licencję. README wyjaśnia, że godziny pochodzą z rozkładu.
 
-### Fixed
+#### ➖ Usunięto
 
-- **Provider responses**: An oversized or malformed Transitous response is rejected without replacing the timetable with an empty board.
+- **Wybór liczby odjazdów.** Każdy czujnik pokazuje najbliższy odjazd i trzy kolejne.
 
-- **Night lines and midnight**: times after midnight follow the City's own timetable day, so no more "No service" gaps or yesterday's times.
-- **Errors look like errors**: a rejected key or an unreadable answer shows as `unavailable`, not as a misleading "No service".
-- **A quick second try after a hiccup**: if the City cannot be reached for a moment (right after Home Assistant starts, say), your sensors keep their timetable and ask again within minutes instead of an hour.
-- **The stop's name stays after a slow start**: a sensor no longer loses its stop name and map pin when the City is slow to answer after a restart.
-- **No more requests to the old API**: a line with an old key says why it has no timetable, the log says it once, and a new line cannot be set up with an old key.
-- **A quiet log during an outage**: when the City is out for hours, the log says so once and the integration asks less and less often.
-- **Lighter on the City**: the stop list is downloaded once for all your sensors, not once each.
-- **No duplicate entries**: you can no longer add the same stop, pole and line twice.
+#### 🔧 Naprawiono
+
+- **Linie nocne.** Po północy odjazdy uwzględniają dzień rozkładowy miasta, dzięki czemu nie znikają i nie pokazują wczorajszych godzin.
+- **Błędy API.** Odrzucony klucz lub nieczytelna odpowiedź powodują stan `unavailable` zamiast informacji o braku kursów.
+- **Ponawianie zapytań.** Po krótkiej awarii czujniki zachowują rozkład i ponawiają zapytanie po kilku minutach zamiast po godzinie.
+- **Powolny start.** Opóźniona odpowiedź po restarcie nie usuwa już nazwy przystanku ani znacznika mapy.
+- **Stare klucze.** Integracja nie odpytuje wyłączonego API, wyjaśnia przyczynę braku rozkładu i zapisuje komunikat raz. Stary klucz nie pozwala dodać nowej linii.
+- **Dłuższe awarie.** Integracja zapisuje jedno ostrzeżenie i stopniowo wydłuża odstępy między próbami.
+- **Lista przystanków.** Wszystkie czujniki korzystają ze wspólnie pobranej listy.
+- **Duplikaty.** Nie można ponownie dodać tej samej linii na tym samym słupku.
+
+### English
+
+#### ⚠️ Adopter action
+
+- **Backup.** Back up Home Assistant before updating from 1.1.4 through HACS because the migration cannot be undone. Restart Home Assistant after updating.
+- **Home Assistant version.** Version 2026.1 or later is required. HACS keeps older installations on 1.1.4.
+- **Token instead of a key.** The old city API stopped responding on 21 October 2026. Get a free [token](https://dane.um.warszawa.pl/pl/key-api) for all lines and enter it in Repairs.
+- **Devices.** Sensors keep their names, IDs and settings. Select the device again in any automation or card that references the old device.
+- **Duplicate entries.** If Repairs flags a second entry for the same line and stop, remove the entry without a sensor.
+
+#### ➕ Added
+
+- **New city API.** The integration accepts tokens and sends each credential only to the appropriate server.
+- **Stop selection.** Enter part of a name or a city abbreviation, choose a boarding point and select a line that serves it. Numbers can also be entered manually.
+- **Stops grouped by line.** Existing stops move under one entry per line. Each stop has its own device, and *Add stop* lets you add another.
+- **Credential changes.** Use *Configure* or *Reconfigure* to change a key or token or reuse a saved token.
+- **Old key notice.** Repairs and the integration page show one notice per line. Dismiss it, paste a token or choose a saved token by its last four characters.
+- **No response from the city.** After hours without a response, Repairs suggests checking for an expired or revoked token. The notice clears when the city responds.
+- **Service status.** A status sensor shows whether the line runs today, service has ended or the timetable is being updated.
+- **Later departures.** Enable *Next 1*, *Next 2* or *Next 3* in entity settings to use individual departures in cards or automations. These sensors are off by default.
+- **First and last departures.** The `Timetable, First Departure` and `Timetable, Last Departure` attributes remain available after the last trip.
+- **Walking time.** Set a walking time for each stop to skip departures you can no longer catch.
+- **Departure calendar.** Enable the optional calendar to see a full day of trips and trigger automations before departure.
+- **Map.** Each boarding point has one pin. With a token, each line can show vehicles with badges in ZTM colours.
+- **Vehicle details.** City data can include brigade, destination, route, operator, depot, registration, year, make, model, floor type, capacity, speed and heading.
+- **Vehicle distance.** This optional sensor requires a token. Use it to trigger an automation when a bus is 500 m from the stop.
+- **Entity names.** Sensor and calendar names are translated while entity IDs stay the same.
+- **Eight languages.** Setup, notices, dialogs and README are available in English, Polish, Ukrainian, Russian, German, Spanish, French and Italian. The new translations were machine-generated.
+- **Error messages.** Logs and entry status show translated messages when the city rejects a request or fails to respond.
+- **Diagnostics.** Download a file for bug reports with the access key hidden.
+- **Device removal.** Delete an unused device after removing its stop. Devices still in use are protected from deletion.
+- **Logo and icons.** The integration has its own logo and separate icons for later departures, the last update and the calendar.
+- **Signed releases.** Each release includes a signed ZIP archive. See `SECURITY.md` for verification instructions.
+- **Wiki.** Short guides cover setup, sample cards and automations, and common questions.
+
+#### 🔄 Changed
+
+- **Entry titles.** Entries and Repairs notices identify the line and stop. Custom titles stay the same.
+- **Setup text.** The README and setup messages explain configuration, credentials and errors in all eight languages.
+- **Data source.** The sensor credits the City of Warsaw, ZTM and the licence. The README explains that departures are scheduled.
+
+#### ➖ Removed
+
+- **Departure count setting.** Each sensor now lists the next departure and the three after it.
+
+#### 🔧 Fixed
+
+- **Night lines.** After midnight, times follow the city’s timetable day to avoid gaps and departures from the previous day.
+- **API errors.** Rejected keys and unreadable responses set the state to `unavailable` instead of indicating no service.
+- **Retries.** During a brief outage, sensors keep the timetable and retry within minutes instead of an hour.
+- **Slow startup.** A delayed response after restart no longer removes the stop name or map pin.
+- **Old keys.** The integration stops querying the retired API, explains the missing timetable and logs the reason once. Old keys cannot be used to add a line.
+- **Long outages.** The integration logs one warning and gradually increases the interval between retries.
+- **Stop list.** All sensors share a single download of the stop list.
+- **Duplicates.** The same line cannot be added twice at one boarding point.
 
 ## [1.1.4] - 2026-05-19
 
-Upgrading from 1.1.3: update through HACS and restart Home Assistant. No reconfiguration is needed.
+### Polski
 
-### Fixed
+#### ⚠️ Przy aktualizacji
 
-- Changing the number of departures in the options no longer crashes the reload.
-- Every coordinator called the City of Warsaw API twice on startup; each line now fetches once.
-- New entities always get a numeric entity ID such as `sensor.line_28_from_5161_03`, never one derived from the stop name. An existing entity with a name-based ID can be renamed in Settings > Devices & Services.
-- The hourly refresh timer is cancelled when the integration is unloaded instead of leaking on every reload.
+- **Aktualizacja z 1.1.3.** Zaktualizuj integrację przez HACS i uruchom ponownie Home Assistant. Ponowna konfiguracja nie jest potrzebna.
 
-### Changed
+#### 🔄 Zmieniono
 
-- Connection errors are retried like timeouts; the sensor keeps the last known data during a short outage.
-- API responses larger than 2 MB are refused.
-- A sensor writes its state only when something changed, and schedules its own update at the next departure time instead of ticking every minute.
+- **Błędy połączenia.** Integracja ponawia zapytanie tak samo jak po przekroczeniu czasu oczekiwania. Podczas krótkiej awarii czujnik zachowuje ostatnie dane.
+- **Rozmiar odpowiedzi.** Integracja odrzuca odpowiedzi API większe niż 2 MB.
+- **Aktualizacja czujnika.** Czujnik zapisuje stan tylko po zmianie i planuje aktualizację na godzinę odjazdu zamiast sprawdzać stan co minutę.
+
+#### 🔧 Naprawiono
+
+- **Liczba odjazdów.** Zmiana liczby odjazdów w opcjach nie powoduje już błędu przeładowania.
+- **Uruchamianie.** Przy starcie każda linia wysyła jedno zapytanie do miejskiego API zamiast dwóch.
+- **Identyfikatory encji.** Nowe encje używają numerów, np. `sensor.line_28_from_5161_03`. Starszy identyfikator oparty na nazwie przystanku można zmienić w ustawieniach urządzeń i usług.
+- **Przeładowanie.** Wyłączenie integracji anuluje godzinny harmonogram odświeżania, więc kolejne przeładowania nie tworzą dodatkowych zadań.
+
+### English
+
+#### ⚠️ Adopter action
+
+- **Upgrading from 1.1.3.** Update through HACS and restart Home Assistant. No reconfiguration is needed.
+
+#### 🔄 Changed
+
+- **Connection errors.** The integration retries failed connections just like timeouts. The sensor keeps the last known data during short outages.
+- **Response size.** The integration rejects API responses larger than 2 MB.
+- **Sensor updates.** The sensor writes its state only when it changes and schedules an update at the next departure instead of checking every minute.
+
+#### 🔧 Fixed
+
+- **Departure count.** Changing the number of departures in the options no longer breaks reloading.
+- **Startup.** Each line calls the city API once at startup instead of twice.
+- **Entity IDs.** New entities use numbers, such as `sensor.line_28_from_5161_03`. Rename an older name-based ID under Settings → Devices & Services.
+- **Reloading.** Unloading the integration cancels its hourly refresh timer so repeated reloads do not accumulate scheduled tasks.

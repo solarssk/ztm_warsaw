@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [zbiorkom.live](https://zbiorkom.live/), supported Warsaw vehicle positions only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | When published for the trip | [mkuran.pl](https://mkuran.pl/gtfs/), Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -39,6 +39,7 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
 - A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
+- Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via [mkuran.pl](https://mkuran.pl/gtfs/). Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
 - GPS uses the Warsaw GTFS-RT **vehicle positions** endpoint only. A map pin can represent a vehicle without a matching departure; the departure card requires the same line and unique trip ID, a fresh position and permission to read the map entity.
 - Confirmed positions expire after 90 seconds. Fleet number is not a brigade number; the latter is not supplied by this connector.
 

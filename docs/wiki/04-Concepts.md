@@ -52,7 +52,9 @@ Home Assistant shares each stop’s two-day timetable for an hour. When Transito
 
 A visible card checks Transitous automatically. Home Assistant shares predictions for 60 seconds. The browser drops estimates at two minutes and falls back to scheduled times when a lookup fails. Checks pause when the card scrolls out of view or the tab is hidden. A response covers up to 20 departures at the stop across lines, so later rows may have scheduled times only.
 
-Lines using GPS share a Warsaw vehicle position request to [zbiorkom.live](https://zbiorkom.live/) every 30 seconds during normal operation. Only the GTFS-RT position snapshot is requested. No full GTFS archive is downloaded. A failed request triggers a longer wait between attempts.
+Lines using GPS share a Warsaw vehicle position request to [mkuran.pl](https://mkuran.pl/gtfs/) every 30 seconds during normal operation. Only the GTFS-RT position snapshot is requested. No full GTFS archive is downloaded. A failed request triggers a longer wait between attempts.
+
+Existing map and distance options continue to work after upgrading. A departure needs a unique match for its line, service date and complete trip ID. Night services keep the original service date, including times after 24:00. If the line no longer serves the selected boarding point, check its timetable before changing the stop.
 
 **Vehicle distance** is the straight-line distance from the vehicle to the boarding place in metres. It requires a unique match to the next scheduled trip. A bus on the same line across the road might be travelling in the opposite direction.
 

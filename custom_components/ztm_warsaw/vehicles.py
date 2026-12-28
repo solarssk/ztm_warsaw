@@ -7,6 +7,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from .const import GPS_ATTRIBUTION
+
 POLL_EVERY = timedelta(seconds=30)  # how often the GPS feed is asked while a vehicle is wanted
 MAX_AGE = timedelta(minutes=3)  # a position older than this is not shown (the median is ten seconds on a day)
 WANTED_WITHIN = timedelta(minutes=15)  # a vehicle is followed when its departure is this near
@@ -41,6 +43,8 @@ class Vehicle:
     trip_id: str | None = None  # exact service instance for GTFS-RT
 
     wheelchair: int = 0  # GTFS-RT VehicleDescriptor, 0 retains the timetable declaration
+
+    attribution: str = GPS_ATTRIBUTION
 
     def age(self, now: datetime) -> timedelta:
         """How long ago the GPS feed saw it."""

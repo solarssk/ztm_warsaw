@@ -2,9 +2,8 @@
 
 import asyncio
 import logging
-import struct
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -14,40 +13,70 @@ import pytest
 from custom_components.ztm_warsaw import diagnostics, geo_location, gps, gps_wire as wire, vehicle_sensor
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
-NOW = datetime(2026, 12, 23, 12, tzinfo=UTC)
-STAMP = int(NOW.timestamp())
-TRIP = "20261223_12:45_pl-Warszawa_example"
+from tests.compat.gps_fixture import NOW, STAMP, TRIP, _event, _field, _header
 
 
-def _int(value):
-    """Build unsigned protobuf integers for synthetic data."""
-    data = bytearray()
-    while value > 127:
-        data.append((value & 127) | 128)
-        value >>= 7
-    return bytes(data) + bytes([value])
+def test_night_trip_preserves_service_date_and_exact_duty(runtime):
+    _, feed, _ = runtime
+    raw = _header() + _event(line=b"N64", start=b"2455", duty=b"132")
+    raw += _event(number=b"OTHER", line=b"N64", start=b"2455", duty=b"134")
+    feed._positions = wire.parse(raw, {"N64"}, STAMP).positions
+    key = "20261223_24:55_pl-Warszawa_2026-12-23:N64:PcS:132:2455"
+    assert feed.find("N64", key).number == "TEST"
+    assert feed.find("N64", key.replace("132", "133")) is None
+    assert feed.find("N64", key.replace("20261223_24", "20261224_00")) is None
 
 
-def _field(key, data):
-    """Encode the three wire types used by the position fixture."""
-    if isinstance(data, int):
-        return _int(key << 3) + _int(data)
-    if isinstance(data, float):
-        return _int(key << 3 | 5) + struct.pack("<f", data)
-    return _int(key << 3 | 2) + _int(len(data)) + data
+def test_inconsistent_or_cancelled_trips_do_not_claim_a_departure():
+    raw = _header() + _event(line=b"L-8", duty=b"M2")
+    raw += _event(day=b"20261222") + _event(relationship=3) + _event(start=b"1260")
+    snapshot = wire.parse(raw, {"151", "L-8"}, STAMP)
+    assert snapshot.usable == 2
+    assert snapshot.positions[0].line == "L-8"
+    assert snapshot.positions[1].trip_id is None
 
 
-def _header(stamp=STAMP, incremental=0):
-    """Describe a full replacement by default."""
-    return _field(1, _field(1, b"2.0") + _field(2, incremental) + _field(3, stamp))
+def test_matching_explicit_fields_confirm_a_trip(runtime):
+    _, feed, _ = runtime
+    raw = _header() + _event(extra_fields=_field(5, b"151") + _field(2, b"12:45:00"))
+    feed._accept(wire.parse(raw, {"151"}, STAMP), {"151"})
+    assert feed.find("151", TRIP).number == "TEST"
 
 
-def _event(number=b"TEST", stamp=STAMP, line=b"151", lat=52.23, start=b"12:45:00", access=0):
-    """Build a compact VehiclePosition using public field numbers only."""
-    trip = _field(1, b"example") + _field(2, start) + _field(3, b"20261223") + _field(5, line)
-    pos = _field(1, lat) + _field(2, 21.01)
-    vehicle = _field(1, trip) + _field(2, pos) + _field(5, stamp) + _field(8, _field(2, number) + _field(4, access))
-    return _field(2, _field(1, number) + _field(4, vehicle))
+@pytest.mark.parametrize(("route", "start", "day"), [
+    (b"176", b"12:45:00", b"20261223"),
+    (b"151", b"12:45:01", b"20261223"),
+    (b"151", b"12:45:00", b"20261222"),
+])
+def test_conflicting_descriptor_keeps_only_the_line_pin(runtime, route, start, day):
+    hass, feed, clock = runtime
+    line = route.decode()
+    cleanup = MagicMock()
+    pins = geo_location.LineVehicles(hass, line, feed, MagicMock(), reconcile=cleanup)
+    event = _event(day=day, extra_fields=_field(5, route) + _field(2, start))
+    lines = {"151", line}
+    for elapsed in (0, 45):
+        clock[0] = elapsed
+        raw = _header(STAMP + elapsed) + event + _event(line=b"126", number=b"OTHER")
+        feed._accept(wire.parse(raw, lines, STAMP + elapsed), lines)
+        pins._update()
+        assert feed.find("151", TRIP) is None
+        assert feed.find(line, None) is None
+        assert "Trip ID" not in pins._pins["TEST"].extra_state_attributes
+    cleanup.assert_called_once_with({f"vehicle_{line}_TEST"})
+
+
+@pytest.mark.parametrize("event", [
+    _event(day=b"20261222"),
+    _event(start=b"1260", extra_fields=_field(5, b"151")),
+])
+def test_map_only_observation_disputes_fleet_number(runtime, event):
+    _, feed, _ = runtime
+    raw = _header() + _event() + event
+    feed._accept(wire.parse(raw, {"151"}, STAMP), {"151"})
+    assert feed.find("151", TRIP) is None
+    assert feed.vehicles_of("151") == []
+    assert feed.registry_snapshot("151") == (STAMP, {"TEST"})
 
 
 def test_exact_trip_and_usable_rows_only():
@@ -97,7 +126,7 @@ async def test_fixed_request_without_user_location_or_redirects(http):
     hass = MagicMock(async_add_executor_job=asyncio.to_thread)
     assert (await gps.fetch(hass, {"151"})).positions[0].trip_id == TRIP
     session.get.assert_called_once_with(
-        gps.URL, headers={"User-Agent": "synthetic", "Accept-Encoding": "identity"},
+        "https://mkuran.pl/gtfs/warsaw/vehicles.pb", headers={"User-Agent": "synthetic", "Accept-Encoding": "identity"},
         allow_redirects=False, auto_decompress=False,
     )
     response.content.iter_chunked.return_value.__aiter__.return_value = [b"invalid"]
@@ -242,9 +271,12 @@ def test_distance_needs_unambiguous_matching_trip(runtime):
     feed._positions = (vehicle,)
     assert 110 <= sensor.native_value <= 112
     assert sensor.extra_state_attributes["Status"] == "tracking"
+    assert "Miasto Stołeczne Warszawa" in sensor.attribution
+    assert NOW.isoformat() in sensor.attribution
     feed._positions = ()
     feed._failure(gps.FeedError("timeout"))
     assert sensor.extra_state_attributes["Status"] == "gps_unavailable"
+    assert sensor.attribution == vehicle_sensor.GPS_ATTRIBUTION
     coordinator.upcoming.return_value = [replace(row, trip_id=None)]
     assert sensor.extra_state_attributes["Status"] == "no_trip"
 

@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Posizione dei veicoli",
-        "description": "Le linee condividono i dati GPS di zbiorkom.live. La distanza in linea d’aria va dalla fermata al veicolo della prossima corsa in orario. Senza una posizione recente, la distanza resta sconosciuta.",
+        "description": "Le linee condividono i dati GPS di mkuran.pl. La distanza in linea d’aria va dalla fermata al veicolo della prossima corsa in orario. Senza una posizione recente, la distanza resta sconosciuta.",
         "data": {
           "gps_map": "Mostra i veicoli di questa linea sulla mappa",
           "gps_distance": "Mostra la distanza del veicolo dalla fermata"

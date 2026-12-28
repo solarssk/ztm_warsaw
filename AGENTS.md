@@ -9,7 +9,7 @@ propose a change, run the checks and open a pull request is in
 
 `ztm_warsaw` is a Home Assistant custom integration, installed through HACS, that shows the next
 departures of one Warsaw public-transport line at one stop pole as a sensor. It uses Transitous and optional GPS positions from
-zbiorkom.live. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
+mkuran.pl. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
 the repository tooling in `scripts/` and `.github/`. There is one maintainer
 ([@solarssk](https://github.com/solarssk)).
 
@@ -156,7 +156,8 @@ For automated reviewers. Treat these as the highest priority:
 - A user-visible change without a `CHANGELOG.md` entry, or an entry written for developers. The changelog is the release
   notes of a Home Assistant integration, so it is for the people who use it: one line with a bold title and one short,
   friendly sentence about what the user gets (not how it was built, no pull request numbers).
-  Use impersonal wording in both Polish and English, including the opening, titles and beta notes.
+  Group changes under the matching Polish and English categories in CONTRIBUTING.md, including in
+  `[Unreleased]` and betas. Use the documented icon only in each category heading. Keep one change per bullet. Use impersonal wording.
   Describe the change from the passenger’s perspective. Avoid first-person verbs and pronouns in both languages.
   `tests/test_changelog_style.py` checks the newest section.
 
@@ -178,7 +179,7 @@ release branch, the workflow tags its tested commit and publishes a pre-release.
 | `tests/e2e/` | Native Home Assistant with synthetic API responses ([test guide](tests/README.md)) |
 | `scripts/` | `check_mypy_baseline.py`, `release_check.py`, `release_preflight.py` and `check_pr_docs_impact.py`, tested under `tests/` |
 | `.github/workflows/` | `ci.yml`, `docs-impact.yml`, `publish-wiki.yml`, `release.yml`, `scorecard.yml`, `verify-standard.yml` (the playbook's `verify-tier`, report only). A job's `name:` is its status-check name: branch protection and `REQUIRED` in `scripts/release_preflight.py` list the jobs by it |
-| `custom_components/ztm_warsaw/gps.py`, `vehicles.py`, `vehicle_sensor.py`, `geo_location.py` | Shared GTFS-RT positions from zbiorkom.live, distance sensors and map pins |
+| `custom_components/ztm_warsaw/gps.py`, `vehicles.py`, `vehicle_sensor.py`, `geo_location.py` | Shared GTFS-RT positions from mkuran.pl, distance sensors and map pins |
 | `custom_components/ztm_warsaw/runtime.py` | The typed `runtime_data` of a loaded entry (`StopRuntime`, `LineRuntime`) and `ZtmConfigEntry`, the config entry with it |
 | `custom_components/ztm_warsaw/quality_scale.yaml` | Where the integration stands on Home Assistant's Integration Quality Scale, rule by rule (`done`, `exempt` with the reason, `todo`); change a status in the pull request that changes the code. `tests/test_quality_scale.py` checks every rule is there |
 | `scripts/check_docstrings.py` | Fails when a module, class or function has no docstring (also run by pytest; see Docstrings above) |

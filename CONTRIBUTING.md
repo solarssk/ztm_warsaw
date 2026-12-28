@@ -67,33 +67,52 @@ pytest
   yourself: `python scripts/release_check.py` (the `manifest.json` version has notes in
   `CHANGELOG.md`). The Documentation impact declaration is checked only in CI, against the
   description of your pull request (see below).
-- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Give each release, including a beta,
-  its own version heading.
-  Open with a real passenger situation. Keep a patch modest and describe a specific scenario to test in a beta.
-- Use impersonal wording in Polish and English from `[Unreleased]` through publication. Describe what
-  changed and what passengers can do. Avoid first-person verbs and pronouns in introductions, titles and
-  descriptions. Review both languages for forms the automated check may miss. Use one opening paragraph on
-  a single line, then one to five short bullets per language. Start each with a relevant emoji and a bold
-  phrase. Keep each line within 240 characters. Match the topics and emoji in both languages.
-  Put any required upgrade or backup action first. The generator supplies the headings, divider and guide
-  links. The original 2.0.0 releases keep their shared migration instructions in `docs/releases/upgrade-2.0.md`.
+- Keep the full list of changes in `CHANGELOG.md` under `[Unreleased]`. At release time, move both
+  languages together under a dated version heading, including for betas. Leave `[Unreleased]` empty.
+- Use the categories below in order. Skip empty categories. Keep the same changes in the same order
+  in Polish and English. Start with any action needed when upgrading.
+
+| Polski | English |
+|---|---|
+| ⚠️ Przy aktualizacji | ⚠️ Adopter action |
+| ➕ Dodano | ➕ Added |
+| 🔄 Zmieniono | 🔄 Changed |
+| ⏳ Wycofywane | ⏳ Deprecated |
+| ➖ Usunięto | ➖ Removed |
+| 🔧 Naprawiono | 🔧 Fixed |
+| 🔒 Bezpieczeństwo | 🔒 Security |
+| ℹ️ Znane ograniczenia | ℹ️ Known limitations |
+
+- Write one change per bullet with a bold title and a short explanation, up to 240 characters per line.
+  Use impersonal wording in both languages and review both versions for meaning. Use the icon shown above once in each
+  category heading. Leave emoji out of bullets. Omit introductions and PR numbers. Keep all relevant entries even when a release has more than five.
+- GitHub Releases uses these same sections with links to the tagged setup guides. The original 2.0.0
+  releases also include the shared migration instructions from `docs/releases/upgrade-2.0.md`.
 
 Example for an illustrative patch:
 
 ```markdown
-## [2.0.1]
+## [Unreleased]
 
 ### Polski
 
-Na nocnych liniach łatwo pomylić dzień odjazdu po północy.
+#### ➕ Dodano
 
-- 🕒 **Odjazd po północy.** Obok godziny odjazdu pojawia się też dzień tygodnia.
+- **Dzień odjazdu.** Obok godziny nocnego kursu widać dzień tygodnia.
+
+#### 🔧 Naprawiono
+
+- **Zmiana daty.** Po północy karta pokazuje właściwy dzień odjazdu.
 
 ### English
 
-On night routes, it can be hard to tell which day a departure falls on after midnight.
+#### ➕ Added
 
-- 🕒 **After midnight.** The day of the week appears next to the departure time.
+- **Departure day.** Night departures show the day of the week next to the time.
+
+#### 🔧 Fixed
+
+- **Date change.** The card shows the correct departure day after midnight.
 ```
 
 Preview the manifest version before publishing with

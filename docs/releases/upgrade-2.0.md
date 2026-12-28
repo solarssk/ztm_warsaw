@@ -1,6 +1,6 @@
 ### Polski
 
-- **Przed aktualizacją z 1.x** zrób kopię zapasową Home Assistanta. Migracja usuwa zapisany klucz miejskiego API, a powrót do 1.x wymaga przywrócenia kopii.
+- **Przed aktualizacją z 1.x** zrób kopię zapasową Home Assistant. Migracja usuwa zapisany klucz miejskiego API, a powrót do 1.x wymaga przywrócenia kopii.
 - **Po aktualizacji** uruchom ponownie Home Assistant i odśwież pulpit. Sprawdź przystanki i automatyzacje korzystające z dawnych atrybutów trasy, brygady, ulicy lub linku do rozkładu WTP.
 - **Jeśli brakuje lokalizacji**, otwórz ustawienia przystanku na danej linii i zaznacz **Wyszukaj ponownie ten przystanek w Transitous**. Wybierz to samo miejsce odjazdu bez usuwania przystanku.
 

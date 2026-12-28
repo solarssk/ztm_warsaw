@@ -35,7 +35,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util, slugify
 
 from .board import Stop
-from .const import CONF_GPS_MAP, GPS_ATTRIBUTION, DOMAIN
+from .const import CONF_GPS_MAP, DOMAIN
 from .gps import GPSFeed, gps_feed
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
@@ -178,7 +178,6 @@ class VehiclePin(_Pin):
         self._line = line
         self._speed: int | None = None
         self._course: int | None = None
-        self._attr_attribution = GPS_ATTRIBUTION
         self._attr_unique_id = f"vehicle_{line}_{vehicle.number}"
         self._attr_entity_picture = get_line_badge(line)
         self._attr_name = vehicle.number  # HA prefixes the device name when generating the entity ID
@@ -187,6 +186,7 @@ class VehiclePin(_Pin):
 
     def move(self, vehicle: Vehicle, planned: Planned | None = None, details: dict[str, Any] | None = None) -> None:
         """Refresh the label from this observation without changing the registered vehicle ID."""
+        self._attr_attribution = vehicle.attribution
         before, self._vehicle = self._vehicle, vehicle
         self._planned, self._details = planned, details or {}
         label = f"Brigade {vehicle.brigade}" if vehicle.brigade else f"Vehicle {vehicle.number}"

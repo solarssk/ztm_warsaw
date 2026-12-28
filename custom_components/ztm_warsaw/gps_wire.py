@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from .const import GPS_ATTRIBUTION
 from .vehicles import Vehicle
 
 MAX_BYTES = 1_048_576
@@ -85,16 +86,36 @@ def _text(fields: Fields, key: int) -> str:
     return raw.decode("ascii")
 
 
-def _trip(fields: Fields) -> str:
-    """Rebuild the exact MOTIS service instance, preserving service hours after 24:00."""
-    date = _text(fields, 3)
-    start = _text(fields, 2)
-    if not re.fullmatch(r"\d{8}", date) or not re.fullmatch(r"\d{2}:[0-5]\d:00", start):
+def _trip(fields: Fields) -> tuple[str, str | None]:
+    """Recover the line and exact MOTIS key from mkuran's dated Warsaw trip ID."""
+    raw = _text(fields, 1)
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\d):([A-Za-z0-9-]+):[A-Za-z0-9]+:[A-Za-z0-9]+:(\d\d)([0-5]\d)", raw)
+    if not match or fields.get(4, 0) != 0:
         raise InvalidFeed
-    return f"{date}_{start[:5]}_pl-Warszawa_{_text(fields, 1)}"
+    day, line, hour, minute = match.groups()
+    date = day.replace("-", "")
+    start = f"{hour}:{minute}:00".encode()
+    if fields.get(3) != date.encode() or fields.get(2, start) != start:
+        return line.upper(), None
+    # Keep 24:xx and later on the original service day, including the full duty ID.
+    return line.upper(), f"{date}_{hour}:{minute}_pl-Warszawa_{raw}"
 
 
-def _position(raw: bytes, now: float) -> Vehicle | None:
+def _assignment(fields: Fields) -> tuple[str, str | None]:
+    """Keep explicit route evidence for the map and fleet even when a trip cannot be confirmed."""
+    route = _text(fields, 5).upper() if 5 in fields else None
+    try:
+        line, trip = _trip(fields)
+    except InvalidFeed:
+        if route is None:
+            raise
+        return route, None
+    if route is not None and route != line:
+        return route, None
+    return line, trip
+
+
+def _position(raw: bytes, now: float, attribution: str) -> Vehicle | None:
     """Ignore deleted, unassigned, stale, future and out-of-area observations."""
     entity = dict(_fields(raw))
     if entity.get(2) or 4 not in entity:
@@ -103,7 +124,7 @@ def _position(raw: bytes, now: float) -> Vehicle | None:
     stamp = vehicle.get(5)
     if not isinstance(stamp, int) or not 0 <= now - stamp < MAX_AGE_SECONDS or 1 not in vehicle:
         return None
-    trip = dict(_fields(_bytes(vehicle, 1)))
+    line, trip = _assignment(dict(_fields(_bytes(vehicle, 1))))
     pos = dict(_fields(_bytes(vehicle, 2)))
     lat, lon = _coordinate(pos, 1), _coordinate(pos, 2)
     if not (51.85 <= lat <= 52.65 and 20.35 <= lon <= 21.65):
@@ -113,7 +134,7 @@ def _position(raw: bytes, now: float) -> Vehicle | None:
     access = descriptor.get(4, 0)
     if access not in (0, 1, 2, 3):
         raise InvalidFeed
-    return Vehicle(number, _text(trip, 5).upper(), "", lat, lon, datetime.fromtimestamp(stamp, UTC), _trip(trip), int(access))
+    return Vehicle(number, line, "", lat, lon, datetime.fromtimestamp(stamp, UTC), trip, int(access), attribution)
 
 
 @dataclass(frozen=True)
@@ -158,11 +179,12 @@ def _envelope(data: bytes, now: float) -> tuple[int, list[bytes]]:
 def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
     """Decode in an executor. A malformed response must never look like an empty fleet."""
     timestamp, entities = _envelope(data, now)
+    attribution = f"{GPS_ATTRIBUTION} · {datetime.fromtimestamp(timestamp, UTC).isoformat()}"
     usable = 0
     positions = []
     for raw in entities:
         try:
-            vehicle = _position(raw, now)
+            vehicle = _position(raw, now, attribution)
         except InvalidFeed:
             continue
         if vehicle:

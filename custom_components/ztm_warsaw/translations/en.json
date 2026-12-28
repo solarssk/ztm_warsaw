@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Vehicle positions",
-        "description": "Lines share GPS data from zbiorkom.live. Distance is measured in a straight line from the stop to the vehicle on the next scheduled trip. It stays unknown without a recent position.",
+        "description": "Lines share GPS data from mkuran.pl. Distance is measured in a straight line from the stop to the vehicle on the next scheduled trip. It stays unknown without a recent position.",
         "data": {
           "gps_map": "Show this line’s vehicles on the map",
           "gps_distance": "Show vehicle distance from the stop"
