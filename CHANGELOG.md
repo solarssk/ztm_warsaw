@@ -142,13 +142,13 @@
 
 #### ➕ Dodano
 
-- **Każda linia z włączoną mapą** ma osobną grupę pojazdów. Możesz wyłączyć pinezki i nadal mierzyć odległość.
-- **Dostępność dla osób na wózkach** mogą teraz potwierdzić również dane pojazdu przypisanego do kursu.
+- **Grupowanie pojazdów.** Każda linia z włączoną mapą ma osobną grupę pojazdów. Możesz wyłączyć pinezki i nadal mierzyć odległość.
+- **Dostępność dla osób na wózkach.** Karta może potwierdzić dostępność kursu także na podstawie danych przypisanego pojazdu.
 
 #### 🔄 Zmieniono
 
-- **Pinezka pojazdu** pokazuje numer taborowy i znany kierunek. Jeśli dostawca potwierdzi przydział brygady, jej numer zastąpi numer taborowy.
-- **Wyszukiwanie przystanków** obejmuje aglomerację warszawską, a na wspólnych stacjach kolejowych znajdziesz SKM i KM. Zapisane przystanki zachowują identyfikatory.
+- **Oznaczenie pojazdu.** Pinezka pokazuje numer taborowy i znany kierunek. Jeśli dostawca potwierdzi przydział brygady, jej numer zastąpi numer taborowy.
+- **Wyszukiwanie przystanków.** Wyszukiwarka obejmuje aglomerację warszawską, a na wspólnych stacjach kolejowych znajdziesz SKM i KM. Zapisane przystanki zachowują identyfikatory.
 
 #### 🔧 Naprawiono
 
@@ -158,13 +158,13 @@
 
 #### ➕ Added
 
-- **Each line with map pins** has its own vehicle group. You can turn off pins and keep distance tracking on.
-- **Wheelchair access** can also be confirmed by data from the vehicle matched to a trip.
+- **Vehicle groups.** Each line with map pins has its own vehicle group. You can turn off pins and keep distance tracking on.
+- **Wheelchair access.** Data from the vehicle matched to a trip can also confirm accessibility.
 
 #### 🔄 Changed
 
-- **Vehicle pins** show the fleet number and the destination when known. A confirmed brigade number replaces the fleet number.
-- **Stop search** covers the Warsaw metropolitan area and offers SKM and KM at shared mainline stations. Saved stops keep their IDs.
+- **Vehicle details.** Map pins show the fleet number and the destination when known. A confirmed brigade number replaces the fleet number.
+- **Stop search.** The search covers the Warsaw metropolitan area and offers SKM and KM at shared mainline stations. Saved stops keep their IDs.
 
 #### 🔧 Fixed
 
@@ -190,21 +190,21 @@
 
 #### ➕ Dodano
 
-- **Wybierz przewoźnika**, gdy kilku operatorów używa tego samego numeru linii na przystanku. Jeśli po aktualizacji przystanek jest niedostępny, wyszukaj go ponownie w ustawieniach.
+- **Wybór przewoźnika.** Wybierz przewoźnika, gdy kilku operatorów używa tego samego numeru linii na przystanku. Jeśli po aktualizacji przystanek jest niedostępny, wyszukaj go ponownie w ustawieniach.
 
 #### 🔧 Naprawiono
 
-- **Status linii** pozostaje widoczny, nawet gdy brakuje części danych przewoźnika.
+- **Status linii.** Brak części danych przewoźnika nie ukrywa już informacji o kursowaniu linii.
 
 ### English
 
 #### ➕ Added
 
-- **Choose the operator** when several operators use the same line number at a stop. If a stop becomes unavailable after upgrading, search for it again in its settings.
+- **Operator selection.** Choose the operator when several operators use the same line number at a stop. If a stop becomes unavailable after upgrading, search for it again in its settings.
 
 #### 🔧 Fixed
 
-- **Service status** stays visible when some operator details are missing.
+- **Service status.** Missing operator details no longer hide the service status.
 
 ## [2.0.0b2] - 2026-12-25
 
@@ -212,23 +212,23 @@
 
 #### ➕ Dodano
 
-- **Symbol wózka** pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
+- **Dostępność.** Symbol wózka pojawia się na tablicy, kafelku i w szczegółach kursu, gdy rozkład potwierdza dostępność, także bez prognozy na żywo.
 
 #### 🔄 Zmieniono
 
-- **Atrybuty odjazdu** pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Puste pola po miejskim API zniknęły.
-- **W Marketplace** znajdziesz integrację w kategorii transportu publicznego.
+- **Dane kursu.** Atrybuty odjazdu pokazują przewoźnika, środek transportu i identyfikator trasy, jeśli są dostępne. Puste pola po miejskim API zniknęły.
+- **Marketplace.** Integrację znajdziesz w kategorii transportu publicznego.
 
 ### English
 
 #### ➕ Added
 
-- **The wheelchair symbol** appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
+- **Accessibility.** The wheelchair symbol appears on boards, tiles and trip details when the timetable confirms access, even without a live prediction.
 
 #### 🔄 Changed
 
-- **Departure attributes** show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
-- **In Marketplace**, find the integration under Public transport.
+- **Trip details.** Departure attributes show the operator, transport mode and route ID when available. Empty fields from the former city API are gone.
+- **Marketplace.** Find the integration under Public transport.
 
 ## [2.0.0b1] - 2026-12-25
 
@@ -236,17 +236,17 @@
 
 #### ➕ Dodano
 
-- **Transitous** dostarcza rozkłady i prognozy bez klucza miejskiego API. Możesz wyszukać również połączenia SKM, KM i WKD.
-- **W edytorze pulpitu** wybierz tablicę odjazdów lub kafelek. Dotknij odjazdu, żeby zobaczyć kolejne kursy i mapę, jeśli pojazd ma potwierdzoną pozycję.
-- **Mapa i odległość do pojazdu** działają niezależnie dla każdej linii. Pozycje pochodzą ze zbiorkom.live, bez pobierania pełnego rozkładu GTFS.
+- **Rozkłady i prognozy.** Transitous dostarcza rozkłady i prognozy bez klucza miejskiego API. Możesz wyszukać również połączenia SKM, KM i WKD.
+- **Karty odjazdów.** W edytorze pulpitu wybierz tablicę odjazdów lub kafelek. Dotknij odjazdu, żeby zobaczyć kolejne kursy i mapę, jeśli pojazd ma potwierdzoną pozycję.
+- **Mapa i odległość.** Dla każdej linii można osobno włączyć mapę i pomiar odległości do pojazdu. Pozycje pochodzą ze zbiorkom.live, bez pobierania pełnego rozkładu GTFS.
 
 ### English
 
 #### ➕ Added
 
-- **Transitous** provides timetables and predictions without a city API key. You can also search for SKM, KM and WKD services.
-- **In the dashboard editor**, choose a departure board or tile. Tap a departure to see later trips and a map when the vehicle position is confirmed.
-- **Map pins and vehicle distance** can be enabled separately for each line. Positions come from zbiorkom.live without downloading the full GTFS timetable.
+- **Timetables and predictions.** Transitous provides timetables and predictions without a city API key. You can also search for SKM, KM and WKD services.
+- **Departure cards.** In the dashboard editor, choose a departure board or tile. Tap a departure to see later trips and a map when the vehicle position is confirmed.
+- **Vehicle locations.** Map pins and distance tracking can be enabled separately for each line. Positions come from zbiorkom.live without downloading the full GTFS timetable.
 
 ## [1.2.1] - 2026-11-05
 

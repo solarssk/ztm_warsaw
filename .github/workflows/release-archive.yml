@@ -44,10 +44,13 @@ jobs:
               return (release["body"] or "").replace("\r\n", "\n").strip()
 
           root = Path(".")
+          manifest = Path("docs/releases/archive-2026.sha256")
+          if not manifest.exists():
+              raise SystemExit(0)
           text = Path("CHANGELOG.md").read_text()
           releases = {str(r["id"]): r for r in api("?per_page=100")}
           pending = {}
-          for line in Path("docs/releases/archive-2026.sha256").read_text().splitlines():
+          for line in manifest.read_text().splitlines():
               tag, key, digest = line.split()
               current = releases[key]
               if current["tag_name"] != tag or current["draft"] or tag == "v2.0.2":
