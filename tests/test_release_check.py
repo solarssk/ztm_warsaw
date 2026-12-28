@@ -327,7 +327,15 @@ def test_all_bilingual_versions_render_in_full(release_check: ModuleType, tmp_pa
     root = SCRIPT.parents[1]
     text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     versions = [line.split("]")[0][4:] for line in text.splitlines() if line.startswith(("## [1.", "## [2."))]
-    assert {"1.1.4", "1.2.0", "1.2.1", "2.0.0", "2.0.1", "2.0.2"}.issubset(versions)
+    archive = {
+        "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.1.0", "1.1.1", "1.1.2b1", "1.1.2",
+        "1.1.3b1", "1.1.3", "1.1.4", "1.2.0", "1.2.1", "2.0.0", "2.0.1", "2.0.2",
+        *(f"1.1.4b{i}" for i in range(1, 8)),
+        *(f"1.2.0b{i}" for i in range(1, 11)),
+        *(f"2.0.0b{i}" for i in range(1, 7)),
+    }
+    assert archive.issubset(versions)
+    assert len(versions) == len(set(versions))
     for version in versions:
         section = release_check.extract_section(text, version)
         body = release_check.bilingual_notes(root, text, version)
