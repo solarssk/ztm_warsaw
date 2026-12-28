@@ -80,6 +80,12 @@ class Stop:
         except (ValueError, KeyError, TypeError):
             raise api.TransitousError("Stop metadata unavailable") from None
 
+    def for_platform(self, page: api.BoardPage) -> api.BoardPage:
+        """Keep both directions of the selected metro sign at interchange stations."""
+        if self.station and self.pole[0].isalpha():
+            return api.BoardPage(tuple(d for d in page.departures if d.platform_code == self.pole), page.next_cursor)
+        return page
+
     def resolve(self, candidates: list[dict[str, Any]]) -> str:
         """Match a named pole within 35 m, or a single railway parent across its platforms."""
         rail = self.station and not self.pole[0].isalpha()
@@ -264,10 +270,10 @@ class Boards:
             ident = await self._resolve(hass, stop, now)
             self._check_limit()
             if window is None:
-                page = await api.async_board(hass, ident, station=stop.station)
+                page = stop.for_platform(await api.async_board(hass, ident, station=stop.station))
                 self._pages[stop] = (monotonic(), page)
             else:
-                page = await api.async_schedule(hass, ident, stop.station, *window)
+                page = stop.for_platform(await api.async_schedule(hass, ident, stop.station, *window))
                 self._schedules[stop] = (monotonic(), window, page)
         except api.TransitousError as err:
             if not isinstance(err, api.RateLimited):
