@@ -1564,7 +1564,7 @@ class ZtmWarsawCard extends HTMLElement {
     }
     if (this.dayFinished(now)) {
       const time = next && tomorrowLabel(language) + " · " + warsaw.format(next.at).slice(-5);
-      return {icon:"weather-night", title:t.finished, short:t.noTrips, time, finished:true};
+      return {icon:"weather-night", title:t.finished, short:t.noTrips, time, preview:next, finished:true};
     }
     return {icon:"calendar-blank-outline", title:continuous ? strings[0] : t.noMatchToday, short:t.noTrips};
   }
@@ -1811,7 +1811,7 @@ class ZtmWarsawCard extends HTMLElement {
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
-        if (state.time) view.preview = next;
+        view.preview = state.preview;
         emptyTile(state, view, attrs, this.config, large);
       }
       return [button];
