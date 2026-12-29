@@ -25,6 +25,8 @@ from .const import CONF_API_KEY, CONF_DEPARTURES, CONF_LINE, DOMAIN, NEXT_DEPART
 from .coordinator import store_key
 from .entries import LINE_ENTRY_VERSION, SUBENTRY_STOP, StopUnit, is_line_entry, line_of, stop_units
 
+from .log_errors import safe_traceback
+
 _LOGGER = logging.getLogger(__name__)
 
 # Every spelling the setup of 1.1.x read for what moves out of the entry's own data: an option with one of them is dropped.
@@ -79,9 +81,13 @@ async def async_migrate_to_lines(hass: HomeAssistant) -> None:
     for line, members in groups.items():
         try:
             await _merge_line(hass, line, members, entries)
-        except Exception:  # noqa: BLE001
+        except Exception as err:  # noqa: BLE001
             # One line that cannot be grouped must not stop the others, or the setup.
-            _LOGGER.exception("The entries of line %s could not be grouped; they keep working as they are", line)
+            _LOGGER.exception(
+                "Could not group legacy stops for line %s (%s). Setup will continue. Check the stops on this line before removing any entries",
+                line, type(err).__name__,
+                exc_info=safe_traceback(err),
+            )
     await _finish_lines(hass)
 
 

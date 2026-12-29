@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 
@@ -71,6 +72,11 @@ async def _first_refresh(coordinators: list[ZTMStopCoordinator]) -> None:
         raise failures[0]
     for coordinator, result in zip(coordinators, results):  # a stop Transitous does not answer for does not hold back the others
         if isinstance(result, BaseException):
+            _LOGGER.warning(
+                "Starting the other stops on line %s. Stop %s/%s will retry separately (%s)",
+                coordinator.line, coordinator.stop_id, coordinator.stop_nr,
+                result if isinstance(result, ConfigEntryNotReady) else type(result).__name__,
+            )
             coordinator.start_without_timetable()
 
 
@@ -287,8 +293,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZtmConfigEntry) -> bool
     for runtime in running.values():
         try:
             await runtime["coordinator"].async_shutdown()
-        except Exception:  # noqa: BLE001 - shutdown should not crash unload
-            _LOGGER.debug("Coordinator shutdown raised; ignoring", exc_info=True)
+        except Exception as err:  # noqa: BLE001 - shutdown should not crash unload
+            _LOGGER.debug("Could not stop timetable updates (%s). Continuing unload", type(err).__name__)
 
     return unload_ok
 

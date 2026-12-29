@@ -86,7 +86,7 @@ def _metro_code(place: dict[str, Any]) -> str:
     """Require the current or legacy platform sign before sharing a metro station board."""
     code = place.get("stopCode") or (_optional_text(place.get("name")) or "").split(" ")[-1]
     if not isinstance(code, str) or not re.fullmatch(r"[A-Z]\d{1,2}", code, re.ASCII):
-        raise TransitousError("Missing metro platform code")
+        raise TransitousError("The metro timetable has no platform code to identify the boarding place")
     return code
 
 
@@ -138,7 +138,7 @@ def parse_board(payload: object, stop_id: str, *, station: bool = False) -> Boar
         rows = (_event(row, stop_id, station) for row in payload["stopTimes"])
         return BoardPage(tuple(d for d in rows if d is not None), None if cursor is None else _text(cursor))
     except (ValueError, KeyError, TypeError, OverflowError):
-        raise TransitousError("Invalid Transitous board") from None
+        raise TransitousError("The departure list or a departure record is malformed. The timetable was discarded") from None
 
 
 def _scope(params: dict[str, str], ident: str, station: bool) -> None:
@@ -214,7 +214,7 @@ async def _map_stops(fetch: Fetch, minimum: str, maximum: str) -> list[dict[str,
         {"min": minimum, "max": maximum, "grouped": "false"},
     )
     if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
-        raise TransitousError("Invalid stop list")
+        raise TransitousError("Transitous returned a malformed list of nearby stops")
     return payload
 
 
@@ -227,7 +227,7 @@ async def async_sign(fetch: Fetch, group: str, pole: str) -> dict[str, Any] | No
         return None
     place = data.get("place") if isinstance(data, dict) else None
     if not isinstance(place, dict) or place.get("stopId") != ident or place.get("stopCode") != pole:
-        raise TransitousError("Wrong boarding place")
+        raise TransitousError("Transitous returned a different boarding place. Check the saved stop number")
     return place
 
 
@@ -238,7 +238,7 @@ async def async_search(fetch: Fetch, query: str) -> list[dict[str, Any]]:
         "min": "51.85,20.35", "max": "52.65,21.65",
     })
     if not isinstance(rows, list) or not all(isinstance(item, dict) for item in rows):
-        raise TransitousError("Invalid stop search")
+        raise TransitousError("Transitous returned malformed stop search results")
     return rows
 
 
@@ -266,6 +266,6 @@ async def _schedule_page(fetch: Fetch, ident: str, station: bool, start: datetim
     _scope(params, ident, station)
     payload = await fetch(_URL, params)
     if not isinstance(payload, dict) or not isinstance(place := payload.get("place"), dict) or place.get("stopId") != ident:
-        raise TransitousError("Wrong timetable location")
+        raise TransitousError("The timetable location does not match the requested stop")
     page = parse_board(payload, ident, station=station)
     return BoardPage(tuple(d for d in page.departures if start <= d.scheduled < end), None)

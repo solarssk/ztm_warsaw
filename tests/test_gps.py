@@ -370,6 +370,10 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     clock[0] = 180
     await feed.poll()
     assert not feed.failed
+    assert "HTTP 429" in caplog.text
+    assert "120 s" in caplog.text
+    assert caplog.text.count("Backup GPS from zbiorkom.live also failed (HTTP 503)") == 1
+    assert "180 s" in caplog.text
     assert caplog.text.count("GPS unavailable") == caplog.text.count("GPS recovered") == 1
     assert "TEST" not in caplog.text
     assert TRIP not in caplog.text
@@ -813,7 +817,7 @@ def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
     (b"{}", "invalid or stale duty reports"),
     (b"invalid", "invalid or stale duty reports"),
 ])
-async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatch, failure, reason):
+async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatch, failure, reason, caplog):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread
     coordinator = MagicMock(line="151")
@@ -827,6 +831,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     assert not feed.failed
     assert not feed.has_polled("151")
     assert feed.diagnostics("151")["assignment_error"] == reason
+    assert f"Zbiorkom vehicle assignments unavailable ({reason})" in caplog.text
     vehicle, = feed.vehicles_of("151")
     assert vehicle.number == "TEST"
     assert vehicle.trip_id is None
@@ -839,6 +844,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
         assert download.await_count == 4
         assert feed.vehicles_of("151")[0].number == "NEW"
         assert feed.diagnostics("151")["assignment_error"] == reason
+    assert f"Zbiorkom vehicle assignments unavailable ({reason})" in caplog.text
     clock[0] = 120
     stamp = STAMP + 120
     download.side_effect = [

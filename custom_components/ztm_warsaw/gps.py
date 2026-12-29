@@ -84,12 +84,18 @@ async def fetch(
         if backup:
             positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
             source = assignments or _DutyReports()
+            previous_error = source.error
             duties = await source.read(hass)
             snapshot = await hass.async_add_executor_job(
                 parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
             if snapshot.assignment_error:
                 source.error = snapshot.assignment_error
+            if source.error and not previous_error:
+                _LOGGER.warning(
+                    "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
+                    "but vehicles may be missing from individual departures", source.error,
+                )
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(
@@ -248,8 +254,7 @@ class GPSFeed:
                 snapshot = await fetch(self.hass, lines)
         except FeedError as err:
             if backup:
-                self._backup_error = str(err)
-                self._backup_next = monotonic() + max(60, err.delay)
+                self._backup_failure(err)
             else:
                 self._failure(err)
             return
@@ -264,6 +269,18 @@ class GPSFeed:
             snapshot = await self._fill_lines(snapshot, pending)
         if pending:
             self._accept(snapshot, pending, backup=backup)
+
+    def _backup_failure(self, err: FeedError) -> None:
+        """Warn once per backup outage and respect the provider's retry delay on every failure."""
+        delay = max(60, err.delay)
+        if self._backup_error is None:
+            _LOGGER.warning(
+                "Backup GPS from zbiorkom.live also failed (%s). Neither source returned new positions. "
+                "Next backup attempt in at least %.0f s. Timetables continue",
+                err, delay,
+            )
+        self._backup_error = str(err)
+        self._backup_next = monotonic() + delay
 
     def _wait_for_recovery(self, snapshot: Snapshot, lines: set[str]) -> bool:
         """Keep a working backup through one isolated primary success."""
@@ -318,6 +335,7 @@ class GPSFeed:
             page = await fetch(self.hass, targets, backup=True, assignments=self._assignments)
         except FeedError as err:
             self._backup_next = now + max(60, err.delay)
+            _LOGGER.debug("Zbiorkom could not fill GPS gaps (%s). Keeping mkuran.pl positions and retrying in at least %.0f s", err, max(60, err.delay))
             return
         found = targets.intersection(v.line for v in page.positions)
         self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
@@ -332,7 +350,7 @@ class GPSFeed:
         delay = max(err.delay, min(ceiling, 30 * 2 ** min(self._failures - 1, 5)))
         self._next = max(self._next, monotonic() + delay)
         if self._failures == 1:
-            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)
+            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Trying zbiorkom.live for positions. Retrying mkuran.pl in at least %.0f s. Timetables continue", self._reason, delay)
 
     def _accept(self, snapshot: Snapshot, lines: set[str], *, backup: bool = False) -> None:
         """Record counts and the last provider timestamp for native HA diagnostics."""
