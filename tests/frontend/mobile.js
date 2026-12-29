@@ -160,9 +160,10 @@ async function live({size}) {
   card.render();
   await settle();
   const credited = layout(size, "supplemental delay");
-  check(credited.textContent.includes("23:54") && card.frame.querySelector(".board-source")?.offsetWidth,
-    "Supplemental delay or source missing");
+  check(credited.textContent.includes("23:54"), "Supplemental delay missing");
+  const source = card.frame.querySelector(".board-source");
   if (size === "board") {
+    check(source?.offsetWidth, "Missing board source");
     const original = card.config;
     card.config = {...original, compact:true, limit:1};
     card.render();
@@ -178,6 +179,9 @@ async function live({size}) {
     await settle();
     check(card.frame.offsetHeight === compactHeight, "Credit resized compact board");
     card.config = original;
+  } else {
+    check(!source && !card.frame.textContent.includes("zbiorkom.live") &&
+      credited.offsetHeight === card.frame.offsetHeight, "Extra tile footer or reduced button height");
   }
   card.pages.set(sensor, before);
   card.render();
