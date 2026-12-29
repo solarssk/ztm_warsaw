@@ -44,9 +44,9 @@ def place(row: dict[str, Any]) -> Place | None:
     name = name.strip()
     if ident.startswith((WKD, RAIL)):
         return Place(ident, name, "", lat, lon, normalize(name), "")
-    match = re.fullmatch(r"pl-Warszawa_([0-9]{4})(?:[0-9]{2}|M)(?::.+)?", ident)
+    match = re.fullmatch(r"pl-Warszawa_(\d{4})(?:\d{2}|M)(?::.+)?", ident, re.ASCII)
     code = row.get("stopCode") or name.split()[-1]
-    if not match or not isinstance(code, str) or not re.fullmatch(r"[A-Z]?[0-9]{1,2}", code):
+    if not match or not isinstance(code, str) or not re.fullmatch(r"[A-Z]?\d{1,2}", code, re.ASCII):
         return None
     name = name.removesuffix(" " + code)
     return Place(ident, name, code, lat, lon, normalize(name), match[1])
@@ -60,12 +60,12 @@ def build(rows: list[dict[str, Any]]) -> tuple[Place, ...]:
 def find(entries: tuple[Place, ...], query: str) -> list[Place]:
     """Rank exact names first and respect an explicit pole without stripping numeric street names."""
     key = normalize(query)
-    if re.fullmatch("[0-9]{4}", key):
+    if re.fullmatch(r"\d{4}", key, re.ASCII):
         return [item for item in entries if item.group == key]
     matches = [item for item in entries if key and key in item.key]
     if not matches and key.startswith("wkd "):
         matches = [item for item in entries if item.ident.startswith(WKD) and key[4:] in item.key]
-    if not matches and (number := re.fullmatch(r"(.+) ([a-z]?[0-9]{1,2})", key)):
+    if not matches and (number := re.fullmatch(r"(.+) ([a-z]?\d{1,2})", key, re.ASCII)):
         key = number[1]
         matches = [item for item in entries if item.code.casefold() == number[2] and key in item.key]
     return sorted(matches, key=lambda item: (item.key != key, item.key, item.group, item.code))

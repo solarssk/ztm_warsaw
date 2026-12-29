@@ -573,7 +573,7 @@ async def test_grouped_search_finds_other_poles_and_restores_existing_stop(monke
     monkeypatch.setattr(api, "_request", fetch)
     monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
     await search.search(hass, "Test")
-    await search.expand(hass, "Test (1146)")
+    search.expand("Test (1146)")
     assert set(search.choices) == {"Test 01", "Test 03", "Test C20"}
     assert search.choices["Test C20"].resolve(nearby) == metro["parentId"]
     await search.select(hass, "Test 03")

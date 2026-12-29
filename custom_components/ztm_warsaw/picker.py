@@ -140,7 +140,7 @@ class Picker:
                     rows = await api.async_search(hass, query)
                 self._group([row for row in rows if str(row.get("id")).startswith(catalog.RAIL)])
         if len(self.groups) == 1 and not self.choices:
-            await self.expand(hass, next(iter(self.groups)))
+            self.expand(next(iter(self.groups)))
 
     def _local(self, hits: list[catalog.Place]) -> None:
         """Group WTP poles locally and offer WKD directly from its dedicated network."""
@@ -154,7 +154,7 @@ class Picker:
                 stations.append(_sign(row))
         self._group(stations)
 
-    async def expand(self, hass: HomeAssistant, label: str) -> None:
+    def expand(self, label: str) -> None:
         """Show only poles in the chosen group without an additional network lookup."""
         signs = self.groups[label]
         self.groups.clear()
