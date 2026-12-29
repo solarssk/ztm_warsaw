@@ -10,6 +10,8 @@
 
 #### 🔧 Naprawiono
 
+- **Prognozy odjazdów.** Tablica, kafelki i szczegóły pokazują tę samą prognozę, a opóźniony autobus lub tramwaj pozostaje widoczny po godzinie rozkładowej.
+- **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
 - **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
 - **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
@@ -27,6 +29,8 @@
 
 #### 🔧 Fixed
 
+- **Departure forecasts.** The board, tiles and trip details show the same estimate, keeping delayed buses and trams visible past their scheduled time.
+- **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
 - **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.
 - **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.

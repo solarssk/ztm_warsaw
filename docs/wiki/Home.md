@@ -41,6 +41,6 @@ flowchart LR
   G --> D["Map and distance"]
 ```
 
-The board and tiles use Transitous times. Open a departure to see additional forecasts, cancellations or backup positions from Zbiorkom. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
+The board, both tiles and trip details use the same forecast. Transitous takes priority. Zbiorkom fills gaps for buses and trams, with a link beside its data. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
 
 [Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)
