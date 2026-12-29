@@ -65,7 +65,7 @@ def _boarding_place(hass: HomeAssistant, entry: er.RegistryEntry, attrs: Mapping
 def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure) -> dict[str, Any]:
     """Link only a uniquely matched, readable map entity. Never start GPS for a board."""
     feed: GPSFeed | None = hass.data.get(GPS_KEY)
-    if not feed or departure.cancelled:
+    if not feed or departure.cancelled or departure.detail_cancelled:
         return {}
     vehicle = feed.find(departure.line, departure.trip_id)
     if not vehicle:

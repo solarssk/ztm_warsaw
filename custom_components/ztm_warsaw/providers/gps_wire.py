@@ -168,6 +168,9 @@ class Snapshot:
     assignment_error: str | None = None
     verified_lines: frozenset[str] = frozenset()
     reported_members: frozenset[tuple[str, str]] = frozenset()
+    # Conflict evidence only. Never publish these as positions or registry membership.
+    elsewhere: frozenset[str] = frozenset()
+    duties: frozenset[tuple[str, str, str]] = frozenset()  # line, number, duty
 
 
 def _header(raw: bytes, now: float) -> int:
@@ -216,6 +219,7 @@ def parse_positions(
     usable = 0
     expired: list[int] = []
     positions = []
+    elsewhere = set()
     for raw in entities:
         try:
             vehicle = _position(raw, now, attribution, resolve)
@@ -228,8 +232,10 @@ def parse_positions(
             usable += 1
             if vehicle.line in lines:
                 positions.append(vehicle)
+            else:
+                elsewhere.add(vehicle.number)
     if entities and not usable:
         if expired:
             raise StaleFeed(min(expired), observation=True)
         raise InvalidFeed
-    return Snapshot(timestamp, len(entities), usable, tuple(positions))
+    return Snapshot(timestamp, len(entities), usable, tuple(positions), elsewhere=frozenset(elsewhere))

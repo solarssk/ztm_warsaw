@@ -156,6 +156,29 @@ async function live({size}) {
   const delay = layout(size, "primary delay").querySelector(".late");
   check(delay?.offsetWidth && delay.textContent === "+1 min" && !card.frame.querySelector(".provider-link"),
     "Delay does not match the clocks or has extra text");
+  card.pages.set(sensor, {...before, rows:[{...before.rows[0], zbiorkom:{estimated:stamp(14)}}]});
+  card.render();
+  await settle();
+  const credited = layout(size, "supplemental delay");
+  check(credited.textContent.includes("23:54") && card.frame.querySelector(".board-source")?.offsetWidth,
+    "Supplemental delay or source missing");
+  if (size === "board") {
+    const original = card.config;
+    card.config = {...original, compact:true, limit:1};
+    card.render();
+    await settle();
+    const list = card.frame.querySelector(".fixed");
+    const credit = card.frame.querySelector(".board-source");
+    check(list.clientHeight >= 48 && list.scrollHeight <= list.clientHeight &&
+      credit?.offsetWidth && credit.getBoundingClientRect().top >= list.getBoundingClientRect().bottom,
+      "Compact single row overlaps its source");
+    const compactHeight = card.frame.offsetHeight;
+    card.pages.set(sensor, brief);
+    card.render();
+    await settle();
+    check(card.frame.offsetHeight === compactHeight, "Credit resized compact board");
+    card.config = original;
+  }
   card.pages.set(sensor, before);
   card.render();
   await settle();

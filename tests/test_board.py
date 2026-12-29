@@ -202,11 +202,12 @@ def test_malformed_coordinates_cannot_mask_a_valid_pole():
     assert POLE.resolve([dict(MATCH, lat=None), MATCH]) == MATCH["stopId"]
 
 
-@pytest.mark.parametrize("case", ["match", "upcoming", "invalid", "disabled", "denied", "gone", "reassigned", "ambiguous", "outage", "maintenance", "cancelled", "unregistered"])
+@pytest.mark.parametrize("case", ["match", "upcoming", "invalid", "disabled", "denied", "gone", "reassigned", "ambiguous", "outage", "maintenance", "cancelled", "supplement_cancelled", "unregistered"])
 async def test_board_links_only_a_readable_current_trip(client, case):
     hass, connection, registry = client
     pin = "geo_location.test_renamed"
-    departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled", wheelchair_confirmed=case == "disabled")
+    departure = api.Departure("test", "run", "000", "Test", datetime.now(UTC), None, case == "cancelled",
+                              wheelchair_confirmed=case == "disabled", detail_cancelled=case == "supplement_cancelled")
     hass.data[card._CACHE].get.return_value = api.BoardPage((departure,), None), 0
     feed = MagicMock()
     feed.outage.return_value = case in ("outage", "maintenance")
@@ -230,6 +231,9 @@ async def test_board_links_only_a_readable_current_trip(client, case):
         assert "gps_unavailable" not in rows[0]
         assert "city_maintenance" not in rows[0]
     assert rows[0].get("wheelchair") is (True if case == "disabled" else None)
+    if case == "supplement_cancelled":
+        assert rows[0]["zbiorkom"]["cancelled"]
+        feed.find.assert_not_called()
     if case in ("match", "upcoming"):
         assert rows[0]["gps"] == {"entity": pin, "trip": "run"}
         feed.find.assert_called_once_with("000", "run")

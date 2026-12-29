@@ -93,7 +93,7 @@ def test_cancellations_and_live_times_have_priority_over_ambiguous_updates():
         event = _event()
         event["trip"].update(changes)
         assert predictions.merge(PAGE, {"departures": [event]}) == PAGE
-    for item in [replace(TRIP, cancelled=True), replace(TRIP, estimated=AT), replace(TRIP, stop_id="pl-Polish-Trains_1")]:
+    for item in [replace(TRIP, cancelled=True), replace(TRIP, estimated=AT, line="151"), replace(TRIP, stop_id="pl-Polish-Trains_1")]:
         original = replace(PAGE, departures=(item,))
         assert not predictions.needed(original)
         assert predictions.merge(original, {"departures": [_event(delay=123000)]}) == original
@@ -209,3 +209,28 @@ async def test_live_diagnostics_expire_and_do_not_cache_failures_or_poll(monkeyp
     assert cache.diagnostics(POLE)["transitous"] == "no_recent_request"
     assert "supplemented" not in cache.diagnostics(POLE)
     assert fetch.await_count == replies.await_count == 2
+
+
+@pytest.mark.parametrize("duty", ["3", "03", "003", "０３", "", 3, "0000003", "04"])
+def test_forecast_duty_padding(duty):
+    event = _event(delay=900000)
+    event["trip"]["brigade"] = duty
+    item, = predictions.merge(PAGE, {"departures": [event]}).departures
+    assert item.detail_estimated == (AT + timedelta(minutes=15) if duty in ("3", "03", "003") else None)
+
+
+def test_literal_alphanumeric_duties_and_independent_night_confirmation():
+    event = _event(delay=90000)
+    item = replace(TRIP, trip_id="run:01A:2410")
+    page = replace(PAGE, departures=(item,))
+    event["trip"]["brigade"] = "1A"
+    assert predictions.merge(page, {"departures": [event]}) == page
+    event["trip"]["brigade"] = "01A"
+    updated, = predictions.merge(page, {"departures": [event]}).departures
+    assert updated.detail_estimated == AT + timedelta(seconds=90)
+    predicted = replace(TRIP, trip_id="20261228_24:10_pl-Warszawa_2026-12-28:N00:PcS:03:2410", estimated=AT)
+    page = replace(PAGE, departures=(predicted,))
+    assert predictions.needed(page)
+    event["trip"]["brigade"] = "003"
+    confirmed, = predictions.merge(page, {"departures": [event]}).departures
+    assert confirmed == replace(predicted, boarding_duty="3")

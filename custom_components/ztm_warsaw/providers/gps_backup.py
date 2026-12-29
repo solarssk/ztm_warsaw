@@ -196,4 +196,9 @@ def parse_zbiorkom(
 
     snapshot = parse_positions(timestamp, positions, lines, now, resolve, SOURCE)
     verified, members = _inventory(snapshot, reports, lines, city, idle)
-    return replace(snapshot, assignment_error=problem, verified_lines=verified, reported_members=members)
+    fresh = [r for r in reports.values() if r]
+    return replace(
+        snapshot, assignment_error=problem, verified_lines=verified, reported_members=members,
+        elsewhere=snapshot.elsewhere.union(r.number for r in fresh if r.line not in lines),
+        duties=frozenset((r.line, r.number, r.duty) for r in fresh if r.line in lines and r.duty),
+    )

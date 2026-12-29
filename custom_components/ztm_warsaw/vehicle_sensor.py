@@ -113,7 +113,7 @@ class ZTMVehicleDistanceSensor(ZtmStopEntity, SensorEntity):
             return TOO_EARLY
         if self._shown() is not None:
             return TRACKING
-        if self._feed.failed:
+        if self._feed.failed or self._feed.outage(self.coordinator.line):
             return "gps_unavailable"
         return OLD_POSITION if self._vehicle() is not None else NO_VEHICLE
 

@@ -18,10 +18,10 @@ type Key = tuple[str, str, float]  # line, destination, scheduled instant in epo
 
 
 def needed(page: api.BoardPage) -> bool:
-    """Keep metro, rail and boards with complete Transitous coverage off this service."""
+    """Check night bus duties even when Transitous already predicts the departure."""
     return any(
         item.stop_id.startswith("pl-Warszawa_") and item.mode in _TYPES
-        and not item.cancelled and item.estimated is None
+        and not item.cancelled and (item.estimated is None or (item.mode == "BUS" and re.fullmatch(r"N\d{2}", item.line, re.ASCII) is not None))
         for item in page.departures
     )
 
@@ -61,6 +61,15 @@ def _index(rows: list[Any]) -> dict[Key, dict[str, Any] | None]:
     return result
 
 
+def _duty(value: object) -> str | None:
+    """Ignore padding only on short numeric duty codes used by Warsaw buses and trams."""
+    if isinstance(value, str) and re.fullmatch(r"\d{1,6}", value, re.ASCII):
+        return value.lstrip("0") or "0"
+    if isinstance(value, str) and value.isascii() and value.isalnum() and not value.isdecimal():
+        return value
+    return None
+
+
 def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     """Require a live signal, a compatible mode and the same duty when supplied."""
     trip = row["trip"]
@@ -69,7 +78,10 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
         return item
     if row.get("isRealtime") is not True:
         return item
-    if "brigade" in trip and item.trip_id.split(":")[-2:-1] != [trip["brigade"]]:
+    parts = item.trip_id.split(":")
+    if "brigade" in trip and (
+        len(parts) < 2 or not (duty := _duty(trip["brigade"])) or duty != _duty(parts[-2])
+    ):
         return item
     if row.get("isCancelled") is True:
         return replace(item, detail_cancelled=True)
@@ -92,9 +104,8 @@ def _boarding_duty(item: api.Departure, row: dict[str, Any]) -> str | None:
         item.mode == "BUS" and type(kind) is int and kind == 3
         and item.stop_id.startswith("pl-Warszawa_") and "_pl-Warszawa_" in item.trip_id
         and re.fullmatch(r"N\d{2}", item.line, re.ASCII) and row.get("isCancelled") is False
-        and isinstance(duty, str) and re.fullmatch(r"\d{1,6}", duty, re.ASCII)
     ):
-        return duty.lstrip("0") or "0"
+        return _duty(duty) if isinstance(duty, str) and duty.isdecimal() else None
     return None
 
 

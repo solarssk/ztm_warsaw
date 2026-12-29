@@ -261,7 +261,7 @@ async def test_warsaw_live_window_keeps_late_trips_and_honours_busy_servers(sess
     await api.async_board(None, "pl-Warszawa_test")
     params = client.get.call_args.kwargs["params"]
     assert params["n"] == "40"
-    assert before - 601 <= datetime.fromisoformat(params["time"]).timestamp() <= datetime.now(UTC).timestamp() - 600
+    assert before - 1801 <= datetime.fromisoformat(params["time"]).timestamp() <= datetime.now(UTC).timestamp() - 1800
     response.status = 503
     response.headers = {"Retry-After": "100"}
     with pytest.raises(api.ServiceUnavailable) as error:
@@ -293,7 +293,7 @@ async def test_busy_pole_retains_late_trips_and_restores_upcoming_updates(sessio
     page = await api.async_board(None, "pl-Warszawa_test")
     lookback, latest = [call.kwargs["params"] for call in client.get.call_args_list]
     assert (lookback["n"], latest["n"]) == ("40", "20")
-    assert datetime.fromisoformat(latest["time"]) - datetime.fromisoformat(lookback["time"]) == timedelta(minutes=10)
+    assert datetime.fromisoformat(latest["time"]) - datetime.fromisoformat(lookback["time"]) == timedelta(minutes=30)
     assert page.next_cursor == "after-current"
     assert [d.trip_id for d in page.departures] == [row["tripId"] for row in past + upcoming]
     assert page.departures[25].cancelled

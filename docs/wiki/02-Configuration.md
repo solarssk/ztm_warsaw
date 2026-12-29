@@ -65,7 +65,7 @@ Both options start off on new lines. A 1.2 vehicle setting carries over to both.
 
 **How to read a pin.** The badge and device show the line. A pin reads `Brigade 04 → Centre` when the assignment is confirmed or `Vehicle 1234 → Centre` otherwise. The fleet number is always available in the pin’s attributes. The destination follows the matched trip. A brigade identifies a scheduled duty and may stay the same as the vehicle changes direction. The Warsaw GPS feed currently supplies no explicit brigade assignment. The integration never uses a fleet number or a trip ID as a substitute.
 
-**Why a pin can disappear.** A stale position expires after 90 seconds. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
+**Why a pin can disappear.** A vehicle can keep its last position through one missed update. It expires after 90 seconds and a new assignment takes precedence. Two distinct full snapshots without the vehicle retire its default registration. An individually customised pin keeps its settings while off the map. Renaming a line device does not preserve old default pins.
 
 [Show a map](05-Examples.md#stops-on-a-map), [Check a missing vehicle](06-Troubleshooting.md#vehicle-distance-in-20)
 

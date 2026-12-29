@@ -11,13 +11,17 @@
 #### 🔄 Zmieniono
 
 - **GPS pojazdów.** Po włączeniu GPS integracja pobiera pozycje najpierw ze Zbiorkomu, a w razie braków sprawdza aktualne dane z mkuran.pl.
-- **Widok odjazdów.** Lista i oba kafelki pokazują godziny z Transitous, a dodatkowe informacje ze Zbiorkomu i link do źródła są dostępne w szczegółach kursu.
+- **Widok odjazdów.** Lista, oba kafelki i szczegóły kursu uwzględniają opóźnienia i odwołania ze Zbiorkomu, gdy brakuje prognozy z Transitous.
 
 #### 🔧 Naprawiono
 
-- **GPS autobusów nocnych.** Pozycję autobusu widać także wtedy, gdy rozkłady różnie określają początek kursu, ale potwierdzają ten sam odjazd z przystanku.
-- **Prognozy odjazdów.** Jeśli Transitous podaje opóźnienie, kurs pozostaje na liście i kafelkach po godzinie rozkładowej.
+- **GPS autobusów nocnych.** Przypisanie autobusu do kursu jest sprawdzane także przy zamkniętym panelu.
+- **Prognozy odjazdów.** Na tablicy i kafelkach mogą pozostać także kursy opóźnione o ponad 10 minut.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
+- **Pinezki na mapie.** Po jednym pominiętym odczycie pinezka pozostaje na mapie, chyba że pojazd zmienił linię lub jego brygadę przejął inny pojazd.
+- **Kompaktowa tablica.** Przy jednym odjeździe podpis źródła prognozy mieści się pod godziną bez przewijania.
+- **GPS przy odjeździe.** Po odzyskaniu pozycji pinezka może wrócić przed kolejnym odświeżeniem tablicy.
+- **Diagnostyka GPS.** Błąd zapasowego źródła widać także wtedy, gdy brakuje pozycji tylko jednej linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
 - **Dziennik Home Assistant.** Przy błędach rozkładu i GPS łatwiej sprawdzisz, co zawiodło i czy integracja ponowi próbę.
 - **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
@@ -37,13 +41,17 @@
 #### 🔄 Changed
 
 - **Vehicle GPS.** With GPS enabled, the integration checks Zbiorkom first and uses fresh positions from mkuran.pl to fill gaps.
-- **Departure overview.** The list and both tile sizes show Transitous times, with additional Zbiorkom information and a source link in trip details.
+- **Departure overview.** The list, both tiles and trip details now use delays and cancellations from Zbiorkom when Transitous has no forecast.
 
 #### 🔧 Fixed
 
-- **Night bus GPS.** The bus can now appear on the map when timetables disagree on the trip’s start time but confirm the same departure at the stop.
-- **Departure forecasts.** When Transitous reports a delay, the departure stays on the board and tiles past its scheduled time.
+- **Night bus GPS.** Night buses can now be matched to departures even with the dashboard closed.
+- **Departure forecasts.** Trips delayed by more than ten minutes can now stay on the board and tiles.
 - **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
+- **Map pins.** A pin survives one missed update unless the vehicle changes lines or another vehicle takes over its duty.
+- **Compact board.** A single departure and its forecast source fit without scrolling.
+- **Departure GPS.** A recovered pin can reappear before the next board refresh.
+- **GPS diagnostics.** Backup errors now appear even when only one line is missing.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
 - **Home Assistant logs.** Timetable and GPS errors now explain what went wrong and whether the integration will retry.
 - **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.

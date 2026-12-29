@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections import Counter
 from copy import replace
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import Any
 
@@ -14,10 +16,11 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .board import BOARDS_KEY, Boards
+from .board import BOARDS_KEY, Boards, Stop
+from .transitous import TransitousError
 from .client import transport
 from .providers.transport import FeedError as FeedError
-from .const import DOMAIN
+from .const import CONF_GPS_DISTANCE, CONF_GPS_MAP, DOMAIN
 from .entries import runtimes
 from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, parse_zbiorkom
 from .providers.gps_schedule import Schedule, parse_mkuran
@@ -77,28 +80,65 @@ class _DutyReports:
         return None
 
 
+async def _refresh_night_stops(hass: HomeAssistant, boards: Boards, lines: set[str]) -> None:
+    """Share the live board with cards only for active night buses near a scheduled call."""
+    now = dt_util.utcnow()
+    stops = {
+        client.stop
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for unit in runtimes(entry).values()
+        if (route := unit["coordinator"]).line.upper() in lines and route.is_usable(now)
+        and (client := unit.get("client")) and isinstance(client.stop, Stop)
+        and (entry.options.get(CONF_GPS_MAP) or entry.options.get(CONF_GPS_DISTANCE))
+        and any(d.dt and -WANTED_WITHIN <= d.dt - now <= WANTED_WITHIN + timedelta(minutes=route.walking_minutes)
+                for d in route.known())
+    }
+    slots = asyncio.Semaphore(3)
+
+    async def confirm(stop: Stop) -> None:
+        """A missing stop board must never take down the citywide feed."""
+        async with slots:
+            try:
+                await boards.get(hass, stop)
+            except TransitousError as err:
+                _LOGGER.debug("Night boarding confirmation unavailable (%s)", err)
+
+    try:
+        async with asyncio.timeout(5):
+            await asyncio.gather(*(confirm(stop) for stop in stops))
+    except TimeoutError:
+        _LOGGER.debug("Night boarding confirmation timed out")
+
+
+async def _fetch_primary(hass: HomeAssistant, lines: set[str], source: _DutyReports) -> Snapshot:
+    """Keep Zbiorkom positions usable when duty reports or night confirmations are unavailable."""
+    positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
+    previous_error = source.error
+    duties = await source.read(hass)
+    boards: Boards | None = hass.data.get(BOARDS_KEY)
+    if duties and boards and (night := {line for line in lines if line.startswith("N")}):
+        await _refresh_night_stops(hass, boards, night)
+    boardings = boards.night_boardings(lines) if boards else set()
+    snapshot = await hass.async_add_executor_job(
+        parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
+    )
+    if snapshot.assignment_error:
+        source.error = snapshot.assignment_error
+    if source.error and not previous_error:
+        _LOGGER.warning(
+            "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
+            "but vehicles may be missing from individual departures", source.error,
+        )
+    return snapshot
+
+
 async def fetch(
     hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _DutyReports | None = None,
 ) -> Snapshot:
     """Use Zbiorkom for assignments and positions, or mkuran.pl for an independent fallback."""
     try:
         if not backup:
-            positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
-            source = assignments or _DutyReports()
-            previous_error = source.error
-            duties = await source.read(hass)
-            boards: Boards | None = hass.data.get(BOARDS_KEY)
-            boardings = boards.night_boardings(lines) if boards else set()
-            snapshot = await hass.async_add_executor_job(
-                parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
-            )
-            if snapshot.assignment_error:
-                source.error = snapshot.assignment_error
-            if source.error and not previous_error:
-                _LOGGER.warning(
-                    "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
-                    "but vehicles may be missing from individual departures", source.error,
-                )
+            snapshot = await _fetch_primary(hass, lines, assignments or _DutyReports())
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(
@@ -145,6 +185,9 @@ class GPSFeed:
         self._backup_next = 0.0
         self._assignments = _DutyReports()
         self.city_notice = CityNotice()
+        self._partial_errors: dict[str, str] = {}
+        self._held: set[str] = set()
+        self._duties: frozenset[tuple[str, str, str]] = frozenset()
         self._gaps: dict[str, int] = {}
         self._returning: dict[str, int] = {}
         self._local: dict[str, Snapshot] = {}
@@ -166,7 +209,7 @@ class GPSFeed:
 
     def outage(self, line: str) -> bool:
         """Show provider errors only while this line requests positions and none remain fresh."""
-        return self.failed and line.upper() in self._active_lines() and not self._fresh(line)
+        return (self.failed or line.upper() in self._partial_errors) and line.upper() in self._active_lines() and not self._fresh(line)
 
     @callback
     def subscribe(self, wanted: Wanted, changed: CALLBACK_TYPE) -> CALLBACK_TYPE:
@@ -183,13 +226,14 @@ class GPSFeed:
             self._wants.pop(wanted, None)
             active = self._active_lines()
             self._polled.intersection_update(active)
-            for history in (self._gaps, self._returning, self._local):
+            for history in (self._gaps, self._returning, self._local, self._partial_errors):
                 for route in history.keys() - active:
                     del history[route]
             self._members = {pair for pair in self._members if pair[0] in active}
             if self._pending_lines is not None:
                 self._pending_lines.intersection_update(active)
             self._positions = tuple(v for v in self._positions if v.line in active)
+            self._held.intersection_update(v.number for v in self._positions)
             if not self._wants and self._unsub:
                 self._unsub()
                 self._unsub = None
@@ -263,6 +307,7 @@ class GPSFeed:
             return
         pending.intersection_update(self._active_lines())
         if backup:
+            self._partial_errors.clear()
             self._gaps.clear()
             self._returning.clear()
             self._local.clear()
@@ -319,30 +364,46 @@ class GPSFeed:
     async def _fill_lines(self, primary: Snapshot, lines: set[str]) -> Snapshot:
         """Supplement only missing lines, without downgrading a healthy primary feed."""
         targets = self._missing(primary, lines)
+        if self._backup and self._last is not None:
+            # A citywide recovery says nothing about a line still missing from the primary.
+            targets.update(self._gaps)
+            saved = Snapshot(self._last, self._received, self._usable, self._positions)
+            self._local.update(dict.fromkeys(targets.intersection(v.line for v in self._positions), saved))
+            if self._backup_error:
+                self._partial_errors.update(dict.fromkeys(targets, self._backup_error))
         if targets and monotonic() >= self._backup_next:
-            await self._probe(targets)
+            supplement = await self._probe(targets)
+            if supplement:
+                primary = replace(primary, elsewhere=primary.elsewhere | supplement.elsewhere,
+                                  duties=primary.duties | supplement.duties)
         lines.intersection_update(self._active_lines())
+        self._partial_errors = {line: error for line, error in self._partial_errors.items()
+                                if line in self._gaps and line in lines}
         now = dt_util.utcnow().timestamp()
         self._local = {line: page for line, page in self._local.items()
-                       if line in targets and line in lines and 0 <= now - page.timestamp < MAX_AGE_SECONDS}
+                       if line in targets and line in lines and 0 <= now - page.timestamp < MAX_AGE_SECONDS
+                       and any(v.line == line and 0 <= now - v.moment.timestamp() < MAX_AGE_SECONDS for v in page.positions)}
         main = tuple(v for v in primary.positions if v.line not in self._local)
-        used = {v.number for v in main}
+        used = {v.number for v in main} | primary.elsewhere
         extra = tuple(v for line, page in self._local.items() for v in page.positions
                       if v.line == line and v.number not in used)
         return replace(primary, positions=main + extra)
 
-    async def _probe(self, targets: set[str]) -> None:
+    async def _probe(self, targets: set[str]) -> Snapshot | None:
         """Share one backup request and respect backoff even during partial outages."""
         now = monotonic()
         try:
             page = await fetch(self.hass, targets, backup=True)
         except FeedError as err:
             self._backup_next = now + max(60, err.delay)
+            self._partial_errors.update(dict.fromkeys(targets, str(err)))
             _LOGGER.debug("mkuran.pl could not fill GPS gaps (%s). Keeping zbiorkom.live positions and retrying in at least %.0f s", err, max(60, err.delay))
-            return
+            return None
+        self._partial_errors.clear()
         found = targets.intersection(v.line for v in page.positions)
         self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
         self._local = dict.fromkeys(found, page)
+        return page
 
     def _failure(self, err: FeedError) -> None:
         """Log one outage, not a warning per line or poll. Never log locations or credentials."""
@@ -364,17 +425,54 @@ class GPSFeed:
                 _LOGGER.info("zbiorkom.live GPS recovered after %d failed requests", self._failures)
             self._reason = None
             self._failures = 0
+        switched = self._backup != backup
         self._backup = backup
         self._backup_error = None
         self.city_notice.clear()
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
+        previous = self._positions
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
         self._polled = lines.intersection(snapshot.verified_lines)
         self._members = {(v.line, v.number) for v in self._positions}
         self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
+        # Never count a retained marker as evidence for registry cleanup.
+        conflicts = self._duty_changes(snapshot)
+        held = () if switched else self._bridge_gap(previous, lines, conflicts | snapshot.elsewhere)
+        self._held = {v.number for v in held}
+        self._positions += held
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
+
+    def _duty_changes(self, snapshot: Snapshot) -> set[str]:
+        """Veto retention when another vehicle takes the duty, even without coordinates."""
+        reports = snapshot.duties.union((v.line, v.number, v.brigade) for v in self._positions if v.brigade)
+        current = frozenset((line, number, duty.lstrip("0") or "0") for line, number, duty in reports)
+        owners: dict[tuple[str, str], set[str]] = {}
+        for line, number, duty in current:
+            owners.setdefault((line, duty), set()).add(number)
+        previous, self._duties = self._duties, current
+        return {number for line, number, duty in previous if owners.get((line, duty), set()) - {number}}
+
+    def _bridge_gap(
+        self, previous: tuple[Vehicle, ...], lines: set[str], conflicts: set[str],
+    ) -> tuple[Vehicle, ...]:
+        """Bridge one omission without overriding a new assignment or renewing its timestamp."""
+        numbers = {v.number for v in self._positions} | conflicts
+        old_numbers = Counter(v.number for v in previous)
+        old_trips = Counter(key for v in previous for key in (v.trip_id, *v.upcoming_trips) if key)
+        routes: dict[str, set[str]] = {}
+        for route, number in self._members:
+            routes.setdefault(number, set()).add(route)
+        trips = {key for v in self._positions for key in (v.trip_id, *v.upcoming_trips) if key}
+        now = dt_util.utcnow()
+        return tuple(
+            v for v in previous if v.line in lines and v.number not in numbers and v.number not in self._held
+            and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS
+            and old_numbers[v.number] == 1
+            and all(key not in trips and old_trips[key] == 1 for key in (v.trip_id, *v.upcoming_trips) if key)
+            and not routes.get(v.number, set()).difference({v.line})
+        )
 
     def backup_active(self, line: str) -> bool:
         """Separate primary and backup inventories across provider switches."""
@@ -417,11 +515,13 @@ class GPSFeed:
     def diagnostics(self, line: str) -> dict[str, Any]:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
         local = self._local.get(line.upper())
+        partial = self._partial_errors.get(line.upper())
+        retry = self._backup_next if partial else self._next
         return {
             "provider": "mkuran.pl" if self.backup_active(line) else "zbiorkom.live",
             "last_feed_timestamp": local.timestamp if local else self._last,
             "city_notice": self.city_notice.status, "city_checked_at": self.city_notice.checked_at,
-            "backup_error": self._backup_error, "primary_error": self._reason,
+            "backup_error": partial or self._backup_error, "primary_error": self._reason,
             "assignment_error": None if self.backup_active(line) else self._assignments.error,
             "matched_on_line": sum(
                 any(self.find(line, key) for key in (v.trip_id, *v.upcoming_trips) if key)
@@ -429,7 +529,8 @@ class GPSFeed:
             ),
             "received": local.received if local else self._received, "usable": local.usable if local else self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
-            "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self._reason else 0,
+            "last_error": self._reason or partial,
+            "retry_in_seconds": max(0, round(retry - monotonic())) if self._reason or partial else 0,
         }
 
 

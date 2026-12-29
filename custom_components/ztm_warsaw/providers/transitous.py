@@ -153,7 +153,7 @@ def _scope(params: dict[str, str], ident: str, station: bool) -> None:
 async def _street_board(fetch: Fetch, params: dict[str, str]) -> BoardPage:
     """Look back for late trips without spending the normal 20 upcoming slots on past departures."""
     now = datetime.now(UTC).replace(microsecond=0)
-    start = now - timedelta(minutes=10)
+    start = now - timedelta(minutes=30)
     ident = params["stopId"]
     payload = await fetch(_URL, {**params, "n": "40", "time": start.isoformat()})
     page = parse_board(payload, ident)
