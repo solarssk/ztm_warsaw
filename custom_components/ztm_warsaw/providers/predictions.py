@@ -91,8 +91,8 @@ def _boarding_duty(item: api.Departure, row: dict[str, Any]) -> str | None:
     if (
         item.mode == "BUS" and type(kind) is int and kind == 3
         and item.stop_id.startswith("pl-Warszawa_") and "_pl-Warszawa_" in item.trip_id
-        and re.fullmatch(r"N[0-9]{2}", item.line) and row.get("isCancelled") is False
-        and isinstance(duty, str) and re.fullmatch(r"[0-9]{1,6}", duty)
+        and re.fullmatch(r"N\d{2}", item.line, re.ASCII) and row.get("isCancelled") is False
+        and isinstance(duty, str) and re.fullmatch(r"\d{1,6}", duty, re.ASCII)
     ):
         return duty.lstrip("0") or "0"
     return None

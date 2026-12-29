@@ -119,7 +119,7 @@ def test_current_and_explicit_later_assignments_at_verified_pole(line, origin, d
 
 
 @pytest.mark.parametrize("problem", [
-    "cancelled", "wrong time", "duplicate", "wrong mode", "wrong direction", "invalid duty", "day bus",
+    "cancelled", "wrong time", "duplicate", "wrong mode", "wrong direction", "invalid duty", "non-ASCII duty", "day bus",
 ])
 def test_unverified_boarding_is_never_gps_evidence(problem):
     line = "176" if problem == "day bus" else "N64"
@@ -134,6 +134,8 @@ def test_unverified_boarding_is_never_gps_evidence(problem):
         row["trip"]["headsign"] = "Depot"
     if problem == "invalid duty":
         row["trip"]["brigade"] = "?"
+    if problem == "non-ASCII duty":
+        row["trip"]["brigade"] = "１３４"
     result = predictions.merge(page, {"departures": [row, row] if problem == "duplicate" else [row]})
     assert result.departures[0].boarding_duty is None
 
