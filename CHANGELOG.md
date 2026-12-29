@@ -15,6 +15,8 @@
 
 #### 🔧 Naprawiono
 
+- **Ostatnia pozycja GPS.** Przy krótkiej przerwie w śledzeniu kursu pinezka z zegarem pokazuje ostatnią znaną pozycję przez dodatkową minutę.
+- **Punktualne odjazdy.** Zielona kropka na obu rozmiarach kafelka pojawia się także wtedy, gdy dodatkowa prognoza dokładnie pokrywa się z rozkładem.
 - **Kafelki odjazdów.** Opóźnienie jest widoczne na obu rozmiarach kafelka bez dodatkowego wiersza pod godziną.
 - **Brak odjazdów.** Gdy Transitous zwraca pusty rozkład, na tablicy widać brak kursów zamiast błędu pobierania danych.
 - **GPS autobusów nocnych.** Przypisanie autobusu do kursu jest sprawdzane także przy zamkniętym panelu.
@@ -47,6 +49,8 @@
 
 #### 🔧 Fixed
 
+- **Last known position.** During a brief gap in tracking a confirmed trip, a pin with a clock shows the last known position for one extra minute.
+- **On-time departures.** Both tile sizes now show a green dot when a supplemental forecast exactly matches the timetable.
 - **Departure tiles.** Both tile sizes show delays without adding a row below the departure time.
 - **No departures.** When Transitous returns an empty timetable, the board shows that there are no departures instead of a download error.
 - **Night bus GPS.** Night buses can now be matched to departures even with the dashboard closed.

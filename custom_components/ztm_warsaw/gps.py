@@ -159,14 +159,38 @@ async def fetch(
         raise FeedError("invalid snapshot") from None
 
 
-def _age(vehicle: Vehicle, now: datetime) -> float:
+LAST_POSITION_SECONDS = 150
+
+
+def position_lifetime(vehicle: Vehicle) -> int:
+    """Allow a last known pin only when its schedule evidence lasts as long as the fix."""
+    if not vehicle.disputed and vehicle.assignment_time is not None and vehicle.assignment_time >= vehicle.moment.timestamp():
+        return LAST_POSITION_SECONDS
+    return MAX_AGE_SECONDS
+
+
+def _mark_disputes(positions: tuple[Vehicle, ...]) -> tuple[Vehicle, ...]:
+    """Expiring one competing report must never grant the other an extra minute."""
+    numbers = Counter(v.number for v in positions)
+    trips = Counter(key for v in positions for key in (v.trip_id, *v.upcoming_trips) if key)
+    return tuple(
+        replace(v, disputed=True) if v.assignment_time is not None and (
+            numbers[v.number] > 1 or any(trips[key] > 1 for key in (v.trip_id, *v.upcoming_trips) if key)
+        ) else v for v in positions
+    )
+
+
+def _remaining(vehicle: Vehicle, now: datetime) -> float:
     """Wake at the first expiry of an observation or its assignment evidence."""
-    return max(vehicle.age(now).total_seconds(), now.timestamp() - (vehicle.assignment_time or now.timestamp()))
+    age = vehicle.age(now).total_seconds()
+    if age >= MAX_AGE_SECONDS:
+        return LAST_POSITION_SECONDS - age
+    return MAX_AGE_SECONDS - max(age, now.timestamp() - (vehicle.assignment_time or now.timestamp()))
 
 
 def _current(vehicle: Vehicle, now: datetime) -> Vehicle:
     """An older assignment may expire before its position. Preserve just the line pin."""
-    if vehicle.assignment_time is not None and now.timestamp() - vehicle.assignment_time >= MAX_AGE_SECONDS:
+    if vehicle.assignment_time is not None and now.timestamp() - vehicle.assignment_time >= position_lifetime(vehicle):
         vehicle = replace(vehicle, trip_id=None, assignment_time=None, upcoming_trips=())
     return vehicle
 
@@ -209,7 +233,7 @@ class GPSFeed:
 
     def outage(self, line: str) -> bool:
         """Show provider errors only while this line requests positions and none remain fresh."""
-        return (self.failed or line.upper() in self._partial_errors) and line.upper() in self._active_lines() and not self._fresh(line)
+        return (self.failed or line.upper() in self._partial_errors) and line.upper() in self._active_lines() and not self._available(line)
 
     @callback
     def subscribe(self, wanted: Wanted, changed: CALLBACK_TYPE) -> CALLBACK_TYPE:
@@ -257,10 +281,10 @@ class GPSFeed:
         self._cancel_expiry()
         now = dt_util.utcnow()
         self._positions = tuple(
-            _current(v, now) for v in self._positions if 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS
+            _current(v, now) for v in self._positions if 0 <= v.age(now).total_seconds() < position_lifetime(v)
         )
         if self._positions:
-            remaining = MAX_AGE_SECONDS - max(_age(v, now) for v in self._positions)
+            remaining = min(_remaining(v, now) for v in self._positions)
             self._expiry = async_call_later(self.hass, remaining, self._publish)
         for changed in tuple(self._wants.values()):
             changed()
@@ -332,7 +356,7 @@ class GPSFeed:
 
     def _wait_for_recovery(self, snapshot: Snapshot, lines: set[str]) -> bool:
         """Keep a working backup through one isolated primary success."""
-        if self._backup and not self._backup_error and any(self._fresh(line) for line in lines):
+        if self._backup and not self._backup_error and any(self._available(line) for line in lines):
             if self._recovery is None or snapshot.timestamp <= self._recovery:
                 self._recovery = snapshot.timestamp
                 return True
@@ -432,14 +456,16 @@ class GPSFeed:
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
         previous = self._positions
-        self._positions = tuple(v for v in snapshot.positions if v.line in lines)
+        self._positions = _mark_disputes(tuple(v for v in snapshot.positions if v.line in lines))
         self._polled = lines.intersection(snapshot.verified_lines)
         self._members = {(v.line, v.number) for v in self._positions}
         self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
         # Never count a retained marker as evidence for registry cleanup.
+        previous_duties = self._duties
         conflicts = self._duty_changes(snapshot)
         held = () if switched else self._bridge_gap(previous, lines, conflicts | snapshot.elsewhere)
         self._held = {v.number for v in held}
+        self._duties |= frozenset(item for item in previous_duties if item[1] in self._held)
         self._positions += held
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
@@ -449,15 +475,20 @@ class GPSFeed:
         reports = snapshot.duties.union((v.line, v.number, v.brigade) for v in self._positions if v.brigade)
         current = frozenset((line, number, duty.lstrip("0") or "0") for line, number, duty in reports)
         owners: dict[tuple[str, str], set[str]] = {}
+        duties: dict[tuple[str, str], set[str]] = {}
         for line, number, duty in current:
+            duties.setdefault((line, number), set()).add(duty)
             owners.setdefault((line, duty), set()).add(number)
         previous, self._duties = self._duties, current
-        return {number for line, number, duty in previous if owners.get((line, duty), set()) - {number}}
+        return {
+            number for line, number, duty in previous
+            if owners.get((line, duty), set()) - {number} or duties.get((line, number), set()) - {duty}
+        }
 
     def _bridge_gap(
         self, previous: tuple[Vehicle, ...], lines: set[str], conflicts: set[str],
     ) -> tuple[Vehicle, ...]:
-        """Bridge one omission without overriding a new assignment or renewing its timestamp."""
+        """Bridge bounded omissions without overriding a new assignment or renewing its timestamp."""
         numbers = {v.number for v in self._positions} | conflicts
         old_numbers = Counter(v.number for v in previous)
         old_trips = Counter(key for v in previous for key in (v.trip_id, *v.upcoming_trips) if key)
@@ -467,8 +498,9 @@ class GPSFeed:
         trips = {key for v in self._positions for key in (v.trip_id, *v.upcoming_trips) if key}
         now = dt_util.utcnow()
         return tuple(
-            v for v in previous if v.line in lines and v.number not in numbers and v.number not in self._held
-            and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS
+            v for v in previous if v.line in lines and v.number not in numbers
+            and (v.number not in self._held or position_lifetime(v) > MAX_AGE_SECONDS)
+            and 0 <= v.age(now).total_seconds() < position_lifetime(v)
             and old_numbers[v.number] == 1
             and all(key not in trips and old_trips[key] == 1 for key in (v.trip_id, *v.upcoming_trips) if key)
             and not routes.get(v.number, set()).difference({v.line})
@@ -490,22 +522,25 @@ class GPSFeed:
         """Keep snapshot membership independent of pin expiry and ambiguous live matches."""
         return self._last or 0, {number for route, number in self._members if route == line.upper()}
 
-    def _fresh(self, line: str) -> list[Vehicle]:
+    def _available(self, line: str, *, include_last: bool = False) -> list[Vehicle]:
         """Apply the line and age checks before testing either identifier for uniqueness."""
         now = dt_util.utcnow()
         target = line.upper()
-        return [_current(v, now) for v in self._positions if v.line == target and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS]
+        return [
+            _current(v, now) for v in self._positions if v.line == target
+            and 0 <= v.age(now).total_seconds() < (position_lifetime(v) if include_last else MAX_AGE_SECONDS)
+        ]
 
-    def vehicles_of(self, line: str) -> list[Vehicle]:
+    def vehicles_of(self, line: str, *, include_last: bool = False) -> list[Vehicle]:
         """Exclude duplicate vehicle numbers, stale positions and other lines."""
         unique: dict[str, Vehicle | None] = {}
-        for vehicle in self._fresh(line):
+        for vehicle in self._available(line, include_last=include_last):
             unique[vehicle.number] = None if vehicle.number in unique else vehicle
         return [v for v in unique.values() if v is not None]
 
-    def find(self, line: str, trip_id: object) -> Vehicle | None:
+    def find(self, line: str, trip_id: object, *, include_last: bool = False) -> Vehicle | None:
         """Require one vehicle on the exact service instance. Never infer one by proximity."""
-        vehicles = self._fresh(line)
+        vehicles = self._available(line, include_last=include_last)
         matches = [v for v in vehicles if trip_id and (v.trip_id == trip_id or trip_id in v.upcoming_trips)]
         if len(matches) != 1:
             return None

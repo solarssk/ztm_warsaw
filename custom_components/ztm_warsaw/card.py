@@ -67,7 +67,7 @@ def _pin(hass: HomeAssistant, connection: ActiveConnection, departure: Departure
     feed: GPSFeed | None = hass.data.get(GPS_KEY)
     if not feed or departure.cancelled or departure.detail_cancelled:
         return {}
-    vehicle = feed.find(departure.line, departure.trip_id)
+    vehicle = feed.find(departure.line, departure.trip_id, include_last=True)
     if not vehicle:
         if not feed.outage(departure.line):
             return {}

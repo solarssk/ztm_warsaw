@@ -398,10 +398,10 @@ function predictedRows(entity, attrs, page, options, now, details) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
   for (const raw of page.rows) {
-    // A matching clock adds no information to the overview. Keep its source in details.
+    // Tiles also need an exact match to show the punctuality dot.
     const base = predictionRow(entity, attrs, raw);
     const update = effectiveDeparture(base);
-    const row = details || update.cancelled || update.at !== base.at ? update : base;
+    const row = details || options.tile || update.cancelled || update.at !== base.at ? update : base;
     if (!Number.isFinite(row.at) || !Number.isFinite(row.planned)) continue;
     if (row.at < now) {
       if (walk || !waitingForReading(row, page, now)) continue;
@@ -1017,14 +1017,24 @@ function fleetIndex(hass) {
   return index;
 }
 
+function positionTime(attrs, now) {
+  const seen = Date.parse(attrs["Position time"]);
+  const age = now - seen;
+  if (age >= 0 && age < 90000) return {seen, wake:seen + 90000};
+  if (age >= 90000 && age < 150000 && attrs["Position lifetime, seconds"] === 150 && attrs["Trip match"] === "schedule") {
+    return {seen, wake:seen + 150000, last:true};
+  }
+  return null;
+}
+
 function linePins(hass, line, now) {
   const index = fleetIndex(hass);
   const pins = [];
   for (const id of index.get(line) ?? []) {
     const {state, attributes:a} = hass.states[id];
     if (state === "unavailable") continue;
-    const seen = Date.parse(a["Position time"]);
-    if (seen <= now && now - seen < 90000) pins.push({id, seen, zbiorkom:zbiorkomPosition(a)});
+    const time = positionTime(a, now);
+    if (time) pins.push({id, ...time, zbiorkom:zbiorkomPosition(a)});
   }
   return pins;
 }
@@ -1060,8 +1070,8 @@ function mapPin(hass, row, now) {
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs.Line !== row.line) return null;
   if (!assigned(attrs, link.trip)) return null;
-  const seen = Date.parse(attrs["Position time"]);
-  return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], zbiorkom:zbiorkomPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
+  const time = positionTime(attrs, now);
+  return time ? { id:link.entity, ...time, number:attrs["Vehicle number"], zbiorkom:zbiorkomPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
 }
 
 function clockAt(at, now, language) {
@@ -1085,8 +1095,8 @@ function gpsIcon(t) {
   return icon;
 }
 
-function markVehicle(view, available, t) {
-  if (!available) {
+function markVehicle(view, pin, t) {
+  if (!pin) {
     view.gps?.remove();
     view.gps = undefined;
     return;
@@ -1095,7 +1105,8 @@ function markVehicle(view, available, t) {
     view.gps = gpsIcon(t);
     view.badge.insertBefore(view.gps, null);
   }
-  view.gps.title = view.gps.ariaLabel = t.gps;
+  view.gps.icon = pin.last ? "mdi:map-marker-clock" : "mdi:map-marker";
+  view.gps.title = view.gps.ariaLabel = pin.last ? t.gps + " · " + warsaw.format(pin.seen).slice(-5) : t.gps;
 }
 
 function poleLabel(attrs) {
@@ -1176,9 +1187,11 @@ function laterTrips(rows, config, now, language, t) {
   return [group];
 }
 
-function vehicleDetails(pin, t) {
+function vehicleDetails(pin, t, language) {
   const facts = element("div", "vehicle-info");
-  for (const [label, value] of [[t.vehicle, pin.number], [t.gps, warsaw.format(pin.seen).slice(-5)]]) {
+  const clock = warsaw.format(pin.seen).slice(-5);
+  const age = pin.last ? new Intl.RelativeTimeFormat(language, {style:"short"}).format(-Math.round((Date.now() - pin.seen) / 60000), "minute") : "";
+  for (const [label, value] of [[t.vehicle, pin.number], [t.gps, age ? clock + " · " + age : clock]]) {
     const field = element("div", "vehicle-field");
     field.append(element("span", "", label), element("strong", "", value));
     facts.append(field);
@@ -1235,7 +1248,7 @@ function tripSummary(row, attrs, pin, now, language, t, {config, following, show
     box.append(heading);
   }
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(following, config, now, language, t));
-  const facts = pin ? vehicleDetails(pin, t) : null;
+  const facts = pin ? vehicleDetails(pin, t, language) : null;
   if (facts) {
     box.append(facts);
   } else if (!row.cancelled && config.detail_map && config.detail_no_gps && streetService(row, attrs)) {
@@ -1649,7 +1662,7 @@ class ZtmWarsawCard extends HTMLElement {
     }
     this.refreshTrip(now, t);
     const expiry = Array.from(this.views.values(), view =>
-      view.row && mapPin(this._hass, view.row, now)?.seen + 90000).filter(Number.isFinite);
+      view.row && mapPin(this._hass, view.row, now)?.wake).filter(Number.isFinite);
     const wake = Math.min(this.selected?.wake ?? Infinity, deadline, ...visible.map(row => row.pendingUntil ?? row.at),
       this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
       ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
@@ -1894,7 +1907,7 @@ class ZtmWarsawCard extends HTMLElement {
     const start = scheduledStart(row);
     const due = row.pendingUntil ?? row.at;
     const wake = Math.min(due >= now ? due : Infinity, start > now ? start : Infinity,
-      ...pins.map(p => p.seen + 90000));
+      ...pins.map(p => p.wake));
     this.selected.wake = wake;
     if (!pins.length) {
       this.selected.fleet = false;
@@ -1968,8 +1981,8 @@ class ZtmWarsawCard extends HTMLElement {
     setText(direction, row.headsign);
     direction.title = direction.textContent;
     const heading = view.heading ??= element("span", "tile-heading");
-    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
-    markVehicle(view, hasPosition, t);
+    const positionPin = this.config.show_gps && mapPin(this._hass, row, now);
+    markVehicle(view, positionPin, t);
     const accessible = Boolean(this.config.detail_accessibility && row.accessible && !row.cancelled);
     if (accessible !== view.hasAccess || t.accessible !== view.accessLabel) {
       view.hasAccess = accessible;
@@ -2001,7 +2014,7 @@ class ZtmWarsawCard extends HTMLElement {
 
   updateRow(view, row, now, t, last) {
     view.row = row;
-    const hasPosition = this.config.show_gps && Boolean(mapPin(this._hass, row, now));
+    const positionPin = this.config.show_gps && mapPin(this._hass, row, now);
     const { button, badge, direction, icon } = view;
     if (last && !view.route) {
       view.caption = element("small", "last-today");
@@ -2027,7 +2040,7 @@ class ZtmWarsawCard extends HTMLElement {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t, this.config);
     }
-    markVehicle(view, hasPosition, t);
+    markVehicle(view, positionPin, t);
     if (view.colors !== colors) {
       badge.style.background = colors ? view.color : "";
       view.colors = colors;

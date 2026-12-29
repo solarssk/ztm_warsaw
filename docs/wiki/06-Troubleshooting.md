@@ -48,7 +48,7 @@ An absent report gives no evidence of an outage. A provider failure alone cannot
 
 1. Enable [vehicle pins](02-Configuration.md#vehicle-gps) on the line. For a separate map card, check the [map source](05-Examples.md#stops-on-a-map).
 2. On the dashboard, enable live predictions and the GPS indicator. In **Trip details**, turn on the vehicle map. Either GPS feed can light up the pin for a matching departure. If only the line map has vehicles, check whether a fresh position matches the specific trip and whether your dashboard account can read the vehicle entity.
-3. Download diagnostics for the line. Check the timestamp, usable positions, fresh vehicles on the line, retry delay and failure count. If the last error says the snapshot is at least 90 seconds old, the provider has stopped supplying current data. Old positions stay hidden and the next check follows in 30 to 60 seconds. A warning marks an outage and an info message marks recovery. A GPS outage leaves the timetable running.
+3. Download diagnostics for the line. Check the timestamp, usable positions, fresh vehicles on the line, retry delay and failure count. If the last error says the snapshot is at least 90 seconds old, the provider has stopped supplying current data. Clock pins show only the last known position and the next check follows in 30 to 60 seconds. A warning marks an outage and an info message marks recovery. A GPS outage leaves the timetable running.
 4. Check `last_feed_timestamp` first. Until a snapshot has been accepted, the timestamp is empty and `provider` defaults to `zbiorkom.live`. After the first success, `provider` identifies the last accepted source. It can show `mkuran.pl` while the primary retry counter continues.
 5. Check `primary_error` and `backup_error` for position failures. A `snapshot` error gives the age of the entire file. A `newest position` error means that even the latest measurement in a current file has expired. If no positions are reported across Warsaw, the feed remains unavailable. If the backup lookup fails for a missing line, that line reports the error and retry delay even when other lines have fresh positions.
 6. Compare `fresh_on_line` with `matched_on_line`. The latter counts vehicles with a unique trip ID. A mkuran.pl GPS report can identify a trip outside the loaded timetable. A positive count can include trips other than the displayed departure. If `assignment_error` reports a problem with Zbiorkom duty reports, the line map can still show fresh positions, but the affected departures have no vehicle link or distance.
@@ -74,7 +74,7 @@ Enable vehicle distance in **Configure** on the line. If you previously disabled
 | `too_early` | More than 15 minutes remain after allowing for walking time. |
 | `no_timetable` | No upcoming scheduled departure is available. |
 | `no_trip` | The departure has no trip identifier to match. |
-| `no_vehicle` | No single vehicle has a fresh position for this trip. Positions expire after 90 seconds. |
+| `no_vehicle` | No single vehicle has a fresh position for this trip. Distance expires after 90 seconds even if a clock pin remains for another minute. |
 | `gps_unavailable` | The GPS request failed. The integration retries automatically. |
 
 ## Asking for help
