@@ -299,7 +299,7 @@ async def test_regional_station_from_search_to_reload_and_board(monkeypatch, lin
     dep = _row(place["stopId"], routeShortName=line, agencyId="KM" if station else None)
     dep["place"].update(place)
     page = {"place": {"stopId": ident}, "stopTimes": [dep]}
-    fetch = AsyncMock(side_effect=[[hint], [place], [place], page, [place], page])
+    fetch = AsyncMock(side_effect=[[hint], [], [place], [place], page, [place], page])
     monkeypatch.setattr(api, "_request", fetch)
     monkeypatch.setattr(timetable.dt_util, "utcnow", lambda: NOW)
     search = picker.Picker()
@@ -783,3 +783,17 @@ async def test_city_map_deduplicates_an_existing_group_and_reports_errors(monkey
     assert not search.groups and not search.choices
     with pytest.raises(api.TransitousError, match="Invalid stop list"):
         await search.search(hass, "Unknown")
+
+
+@pytest.mark.parametrize("rail_id", ["pl-Polish-Trains_station", "pl-Warszawska-Kolej-Dojazdowa_station"])
+async def test_city_map_keeps_rail_and_recovers_bus_at_same_name(monkeypatch, rail_id):
+    """A supported train stop can mask a WTP bus stop just like a foreign bus operator."""
+    search = picker.Picker()
+    rail = dict(HINT, id=rail_id, name="Test")
+    sign = dict(PLACE, stopId="pl-Warszawa_114601", name="Test", stopCode="01")
+    fetch = AsyncMock(side_effect=[[rail], [sign]])
+    monkeypatch.setattr(api, "_request", fetch)
+    await search.search(MagicMock(data={}), "Test")
+    assert set(search.groups) == {"Test (1146)"}
+    assert list(search.choices) == ["Test"]
+    assert search.choices["Test"].prefix == rail_id.removesuffix("station")

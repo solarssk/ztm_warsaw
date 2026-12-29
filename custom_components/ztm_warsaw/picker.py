@@ -134,9 +134,11 @@ def _needs_city_map(rows: list[dict[str, Any]], query: str) -> bool:
         if row.get("type") == "STOP" and isinstance(row.get("name"), str)
         and _name_matches(row["name"], query)
     ]
-    return not any(_city_group(row) or _candidate(row) for row in matches) or any(
-        "_" in str(row.get("id"))
-        and not str(row.get("id")).startswith(("pl-Warszawa_", WKD_PREFIX, "pl-Polish-Trains_"))
+    return not any(
+        str(row.get("id")).startswith("pl-Warszawa_") and (_city_group(row) or _candidate(row))
+        for row in matches
+    ) or any(
+        "_" in str(row.get("id")) and not str(row.get("id")).startswith("pl-Warszawa_")
         for row in matches
     )
 
