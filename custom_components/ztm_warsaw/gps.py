@@ -14,6 +14,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .board import BOARDS_KEY, Boards
 from .client import transport
 from .providers.transport import FeedError as FeedError
 from .const import DOMAIN
@@ -86,8 +87,10 @@ async def fetch(
             source = assignments or _DutyReports()
             previous_error = source.error
             duties = await source.read(hass)
+            boards: Boards | None = hass.data.get(BOARDS_KEY)
+            boardings = boards.night_boardings(lines) if boards else set()
             snapshot = await hass.async_add_executor_job(
-                parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
+                parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
             )
             if snapshot.assignment_error:
                 source.error = snapshot.assignment_error

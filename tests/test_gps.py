@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
-from custom_components.ztm_warsaw.providers import gps_wire as wire
+from custom_components.ztm_warsaw import board, client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
+from custom_components.ztm_warsaw.providers import gps_wire as wire, transitous
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
 from custom_components.ztm_warsaw.providers.gps_backup import DUTIES, POSITIONS, parse_backup
@@ -787,6 +787,64 @@ def test_vehicle_between_trips_protects_only_its_own_registration(runtime):
     cleanup.assert_called_once_with({"vehicle_151_TEST", "vehicle_151_PAUSED"})
 
 
+def _day_fleet(stamp, *, extra=b"", reports=()):
+    """Two independent routes identify an operating daytime network outside the user's lines."""
+    raw = _header(stamp) + _assignment(stamp=stamp)
+    raw += _assignment(stamp=stamp, line=b"152", vehicle=b"3:SECOND", number=b"SECOND")
+    duties = _fleet(_report(stamp=stamp), _report("SECOND", stamp=stamp, routeName="152"), *reports)
+    return raw + extra, duties
+
+
+def test_retire_restored_night_pins_after_two_verified_daytime_polls(runtime):
+    hass, feed, clock = runtime
+    cleanup = MagicMock()
+    layer = geo_location.LineVehicles(hass, "N64", feed, MagicMock(), reconcile=cleanup)
+    for elapsed in (0, 0, 30, 60, 90):
+        clock[0] = elapsed
+        stamp = STAMP + elapsed
+        raw, duties = _day_fleet(stamp)
+        if elapsed == 30:
+            duties = None
+        snapshot = parse_backup(raw, duties, {"N64"}, stamp, {(NIGHT, "Centre")})
+        assert not snapshot.positions
+        feed._accept(snapshot, {"N64"}, backup=True)
+        layer._update()
+        if elapsed < 90:
+            cleanup.assert_not_called()
+    cleanup.assert_called_once_with(set())
+
+
+def test_quiet_night_cleanup_requires_agreement_across_the_city():
+    night = _assignment(stamp=STAMP, line=b"n02", number=b"N", vehicle=b"3:N")
+    for raw, duties in [
+        _day_fleet(STAMP, extra=night),
+        _day_fleet(STAMP, reports=[_report("N", routeName="N02")]),
+        _day_fleet(STAMP, reports=[_report("PAUSED", routeName="N64")]),
+        _day_fleet(STAMP, reports=[_report("SECOND")]),
+        (_header() + _assignment(), _fleet(_report(), _report("OTHER", routeName="152"))),
+        (_day_fleet(STAMP)[0], _fleet(_report())),
+    ]:
+        page = parse_backup(raw, duties, {"N64"}, STAMP, {(NIGHT, "Centre")})
+        assert "N64" not in page.verified_lines
+
+
+def test_daytime_housekeeping_requires_a_known_gap_in_night_service():
+    raw, duties = _day_fleet(STAMP)
+    future = NIGHT.replace("20261223", "20261224").replace("2026-12-23", "2026-12-24")
+    near = NIGHT.replace("23:55", "12:55").replace("2355", "1255")
+    early = NIGHT.replace("23:55", "04:55").replace("2355", "0455")
+    for schedule in (set(), {(TRIP, "Other")}, {(future, "Centre")}, {(NIGHT, "Centre"), (near, "Centre")}):
+        page = parse_backup(raw, duties, {"N64"}, STAMP, schedule)
+        assert not page.verified_lines
+    schedule = {(NIGHT, "Centre"), (early, "Centre")}
+    page = parse_backup(raw, duties, {"N64", "176", "N02"}, STAMP, schedule)
+    assert page.verified_lines == {"N64"}
+    for hour in (7, 17, 22):
+        stamp = int(NOW.replace(hour=hour).timestamp())
+        raw, duties = _day_fleet(stamp)
+        assert not parse_backup(raw, duties, {"N64"}, stamp, schedule).verified_lines
+
+
 def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
     hass, feed, clock = runtime
     cleanup = MagicMock()
@@ -902,6 +960,33 @@ async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime
     await feed.poll()
     assert feed.find("151", TRIP).number == "TEST"
     assert feed.diagnostics("151")["backup_error"] is None
+
+
+async def test_night_gps_shares_only_a_fresh_verified_board(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    stop = board.Stop(52.23, 21.01, "Test", "01", False)
+    boards = hass.data[board.BOARDS_KEY] = board.Boards()
+    when = NOW + timedelta(hours=11, minutes=8)
+    item = transitous.Departure("pl-Warszawa_test", NIGHT, "N64", "Centre", when, None, False, boarding_duty="135")
+    boards._pages[stop] = (0, transitous.BoardPage((item,), None), "no_match")
+    reading = ZTMDepartureDataReading(dt=when, trip_id=NIGHT, kierunek="Centre")
+    coordinator = MagicMock(line="N64")
+    coordinator.known.return_value = [reading]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
+    positions = _header() + _assignment(line=b"n64", start=b"23:53:00")
+    duties = _fleet(_report(routeName="N64", brigade="135"))
+    request = AsyncMock(side_effect=[positions, duties, positions, duties])
+    monkeypatch.setattr(gps, "_download", request)
+    assert not boards.night_boardings({"N32"})
+    for elapsed in (0, board.LIVE_TTL):
+        clock[0] = elapsed
+        snapshot = await gps.fetch(hass, {"N64"}, backup=True)
+        feed._accept(snapshot, {"N64"}, backup=True)
+        assert bool(feed.find("N64", NIGHT)) == (elapsed == 0)
+        assert len(feed.vehicles_of("N64")) == 1
+    assert request.await_count == 4
 
 
 async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recovers(runtime, monkeypatch):

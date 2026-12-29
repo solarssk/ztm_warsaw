@@ -33,6 +33,7 @@ class Departure:
     # and GPS matching independent of a cancellation reported only by Zbiorkom.
     detail_estimated: datetime | None = None
     detail_cancelled: bool = False
+    boarding_duty: str | None = None  # independent confirmation from the same night departure at this pole
 
     @property
     def from_zbiorkom(self) -> bool:

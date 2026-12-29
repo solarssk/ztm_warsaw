@@ -8,7 +8,7 @@ from collections import Counter
 from copy import replace
 from typing import NamedTuple
 
-from .gps_schedule import Schedule, Timetable, timetable
+from .gps_schedule import BackupRuns, Boardings, Schedule
 from .gps_wire import (
     MAX_AGE_SECONDS, Fields, InvalidFeed, Match, Snapshot, _bytes, _envelope, _fields, _text, parse_positions,
 )
@@ -71,7 +71,7 @@ def _reports(data: bytes, now: float) -> Reports:
 type Updates = dict[tuple[str, str, int, str], set[tuple[str, str]]]
 
 
-def _index_update(raw: bytes, reports: Reports, runs: Timetable, updates: Updates) -> None:
+def _index_update(raw: bytes, reports: Reports, runs: BackupRuns, updates: Updates) -> None:
     """Accept an explicit first-stop assignment on the vehicle's duty, including 24:xx starts."""
     update = dict(_fields(raw))
     descriptor = dict(_fields(_bytes(update, 3)))
@@ -96,7 +96,7 @@ def _index_update(raw: bytes, reports: Reports, runs: Timetable, updates: Update
         group.add((start, entry[0]))
 
 
-def _split(entities: list[bytes], reports: Reports, runs: Timetable) -> tuple[list[bytes], Updates]:
+def _split(entities: list[bytes], reports: Reports, runs: BackupRuns) -> tuple[list[bytes], Updates]:
     """Isolate optional trip updates from positions regardless of their order on the wire."""
     positions: list[bytes] = []
     updates: Updates = {}
@@ -113,7 +113,7 @@ def _split(entities: list[bytes], reports: Reports, runs: Timetable) -> tuple[li
 
 
 def _resolve(
-    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: Timetable, updates: Updates,
+    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: BackupRuns, updates: Updates,
 ) -> Match:
     """Fail closed at a turnaround or on conflicting reports without losing a line pin."""
     line = _text(trip, 5).upper()
@@ -135,13 +135,25 @@ def _resolve(
     later = updates.get((ident, line, stamp, day), set())
     # At most the current trip and five following runs belong to one observation.
     upcoming = tuple(key for time, key in sorted(later) if time > start)
-    if len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
+    # Different starts must never claim a single boarding, even on the same bus.
+    if current in upcoming:
+        current = None
+        upcoming = ()
+    if len(set(upcoming)) != len(upcoming) or len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
         upcoming = ()
     return line, current, report.stamp if current or upcoming else None, upcoming
 
 
+def _day_service(city: set[tuple[str, str]], reports: Reports) -> bool:
+    """Require two different daytime bus routes in both feeds and no night service in either."""
+    listed = {(r.line, r.number) for r in reports.values() if r}
+    if any(line.startswith("N") for line, _ in city | listed):
+        return False
+    return len({line for line, _ in city & listed if re.fullmatch(r"\d{3}", line, re.ASCII)}) >= 2
+
+
 def _inventory(
-    snapshot: Snapshot, reports: Reports, lines: set[str],
+    snapshot: Snapshot, reports: Reports, lines: set[str], city: set[tuple[str, str]], idle: set[str],
 ) -> tuple[frozenset[str], frozenset[tuple[str, str]]]:
     """Require every GPS pin in the duty list and protect buses between trips as well."""
     if None in reports.values():
@@ -152,10 +164,14 @@ def _inventory(
     for key, count in (observed | listed).items():
         if count != 1 or key not in listed:
             verified.discard(key[0])
+    if idle and _day_service(city, reports):
+        verified.update(lines & idle)
     return frozenset(verified), frozenset(listed)
 
 
-def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
+def parse_backup(
+    data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule, boardings: Boardings | None = None,
+) -> Snapshot:
     """Use the exact run for the map, distance and board. Duty failures leave fresh pins intact."""
     problem = None
     try:
@@ -163,15 +179,21 @@ def parse_backup(data: bytes, duties: bytes | None, lines: set[str], now: float,
     except (ValueError, RecursionError):
         problem = "invalid or stale duty reports"
         reports = {}
-    runs = timetable(schedule)
+    runs = BackupRuns(schedule, boardings or set())
 
     timestamp, entities = _envelope(data, now, COMBINED_LIMIT, 32000)
     positions, updates = _split(entities, reports, runs)
 
+    idle = runs.idle_nights(now) & lines
+    city: set[tuple[str, str]] = set()
+
     def resolve(trip: Fields, vehicle: Fields, stamp: int) -> Match:
         """Resolve only against the two reports of this poll."""
-        return _resolve(trip, vehicle, stamp, reports, runs, updates)
+        match = _resolve(trip, vehicle, stamp, reports, runs, updates)
+        if idle:
+            city.add((match[0], _text(vehicle, 2)))
+        return match
 
     snapshot = parse_positions(timestamp, positions, lines, now, resolve, SOURCE)
-    verified, members = _inventory(snapshot, reports, lines)
+    verified, members = _inventory(snapshot, reports, lines, city, idle)
     return replace(snapshot, assignment_error=problem, verified_lines=verified, reported_members=members)
