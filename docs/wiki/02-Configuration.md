@@ -12,6 +12,8 @@ The following screenshots show Home Assistant Core 2026.11.0 with sample data. T
 
 Enter a name such as `Centrum` and select **Submit**. No city API key is needed.
 
+Search by a fragment with or without Polish accents, a group number (`6115`), a name with a pole (`Stare Babice Rynek 01`) or a full number (`611501`). The first name or group search loads a regional Transitous map shared in memory until Home Assistant restarts. A search refreshes it after 24 hours. An unsuccessful lookup can refresh it earlier, up to once every 15 minutes. A failed refresh keeps the previous catalog. WTP and WKD use local name matching. KM and SKM also need an online county check. Selecting a boarding place always requires live verification.
+
 ![Find a stop or station with Centrum entered](https://raw.githubusercontent.com/solarssk/ztm_warsaw/623fa8f7fe2c9322d3c21a9c8b33ca5a633d00a8/docs/images/onboarding-search.png)
 
 ### Check the stop number

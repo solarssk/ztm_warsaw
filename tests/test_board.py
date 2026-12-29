@@ -309,9 +309,10 @@ async def test_cooldown_shared_with_setup_and_other_stops(monkeypatch, source):
     fetch.assert_awaited_once()
     clock[0] = 120
     fetch.side_effect = None
-    fetch.return_value = []
+    fetch.return_value = [dict(stopId="pl-Warszawa_123401", name="Test 01", lat=52.2, lon=21)]
     await calls["lookup"]()
     assert fetch.await_count == 2
+    assert fetch.await_args_list[-1].args[2] == {"min": "51.85,20.35", "max": "52.65,21.65", "grouped": "false"}
 
 
 async def test_parallel_setup_rechecks_limit_after_waiting(monkeypatch):
@@ -328,7 +329,7 @@ async def test_parallel_setup_rechecks_limit_after_waiting(monkeypatch):
         raise api.RateLimited("120")
 
     fetch = AsyncMock(side_effect=limited)
-    monkeypatch.setattr(api, "async_search", fetch)
+    monkeypatch.setattr(api, "async_city_stops", fetch)
     first = asyncio.create_task(Picker().search(hass, "A"))
     await entered.wait()
     second = asyncio.create_task(Picker().search(hass, "B"))

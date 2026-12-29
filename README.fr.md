@@ -45,7 +45,7 @@ Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte e
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
 
-Le tableau et les deux formats de tuile utilisent les données de Transitous pour les horaires et la ponctualité. Ouvrez le détail d’un départ pour voir les éventuelles prévisions complémentaires, annulations ou positions GPS de secours fournies par Zbiorkom. Un lien vers la source accompagne ces données.
+Le tableau, les deux tuiles et les détails affichent la même prévision. Transitous est prioritaire. Zbiorkom complète les prévisions manquantes pour les bus et les tramways. Un lien accompagne ces données.
 
 ## 🕘 Détails du départ
 

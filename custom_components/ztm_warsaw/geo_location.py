@@ -437,7 +437,7 @@ class LineVehicles:
         """Retire a default registration only after two distinct full GPS snapshots omit it."""
         if self._reconcile is None:
             return
-        backup = self._feed.backup_active
+        backup = self._feed.backup_active(self._line)
         if not self._feed.has_polled(self._line):
             if backup:
                 self._previous = None

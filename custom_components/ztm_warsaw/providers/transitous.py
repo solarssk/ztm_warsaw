@@ -199,13 +199,19 @@ async def async_board(
 async def async_nearby(fetch: Fetch, lat: float, lon: float, *, area: bool = False) -> list[dict[str, Any]]:
     """Find individual stops around a public boarding place without grouping opposite poles."""
     dy, dx = (0.0065, 0.0105) if area else (0.0015, 0.0025)
+    return await _map_stops(fetch, f"{lat - dy:.6f},{lon - dx:.6f}", f"{lat + dy:.6f},{lon + dx:.6f}")
+
+
+async def async_city_stops(fetch: Fetch) -> list[dict[str, Any]]:
+    """Load the ungrouped regional map for local lookup."""
+    return await _map_stops(fetch, "51.85,20.35", "52.65,21.65")
+
+
+async def _map_stops(fetch: Fetch, minimum: str, maximum: str) -> list[dict[str, Any]]:
+    """Use the same bounded, ungrouped map endpoint for both lookup sizes."""
     payload = await fetch(
         "https://api.transitous.org/api/v6/map/stops",
-        {
-            "min": f"{lat - dy:.6f},{lon - dx:.6f}",
-            "max": f"{lat + dy:.6f},{lon + dx:.6f}",
-            "grouped": "false",
-        },
+        {"min": minimum, "max": maximum, "grouped": "false"},
     )
     if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
         raise TransitousError("Invalid stop list")

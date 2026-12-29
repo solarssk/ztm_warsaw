@@ -42,6 +42,11 @@ async def async_nearby(hass: HomeAssistant, lat: float, lon: float, *, area: boo
     return await provider.async_nearby(partial(_request, hass), lat, lon, area=area)
 
 
+async def async_city_stops(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Load the shared source for local WTP, WKD and railway discovery."""
+    return await provider.async_city_stops(partial(_request, hass))
+
+
 async def async_sign(hass: HomeAssistant, group: str, pole: str) -> dict[str, Any] | None:
     """Locate a six-digit Warsaw sign, never substituting a nearby stop."""
     return await provider.async_sign(partial(_request, hass), group, pole)
