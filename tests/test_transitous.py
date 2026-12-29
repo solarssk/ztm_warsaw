@@ -363,10 +363,12 @@ async def test_last_page_keeps_departures_without_requesting_another_page(sessio
 
 @pytest.mark.parametrize("cursor", [False, 0, [], {}, "  "])
 def test_invalid_cursor_is_not_a_valid_end_of_results(cursor):
+    payload = {"stopTimes": [_row()], "nextPageCursor": cursor}
     with pytest.raises(api.TransitousError):
-        parse_board({"stopTimes": [_row()], "nextPageCursor": cursor}, "pole")
+        parse_board(payload, "pole")
 
 
 def test_empty_cursor_does_not_hide_a_broken_departure():
+    payload = {"stopTimes": [_row(), _row(tripId="")], "nextPageCursor": ""}
     with pytest.raises(api.TransitousError):
-        parse_board({"stopTimes": [_row(), _row(tripId="")], "nextPageCursor": ""}, "pole")
+        parse_board(payload, "pole")
