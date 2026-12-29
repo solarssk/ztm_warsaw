@@ -256,12 +256,14 @@ async def test_six_hours_without_cards_restart_and_timeout(monkeypatch):
         forecast.return_value = {"departures": [row, next_row]}
         await gps._refresh_night_stops(hass, boards, {"N64"})
         assert ("N64", key, "Centre", "135", when) in boards.night_boardings({"N64"})
-        assert not boards._locks and len(boards._pages) == 1
+        assert not boards._locks
+        assert len(boards._pages) == 1
     assert live.await_count == forecast.await_count == 361
     elapsed += 60
     live.side_effect = TimeoutError
     await gps._refresh_night_stops(hass, boards, {"N64"})
-    assert not boards.night_boardings({"N64"}) and not boards._locks
+    assert not boards.night_boardings({"N64"})
+    assert not boards._locks
     entry.options.clear()
     await gps._refresh_night_stops(hass, boards, {"N64"})
     assert live.await_count == 362

@@ -1003,7 +1003,7 @@ function zbiorkomPosition(attrs) {
 // for that state object, but check observation age on every render.
 const fleetIndexes = new WeakMap();
 
-function linePins(hass, line, now) {
+function fleetIndex(hass) {
   let index = fleetIndexes.get(hass.states);
   if (!index) {
     index = new Map();
@@ -1016,6 +1016,11 @@ function linePins(hass, line, now) {
     }
     fleetIndexes.set(hass.states, index);
   }
+  return index;
+}
+
+function linePins(hass, line, now) {
+  const index = fleetIndex(hass);
   const pins = [];
   for (const id of index.get(line) ?? []) {
     const {state, attributes:a} = hass.states[id];

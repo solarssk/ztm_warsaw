@@ -1392,7 +1392,9 @@ async def test_full_day_of_turnarounds_retires_markers_and_registrations(runtime
             assert set(pins._pins) == {str(shift)}
     assert len(added) == 48
     pins.stop()
-    assert not feed._positions and not feed._wants and not feed._held
+    assert not feed._positions
+    assert not feed._wants
+    assert not feed._held
     assert feed._expiry is feed._unsub is None
 
 

@@ -110,30 +110,35 @@ async def _refresh_night_stops(hass: HomeAssistant, boards: Boards, lines: set[s
         _LOGGER.debug("Night boarding confirmation timed out")
 
 
+async def _fetch_primary(hass: HomeAssistant, lines: set[str], source: _DutyReports) -> Snapshot:
+    """Keep Zbiorkom positions usable when duty reports or night confirmations are unavailable."""
+    positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
+    previous_error = source.error
+    duties = await source.read(hass)
+    boards: Boards | None = hass.data.get(BOARDS_KEY)
+    if duties and boards and (night := {line for line in lines if line.startswith("N")}):
+        await _refresh_night_stops(hass, boards, night)
+    boardings = boards.night_boardings(lines) if boards else set()
+    snapshot = await hass.async_add_executor_job(
+        parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
+    )
+    if snapshot.assignment_error:
+        source.error = snapshot.assignment_error
+    if source.error and not previous_error:
+        _LOGGER.warning(
+            "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
+            "but vehicles may be missing from individual departures", source.error,
+        )
+    return snapshot
+
+
 async def fetch(
     hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _DutyReports | None = None,
 ) -> Snapshot:
     """Use Zbiorkom for assignments and positions, or mkuran.pl for an independent fallback."""
     try:
         if not backup:
-            positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
-            source = assignments or _DutyReports()
-            previous_error = source.error
-            duties = await source.read(hass)
-            boards: Boards | None = hass.data.get(BOARDS_KEY)
-            if duties and boards and (night := {line for line in lines if line.startswith("N")}):
-                await _refresh_night_stops(hass, boards, night)
-            boardings = boards.night_boardings(lines) if boards else set()
-            snapshot = await hass.async_add_executor_job(
-                parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
-            )
-            if snapshot.assignment_error:
-                source.error = snapshot.assignment_error
-            if source.error and not previous_error:
-                _LOGGER.warning(
-                    "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
-                    "but vehicles may be missing from individual departures", source.error,
-                )
+            snapshot = await _fetch_primary(hass, lines, assignments or _DutyReports())
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(

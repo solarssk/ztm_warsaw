@@ -21,7 +21,7 @@ def needed(page: api.BoardPage) -> bool:
     """Check night bus duties even when Transitous already predicts the departure."""
     return any(
         item.stop_id.startswith("pl-Warszawa_") and item.mode in _TYPES
-        and not item.cancelled and (item.estimated is None or (item.mode == "BUS" and re.fullmatch(r"N[0-9]{2}", item.line) is not None))
+        and not item.cancelled and (item.estimated is None or (item.mode == "BUS" and re.fullmatch(r"N\d{2}", item.line, re.ASCII) is not None))
         for item in page.departures
     )
 
@@ -63,7 +63,7 @@ def _index(rows: list[Any]) -> dict[Key, dict[str, Any] | None]:
 
 def _duty(value: object) -> str | None:
     """Ignore padding only on short numeric duty codes used by Warsaw buses and trams."""
-    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,6}", value):
+    if isinstance(value, str) and re.fullmatch(r"\d{1,6}", value, re.ASCII):
         return value.lstrip("0") or "0"
     if isinstance(value, str) and value.isascii() and value.isalnum() and not value.isdecimal():
         return value
