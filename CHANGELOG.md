@@ -4,26 +4,13 @@
 
 ## [Unreleased]
 
-### Polski
-
-#### 🔧 Naprawiono
-
-- **GPS autobusów nocnych.** Pozycję autobusu widać także wtedy, gdy rozkłady różnie określają początek kursu, ale potwierdzają ten sam odjazd z przystanku.
-- **Mapa po nocnych kursach.** Po zakończeniu nocnych kursów nieużywane wpisy pojazdów znikają w ciągu dnia również przy korzystaniu z zapasowego źródła GPS.
-
-### English
-
-#### 🔧 Fixed
-
-- **Night bus GPS.** The bus can now appear on the map when timetables disagree on the trip’s start time but confirm the same departure at the stop.
-- **Map after night service.** Unused night bus entries are now cleared during the day even when the backup GPS feed is in use.
-
 ## [2.1.1] - 2026-12-29
 
 ### Polski
 
 #### 🔧 Naprawiono
 
+- **GPS autobusów nocnych.** Pozycję autobusu widać także wtedy, gdy rozkłady różnie określają początek kursu, ale potwierdzają ten sam odjazd z przystanku.
 - **Prognozy odjazdów.** Tablica, kafelki i szczegóły pokazują tę samą prognozę, a opóźniony autobus lub tramwaj pozostaje widoczny po godzinie rozkładowej.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
@@ -37,12 +24,13 @@
 - **Opóźnione odjazdy.** Otwarte szczegóły pozostają przy wybranym kursie, nawet gdy inny pojazd odjedzie wcześniej.
 - **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
 - **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
-- **Mapa pojazdów.** Po restarcie integracja usuwa nieużywane wpisy pojazdów także wtedy, gdy korzysta z zapasowego źródła GPS.
+- **Mapa pojazdów.** Przy korzystaniu z zapasowego GPS po restarcie znikają nieużywane wpisy pojazdów, w tym autobusy nocne po zakończeniu kursów.
 
 ### English
 
 #### 🔧 Fixed
 
+- **Night bus GPS.** The bus can now appear on the map when timetables disagree on the trip’s start time but confirm the same departure at the stop.
 - **Departure forecasts.** The board, tiles and trip details show the same estimate, keeping delayed buses and trams visible past their scheduled time.
 - **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
@@ -56,7 +44,7 @@
 - **Delayed departures.** Open trip details stay with the selected departure even when another service overtakes it.
 - **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
 - **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
-- **Vehicle map.** After a restart, the integration can clean up unused vehicle entries while the backup GPS feed is active.
+- **Vehicle map.** After a restart, unused vehicles disappear even on backup GPS, including night buses that have finished service.
 
 ## [2.1.0] - 2026-12-28
 

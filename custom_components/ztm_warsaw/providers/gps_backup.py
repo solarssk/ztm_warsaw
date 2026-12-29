@@ -149,7 +149,7 @@ def _day_service(city: set[tuple[str, str]], reports: Reports) -> bool:
     listed = {(r.line, r.number) for r in reports.values() if r}
     if any(line.startswith("N") for line, _ in city | listed):
         return False
-    return len({line for line, _ in city & listed if re.fullmatch(r"[0-9]{3}", line)}) >= 2
+    return len({line for line, _ in city & listed if re.fullmatch(r"\d{3}", line, re.ASCII)}) >= 2
 
 
 def _inventory(

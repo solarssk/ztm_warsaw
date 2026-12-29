@@ -100,7 +100,7 @@ class BackupRuns:
         later: set[str] = set()
         near: set[str] = set()
         for line, day, start, _ in self.exact:
-            if not re.fullmatch(r"N[0-9]{2}", line):
+            if not re.fullmatch(r"N\d{2}", line, re.ASCII):
                 continue
             minute = _boarding_minute(day, local)
             if minute is None:
