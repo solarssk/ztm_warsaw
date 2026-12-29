@@ -203,7 +203,7 @@ async def async_nearby(fetch: Fetch, lat: float, lon: float, *, area: bool = Fal
 
 
 async def async_city_stops(fetch: Fetch) -> list[dict[str, Any]]:
-    """Read the regional map when geocoding hides or omits a Warsaw stop."""
+    """Load the ungrouped regional map for local lookup."""
     return await _map_stops(fetch, "51.85,20.35", "52.65,21.65")
 
 

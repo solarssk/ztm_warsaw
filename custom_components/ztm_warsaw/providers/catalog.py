@@ -53,9 +53,8 @@ def place(row: dict[str, Any]) -> Place | None:
 
 
 def build(rows: list[dict[str, Any]]) -> tuple[Place, ...]:
-    """Never replace a working index with an empty or incompatible map."""
-    entries = tuple(item for row in rows if (item := place(row)))
-    return entries
+    """Keep only validated local records in the shared index."""
+    return tuple(item for row in rows if (item := place(row)))
 
 
 def find(entries: tuple[Place, ...], query: str) -> list[Place]:

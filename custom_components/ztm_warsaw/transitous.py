@@ -43,7 +43,7 @@ async def async_nearby(hass: HomeAssistant, lat: float, lon: float, *, area: boo
 
 
 async def async_city_stops(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Recover Warsaw stop groups from the regional map, independently of geocoding."""
+    """Load the shared source for local WTP, WKD and railway discovery."""
     return await provider.async_city_stops(partial(_request, hass))
 
 

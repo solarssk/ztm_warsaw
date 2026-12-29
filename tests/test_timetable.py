@@ -67,7 +67,7 @@ async def test_unmatched_and_malformed_schedule_never_mean_no_service(monkeypatc
         await source.get()
 
 
-async def test_geocoder_must_match_one_actual_pole(monkeypatch):
+async def test_catalog_must_match_one_actual_pole(monkeypatch):
     search = picker.Picker()
     opts = [HINT, HINT, {}, dict(HINT, type="ADDRESS"), dict(HINT, id="other"), dict(HINT, lat="bad"), dict(HINT, lon=0)]
     fetch = AsyncMock(side_effect=[opts, [PLACE], [PLACE], {"place": PLACE, "stopTimes": [_row(PLACE["stopId"])]}])
@@ -589,7 +589,7 @@ async def test_grouped_search_finds_other_poles_and_restores_existing_stop(monke
 
 
 @pytest.mark.parametrize("empty", [True, False])
-async def test_choose_one_group_before_requesting_its_signs(monkeypatch, empty):
+async def test_expand_local_group_without_requesting_its_signs(monkeypatch, empty):
     from custom_components.ztm_warsaw import config_flow
 
     flow = config_flow.TransitousSteps()
@@ -757,7 +757,8 @@ async def test_catalog_refresh_and_failure(monkeypatch):
         await search.search(hass, "Test")
     await asyncio.gather(search.search(hass, "Test"), picker.Picker().search(hass, "1234"))
     await search.search(hass, "wolodyjowskiego")
-    assert not search.choices and fetch.await_count == 2
+    assert not search.choices
+    assert fetch.await_count == 2
     clock[0] = 900
     await search.search(hass, "wolodyjowskiego")
     assert list(search.choices) == ["Wołodyjowskiego 01"]
@@ -766,10 +767,12 @@ async def test_catalog_refresh_and_failure(monkeypatch):
     assert fetch.await_count == 3
     clock[0] += 86400
     await search.search(hass, "Test")
-    assert search.choices and fetch.await_count == 4
+    assert search.choices
+    assert fetch.await_count == 4
     clock[0] += 901
     await search.search(hass, "Test")
-    assert not search.choices and fetch.await_count == 5
+    assert not search.choices
+    assert fetch.await_count == 5
 
 
 def test_catalog_discards_invalid_rows():

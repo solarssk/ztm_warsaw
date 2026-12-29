@@ -11,7 +11,8 @@ def test_audit_reports_deltas_and_schema_loss():
                              {"old": []}, {"stops": [["test", "warsaw", "Laka", "01"]]})
     assert report["unknown"] == ["pl-Warszawa_bad"]
     assert report["ambiguous"] == [["laka", "01"]]
-    assert report["zbiorkom"] == [] and not report["lost"]
+    assert report["zbiorkom"] == []
+    assert not report["lost"]
     assert set(report["changes"]) == {"old", *snapshot}
     assert "Rail platform without station" in report["errors"]
     assert any("Unexpected count" in error for error in report["errors"])
