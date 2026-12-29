@@ -39,7 +39,7 @@
 
 **Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. Bei aktiviertem GPS liefert [Zbiorkom](https://zbiorkom.live/) Fahrzeugpositionen und Fahrtzuordnungen. Bei Lücken ruft die Integration aktuelle Positionen von [mkuran.pl](https://mkuran.pl/gtfs/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
-Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die Karte bei eingeschalteten Prognosen den Bereich um die öffentliche Haltestelle und die Haltestellenkennung an Zbiorkom, auch ohne GPS. Ist GPS aktiviert, fragt die Integration rund um die Abfahrtszeit von Nachtbussen bei Zbiorkom nach. Dabei übermittelt sie die Umgebung und die Kennung der Haltestelle auch bei geschlossenem Dashboard.
+Bei aktivierten Prognosen sendet die sichtbare Karte den Bereich um die Haltestelle und die Haltestellenkennung an Zbiorkom, wenn bei Transitous eine Bus- oder Straßenbahnprognose fehlt. Das gilt auch, wenn die Abfahrtstafel eine nicht abgesagte Fahrt eines Warschauer Nachtbusses enthält, selbst wenn Transitous bereits eine Prognose liefert. Beide Abfragen sind auch ohne GPS möglich. Ist GPS aktiviert, fragt die Integration rund um die Abfahrtszeit von Nachtbussen bei Zbiorkom nach. Dabei übermittelt sie die Umgebung und die Kennung der Haltestelle auch bei geschlossenem Dashboard.
 
 ## 📱 Auf dem Dashboard
 

@@ -150,4 +150,6 @@ def parse_mkuran(data: bytes, lines: set[str], now: float, schedule: Schedule) -
             raw = vehicle.trip_id.rsplit("_", 1)[1]
             vehicle = replace(vehicle, trip_id=aliases.get(raw, vehicle.trip_id))
         positions.append(vehicle)
-    return replace(snapshot, positions=tuple(positions))
+    duties = frozenset((v.line, v.number, run[3]) for v in snapshot.positions
+                       if v.trip_id and (run := _run(v.trip_id)))
+    return replace(snapshot, positions=tuple(positions), duties=duties)

@@ -39,7 +39,7 @@
 
 **Copertura:** autobus, tram e metropolitana WTP, oltre a SKM, Koleje Mazowieckie e WKD. [Transitous](https://transitous.org/) fornisce orari e previsioni disponibili. Se il GPS è attivo, [Zbiorkom](https://zbiorkom.live/) fornisce le posizioni dei veicoli e le corse assegnate. In caso di dati mancanti, l’integrazione può usare le posizioni recenti di [mkuran.pl](https://mkuran.pl/gtfs/). Se entrambe le fonti GPS non sono disponibili, l’integrazione verifica se il [portale dei dati di Varsavia](https://dane.um.warszawa.pl/) segnala lavori di manutenzione. [Reti servite, limiti della ricerca e disponibilità dei dati](docs/wiki/03-Data-Coverage.md) (in inglese).
 
-Se Transitous non fornisce una previsione per un autobus o un tram, la scheda invia a Zbiorkom la zona della fermata pubblica e il suo identificativo, anche con il GPS disattivato. Con il GPS attivo, poco prima e dopo la partenza degli autobus notturni l’integrazione invia a Zbiorkom la zona e l’identificativo della fermata anche se la plancia è chiusa.
+Con le previsioni attive, la scheda visibile invia a Zbiorkom la zona della fermata e il suo identificativo quando Transitous non fornisce una previsione per un autobus o un tram. Lo fa anche se il tabellone include una corsa non annullata di un autobus notturno di Varsavia, anche quando Transitous fornisce già una previsione. In entrambi i casi il GPS può essere disattivato. Con il GPS attivo, poco prima e dopo la partenza degli autobus notturni l’integrazione invia a Zbiorkom la zona e l’identificativo della fermata anche se la plancia è chiusa.
 
 ## 📱 Sulla plancia
 

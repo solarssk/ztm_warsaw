@@ -698,7 +698,8 @@ const styles = `
     .board-source { font-size:12px; margin-inline-start:10px; }
     .tile:has(.board-source) .tile-button { height:calc(var(--tile-row) - 18px); }
     .tile:has(.board-source) .tile-button.large { height:calc(2 * var(--tile-row) + var(--row-gap,8px) - 18px); padding-block:4px; }
-    .fixed:has(+ .board-source) { height:calc(var(--ztm-row) * var(--ztm-slots) - 16px); }
+    .fixed:has(+ .board-source) { height:max(48px, calc(var(--ztm-row) * var(--ztm-slots) - 16px)); }
+    ha-card .card-content.single-credit { padding-block:0; }
     .card-content .board-source { display:flex; width:fit-content; font-size:11px; min-height:16px; line-height:16px; }
     .tile .board-source ha-icon { --mdc-icon-size:12px; }
     .tile-button {
@@ -1034,6 +1035,25 @@ function linePins(hass, line, now) {
 function assigned(attrs, trip) {
   const upcoming = attrs?.["Upcoming trip IDs"];
   return attrs?.["Trip ID"] === trip || (Array.isArray(upcoming) && upcoming.includes(trip));
+}
+
+function candidates(hass, row, now) {
+  const matches = new Map();
+  if (!hass) return matches;
+  for (const {id} of linePins(hass, row.line, now)) {
+    const attrs = hass.states[id].attributes;
+    if (assigned(attrs, row.trip)) {
+      matches.set(id, JSON.stringify([attrs["Vehicle number"], attrs["Trip ID"] === row.trip]));
+    }
+  }
+  return matches;
+}
+
+function assignmentChanged(old, hass, row, now) {
+  const current = candidates(hass, row, now);
+  if (!current.size) return false;
+  const before = candidates(old, row, now);
+  return before.size !== current.size || [...current].some(([id, value]) => before.get(id) !== value);
 }
 
 function mapPin(hass, row, now) {
@@ -1492,9 +1512,7 @@ class ZtmWarsawCard extends HTMLElement {
     const entities = new Set();
     for (const {row} of this.views.values()) {
       if (!row || row.cancelled || typeof row.trip !== "string" || mapPin(this._hass, row, now)) continue;
-      const found = linePins(this._hass, row.line, now).some(({id}) =>
-        old?.states[id] !== this._hass.states[id] && assigned(this._hass.states[id].attributes, row.trip));
-      if (found) entities.add(row.entity);
+      if (assignmentChanged(old, this._hass, row, now)) entities.add(row.entity);
     }
     for (const entity of entities) snapshot(this._hass, entity).page = undefined;
     return entities.size > 0;
@@ -1588,7 +1606,8 @@ class ZtmWarsawCard extends HTMLElement {
       reconcile(this.frame, [this.content, credit].filter(Boolean));
       return;
     }
-    const frame = compact ? "card-content compact" : "card-content";
+    const single = compact && fixed && limit === 1 && credit;
+    const frame = "card-content" + (compact ? " compact" : "") + (single ? " single-credit" : "");
     if (this.frame.className !== frame) this.frame.className = frame;
     const list = fixed && entities.length ? "departures fixed" : "departures";
     if (this.content.className !== list) this.content.className = list;

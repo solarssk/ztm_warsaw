@@ -1434,3 +1434,46 @@ async def test_partial_recovery_respects_backup_cooldown_and_original_expiry(run
     assert feed.outage("N64")
     assert feed.find("N64", NIGHT) is None
     assert fetch.await_count == 6
+
+
+@pytest.mark.parametrize("provider", ["mkuran", "zbiorkom", "report"])
+def test_unwatched_route_change_cancels_retention(runtime, provider):
+    _, feed, clock = runtime
+    lines = {"151"}
+    first = parse_zbiorkom(_header() + _assignment(), _fleet(_report()), lines, STAMP, SCHEDULE)
+    feed._accept(first, lines)
+    assert feed.find("151", TRIP)
+    clock[0] = 30
+    if provider == "mkuran":
+        page = parse_mkuran(_header() + _event(line=b"152"), lines, STAMP + 30, SCHEDULE)
+    else:
+        raw = _assignment(line=b"152", number=b"TEST" if provider == "zbiorkom" else b"OTHER")
+        fleet = _fleet(_report(routeName="152")) if provider == "report" else None
+        page = parse_zbiorkom(_header() + raw, fleet, lines, STAMP + 30, SCHEDULE)
+    assert not page.positions
+    feed._accept(page, lines)
+    assert not feed.vehicles_of("151")
+    assert not feed.registry_snapshot("152")[1]
+
+
+@pytest.mark.parametrize("provider", ["mkuran", "zbiorkom", "report"])
+def test_real_duty_transfer_drops_previous_vehicle(runtime, provider):
+    _, feed, clock = runtime
+    lines = {"151"}
+    if provider == "mkuran":
+        first = parse_mkuran(_header() + _event(), lines, STAMP, SCHEDULE)
+        raw = _event(number=b"OTHER", duty=b"001", start=b"1400")
+        second = parse_mkuran(_header() + raw, lines, STAMP + 30, SCHEDULE)
+    else:
+        first = parse_zbiorkom(_header() + _assignment(), _fleet(_report()), lines, STAMP, SCHEDULE)
+        raw = _assignment(number=b"OTHER", vehicle=b"3:OTHER", start=b"14:00:00")
+        fleet = _fleet(_report("OTHER", brigade="001"))
+        if provider == "report":
+            raw = _assignment(line=b"152", number=b"THIRD")
+        second = parse_zbiorkom(_header() + raw, fleet, lines, STAMP + 30, SCHEDULE)
+    feed._accept(first, lines)
+    assert feed.find("151", TRIP)
+    clock[0] = 30
+    feed._accept(second, lines)
+    assert not feed.find("151", TRIP)
+    assert feed.vehicles_of("151") == list(second.positions)

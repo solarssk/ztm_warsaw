@@ -66,7 +66,7 @@ Existing map and distance options continue to work after upgrading. A departure 
 
 Search uses the stop or station text you enter. Home Assistant sends public stop coordinates as a search area and stop or station IDs to [Transitous and its providers](https://transitous.org/sources/). Geographic data includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-When Transitous lacks a bus or tram forecast, the separate [stop forecast request](03-Data-Coverage.md) sends Zbiorkom a small area around the public stop and its public ID. To avoid these lookups, turn off card predictions and both GPS options for night buses.
+With predictions enabled, a visible card sends the [public stop area and stop ID](03-Data-Coverage.md) to Zbiorkom when Transitous lacks a bus or tram forecast. It also sends them when the board includes a Warsaw night bus that has not been cancelled, even if Transitous already provides a forecast. Both requests can occur with GPS off. With GPS enabled, the integration also checks night departures while the dashboard is closed. To avoid these lookups, turn off card predictions and both GPS options for night buses.
 
 The shared position request contains no home location, selected stops or lines. The snapshot stays in memory. Home Assistant can retain entity history according to your Recorder settings.
 

@@ -187,6 +187,7 @@ class GPSFeed:
         self.city_notice = CityNotice()
         self._partial_errors: dict[str, str] = {}
         self._held: set[str] = set()
+        self._duties: frozenset[tuple[str, str, str]] = frozenset()
         self._gaps: dict[str, int] = {}
         self._returning: dict[str, int] = {}
         self._local: dict[str, Snapshot] = {}
@@ -371,7 +372,10 @@ class GPSFeed:
             if self._backup_error:
                 self._partial_errors.update(dict.fromkeys(targets, self._backup_error))
         if targets and monotonic() >= self._backup_next:
-            await self._probe(targets)
+            supplement = await self._probe(targets)
+            if supplement:
+                primary = replace(primary, elsewhere=primary.elsewhere | supplement.elsewhere,
+                                  duties=primary.duties | supplement.duties)
         lines.intersection_update(self._active_lines())
         self._partial_errors = {line: error for line, error in self._partial_errors.items()
                                 if line in self._gaps and line in lines}
@@ -380,12 +384,12 @@ class GPSFeed:
                        if line in targets and line in lines and 0 <= now - page.timestamp < MAX_AGE_SECONDS
                        and any(v.line == line and 0 <= now - v.moment.timestamp() < MAX_AGE_SECONDS for v in page.positions)}
         main = tuple(v for v in primary.positions if v.line not in self._local)
-        used = {v.number for v in main}
+        used = {v.number for v in main} | primary.elsewhere
         extra = tuple(v for line, page in self._local.items() for v in page.positions
                       if v.line == line and v.number not in used)
         return replace(primary, positions=main + extra)
 
-    async def _probe(self, targets: set[str]) -> None:
+    async def _probe(self, targets: set[str]) -> Snapshot | None:
         """Share one backup request and respect backoff even during partial outages."""
         now = monotonic()
         try:
@@ -394,11 +398,12 @@ class GPSFeed:
             self._backup_next = now + max(60, err.delay)
             self._partial_errors.update(dict.fromkeys(targets, str(err)))
             _LOGGER.debug("mkuran.pl could not fill GPS gaps (%s). Keeping zbiorkom.live positions and retrying in at least %.0f s", err, max(60, err.delay))
-            return
+            return None
         self._partial_errors.clear()
         found = targets.intersection(v.line for v in page.positions)
         self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
         self._local = dict.fromkeys(found, page)
+        return page
 
     def _failure(self, err: FeedError) -> None:
         """Log one outage, not a warning per line or poll. Never log locations or credentials."""
@@ -432,18 +437,30 @@ class GPSFeed:
         self._members = {(v.line, v.number) for v in self._positions}
         self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
         # Never count a retained marker as evidence for registry cleanup.
-        held = () if switched else self._bridge_gap(previous, lines)
+        conflicts = self._duty_changes(snapshot)
+        held = () if switched else self._bridge_gap(previous, lines, conflicts | snapshot.elsewhere)
         self._held = {v.number for v in held}
         self._positions += held
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 
-    def _bridge_gap(self, previous: tuple[Vehicle, ...], lines: set[str]) -> tuple[Vehicle, ...]:
+    def _duty_changes(self, snapshot: Snapshot) -> set[str]:
+        """Veto retention when another vehicle takes the duty, even without coordinates."""
+        reports = snapshot.duties.union((v.line, v.number, v.brigade) for v in self._positions if v.brigade)
+        current = frozenset((line, number, duty.lstrip("0") or "0") for line, number, duty in reports)
+        owners: dict[tuple[str, str], set[str]] = {}
+        for line, number, duty in current:
+            owners.setdefault((line, duty), set()).add(number)
+        previous, self._duties = self._duties, current
+        return {number for line, number, duty in previous if owners.get((line, duty), set()) - {number}}
+
+    def _bridge_gap(
+        self, previous: tuple[Vehicle, ...], lines: set[str], conflicts: set[str],
+    ) -> tuple[Vehicle, ...]:
         """Bridge one omission without overriding a new assignment or renewing its timestamp."""
-        numbers = {v.number for v in self._positions}
+        numbers = {v.number for v in self._positions} | conflicts
         old_numbers = Counter(v.number for v in previous)
         old_trips = Counter(key for v in previous for key in (v.trip_id, *v.upcoming_trips) if key)
-        duties = {(v.line, v.brigade.lstrip("0")) for v in self._positions if v.brigade}
         routes: dict[str, set[str]] = {}
         for route, number in self._members:
             routes.setdefault(number, set()).add(route)
@@ -454,7 +471,6 @@ class GPSFeed:
             and 0 <= v.age(now).total_seconds() < MAX_AGE_SECONDS
             and old_numbers[v.number] == 1
             and all(key not in trips and old_trips[key] == 1 for key in (v.trip_id, *v.upcoming_trips) if key)
-            and (not v.brigade or (v.line, v.brigade.lstrip("0")) not in duties)
             and not routes.get(v.number, set()).difference({v.line})
         )
 

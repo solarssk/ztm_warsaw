@@ -18,7 +18,8 @@
 - **GPS autobusów nocnych.** Przypisanie autobusu do kursu jest sprawdzane także przy zamkniętym panelu.
 - **Prognozy odjazdów.** Na tablicy i kafelkach mogą pozostać także kursy opóźnione o ponad 10 minut.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
-- **Pinezki na mapie.** Po jednym pominiętym odczycie pojazd zachowuje ostatnią aktualną pozycję.
+- **Pinezki na mapie.** Po jednym pominiętym odczycie pinezka pozostaje na mapie, chyba że pojazd zmienił linię lub jego brygadę przejął inny pojazd.
+- **Kompaktowa tablica.** Przy jednym odjeździe podpis źródła prognozy mieści się pod godziną bez przewijania.
 - **GPS przy odjeździe.** Po odzyskaniu pozycji pinezka może wrócić przed kolejnym odświeżeniem tablicy.
 - **Diagnostyka GPS.** Błąd zapasowego źródła widać także wtedy, gdy brakuje pozycji tylko jednej linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
@@ -47,7 +48,8 @@
 - **Night bus GPS.** Night buses can now be matched to departures even with the dashboard closed.
 - **Departure forecasts.** Trips delayed by more than ten minutes can now stay on the board and tiles.
 - **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
-- **Map pins.** A vehicle keeps its last fresh position through one missed update.
+- **Map pins.** A pin survives one missed update unless the vehicle changes lines or another vehicle takes over its duty.
+- **Compact board.** A single departure and its forecast source fit without scrolling.
 - **Departure GPS.** A recovered pin can reappear before the next board refresh.
 - **GPS diagnostics.** Backup errors now appear even when only one line is missing.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.

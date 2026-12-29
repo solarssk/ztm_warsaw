@@ -2420,3 +2420,32 @@ test("a bus 17 minutes past schedule can still be caught on foot until its new d
     }
   }
 });
+
+test("denied links retry on a changed candidate set but not ordinary movement", async t => {
+  t.mock.method(Date, "now", () => now);
+  const missing = {...gpsRow, gps:undefined, trip:"example"};
+  const card = await tripCard(t, {}, states, [missing]);
+  let requests = 0;
+  const callWS = async () => {
+    requests++;
+    return {age:0, rows:[missing]};
+  };
+  async function move(latitude, disputed) {
+    const data = withPosition(at(0));
+    Object.assign(data[markerId].attributes, {source:"ztm_warsaw", latitude});
+    if (disputed) data["geo_location.other"] = {...data[markerId],
+      attributes:{...data[markerId].attributes, "Vehicle number":"OTHER"}};
+    card.hass = {...card._hass, states:data, callWS};
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(hasMarker(card.frame, "gps"), false);
+  }
+  await move(52.1, true);
+  await move(52.2, true);
+  assert.equal(requests, 1);
+  await move(52.3, false);
+  await move(52.4, false);
+  assert.equal(requests, 2);
+  card.hass = {...card._hass, states};
+  await move(52.5, false);
+  assert.equal(requests, 3);
+});

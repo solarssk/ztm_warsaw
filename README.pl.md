@@ -39,7 +39,7 @@
 
 **Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy. Po włączeniu GPS integracja pobiera pozycje i przydziały pojazdów ze [Zbiorkomu](https://zbiorkom.live/). Braki może uzupełnić aktualnymi pozycjami z [mkuran.pl](https://mkuran.pl/gtfs/). Gdy zawiodą oba źródła GPS, integracja sprawdzi, czy [miejski portal danych](https://dane.um.warszawa.pl/) informuje o pracach serwisowych. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/03-Data-Coverage.md) (po angielsku).
 
-Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi prognozami wysyła do Zbiorkomu współrzędne okolicy publicznego przystanku i identyfikator słupka, także przy wyłączonym GPS. Przy włączonym GPS integracja przed odjazdem autobusu nocnego i krótko po nim wysyła do Zbiorkomu współrzędne okolicy przystanku i identyfikator słupka, nawet gdy panel jest zamknięty.
+Przy włączonych prognozach widoczna karta wysyła do Zbiorkomu współrzędne okolicy przystanku i identyfikator słupka, gdy w Transitous brakuje prognozy dla autobusu lub tramwaju. Robi to również wtedy, gdy na tablicy jest nieodwołany kurs warszawskiej linii nocnej, nawet jeśli Transitous podaje już prognozę. W obu przypadkach GPS może być wyłączony. Przy włączonym GPS integracja przed odjazdem autobusu nocnego i krótko po nim wysyła do Zbiorkomu współrzędne okolicy przystanku i identyfikator słupka, nawet gdy panel jest zamknięty.
 
 ## 📱 Widok na pulpicie
 
