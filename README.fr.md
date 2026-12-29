@@ -37,7 +37,7 @@
 | 🚶 **Temps de marche** | Indiquez le temps de marche pour chaque arrêt afin de masquer les départs que vous ne pouvez plus prendre. |
 | 🔔 **Automatisations** | Utilisez le calendrier pour recevoir un rappel huit minutes avant le départ prévu. |
 
-**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles. [mkuran.pl](https://mkuran.pl/gtfs/) fournit les positions GPS facultatives des véhicules à Varsovie. Si le GPS est activé et que la source principale est indisponible, l’intégration récupère les positions des véhicules et leur affectation aux trajets auprès de [Zbiorkom](https://zbiorkom.live/). Si les deux sources GPS sont indisponibles, l’intégration vérifie si le [portail de données de Varsovie](https://dane.um.warszawa.pl/) signale une maintenance. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
+**Couverture :** bus, tramways et métro du réseau WTP, ainsi que SKM, Koleje Mazowieckie et WKD. [Transitous](https://transitous.org/) fournit les horaires et les prévisions disponibles. Si le GPS est activé, [Zbiorkom](https://zbiorkom.live/) fournit les positions des véhicules et leur affectation aux trajets. Les positions récentes de [mkuran.pl](https://mkuran.pl/gtfs/) peuvent compléter les données manquantes. Si les deux sources GPS sont indisponibles, l’intégration vérifie si le [portail de données de Varsovie](https://dane.um.warszawa.pl/) signale une maintenance. [Réseaux, limites de recherche et disponibilité des données](docs/wiki/03-Data-Coverage.md) (en anglais).
 
 Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte envoie à Zbiorkom la zone autour du point d’arrêt public et son identifiant, même si le GPS est désactivé. Désactivez les prévisions sur la carte pour arrêter ces requêtes.
 
@@ -45,7 +45,7 @@ Si Transitous ne fournit pas de prévision pour un bus ou un tramway, la carte e
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
 
-Le tableau, les deux tuiles et les détails affichent la même prévision. Transitous est prioritaire. Zbiorkom complète les prévisions manquantes pour les bus et les tramways. Un lien accompagne ces données.
+Le tableau et les deux tuiles affichent les horaires de Transitous. En l’absence de prévision pour un bus ou un tramway, les détails du trajet peuvent afficher une prévision complémentaire ou une annulation avec un lien vers Zbiorkom.
 
 ## 🕘 Détails du départ
 

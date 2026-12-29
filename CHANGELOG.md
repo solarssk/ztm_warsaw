@@ -8,31 +8,41 @@
 
 ### Polski
 
+#### 🔄 Zmieniono
+
+- **GPS pojazdów.** Po włączeniu GPS integracja pobiera pozycje najpierw ze Zbiorkomu, a w razie braków sprawdza aktualne dane z mkuran.pl.
+- **Widok odjazdów.** Lista i oba kafelki pokazują godziny z Transitous, a dodatkowe informacje ze Zbiorkomu i link do źródła są dostępne w szczegółach kursu.
+
 #### 🔧 Naprawiono
 
 - **GPS autobusów nocnych.** Pozycję autobusu widać także wtedy, gdy rozkłady różnie określają początek kursu, ale potwierdzają ten sam odjazd z przystanku.
-- **Prognozy odjazdów.** Tablica, kafelki i szczegóły pokazują tę samą prognozę, a opóźniony autobus lub tramwaj pozostaje widoczny po godzinie rozkładowej.
+- **Prognozy odjazdów.** Jeśli Transitous podaje opóźnienie, kurs pozostaje na liście i kafelkach po godzinie rozkładowej.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
 - **Dziennik Home Assistant.** Przy błędach rozkładu i GPS łatwiej sprawdzisz, co zawiodło i czy integracja ponowi próbę.
 - **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
 - **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
 - **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
-- **Pinezka GPS.** Lista i oba kafelki znów pokazują pinezkę, gdy znamy aktualną pozycję pojazdu obsługującego dany kurs.
+- **Pinezka GPS.** Lista i oba kafelki znów pokazują pinezkę, gdy znana jest aktualna pozycja pojazdu obsługującego dany kurs.
 - **Minuty opóźnienia.** Karta oblicza opóźnienie i wcześniejszy odjazd na podstawie wyświetlanych godzin.
 - **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
 - **Kolejne pociągi.** W szczegółach wieczornego kursu znów widać poranne odjazdy w wybranym kierunku.
 - **Opóźnione odjazdy.** Otwarte szczegóły pozostają przy wybranym kursie, nawet gdy inny pojazd odjedzie wcześniej.
 - **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
 - **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
-- **Mapa pojazdów.** Przy korzystaniu z zapasowego GPS po restarcie znikają nieużywane wpisy pojazdów, w tym autobusy nocne po zakończeniu kursów.
+- **Mapa pojazdów.** Po restarcie znikają nieużywane wpisy pojazdów, w tym autobusy nocne po zakończeniu kursów.
 
 ### English
+
+#### 🔄 Changed
+
+- **Vehicle GPS.** With GPS enabled, the integration checks Zbiorkom first and uses fresh positions from mkuran.pl to fill gaps.
+- **Departure overview.** The list and both tile sizes show Transitous times, with additional Zbiorkom information and a source link in trip details.
 
 #### 🔧 Fixed
 
 - **Night bus GPS.** The bus can now appear on the map when timetables disagree on the trip’s start time but confirm the same departure at the stop.
-- **Departure forecasts.** The board, tiles and trip details show the same estimate, keeping delayed buses and trams visible past their scheduled time.
+- **Departure forecasts.** When Transitous reports a delay, the departure stays on the board and tiles past its scheduled time.
 - **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
 - **Home Assistant logs.** Timetable and GPS errors now explain what went wrong and whether the integration will retry.
@@ -46,7 +56,7 @@
 - **Delayed departures.** Open trip details stay with the selected departure even when another service overtakes it.
 - **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
 - **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
-- **Vehicle map.** After a restart, unused vehicles disappear even on backup GPS, including night buses that have finished service.
+- **Vehicle map.** After a restart, unused vehicles disappear from the map, including night buses that have finished service.
 
 ## [2.1.0] - 2026-12-28
 

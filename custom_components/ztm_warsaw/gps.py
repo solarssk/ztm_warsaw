@@ -19,8 +19,8 @@ from .client import transport
 from .providers.transport import FeedError as FeedError
 from .const import DOMAIN
 from .entries import runtimes
-from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, parse_backup
-from .providers.gps_schedule import Schedule, parse_primary
+from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, parse_zbiorkom
+from .providers.gps_schedule import Schedule, parse_mkuran
 from .gps_notice import CityNotice
 from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed
 from .providers.vehicles import POLL_EVERY, WANTED_WITHIN, Vehicle, Wanted
@@ -80,9 +80,9 @@ class _DutyReports:
 async def fetch(
     hass: HomeAssistant, lines: set[str], *, backup: bool = False, assignments: _DutyReports | None = None,
 ) -> Snapshot:
-    """Classify failures for logs and keep protobuf work off the event loop."""
+    """Use Zbiorkom for assignments and positions, or mkuran.pl for an independent fallback."""
     try:
-        if backup:
+        if not backup:
             positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
             source = assignments or _DutyReports()
             previous_error = source.error
@@ -90,7 +90,7 @@ async def fetch(
             boards: Boards | None = hass.data.get(BOARDS_KEY)
             boardings = boards.night_boardings(lines) if boards else set()
             snapshot = await hass.async_add_executor_job(
-                parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
+                parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
             )
             if snapshot.assignment_error:
                 source.error = snapshot.assignment_error
@@ -102,7 +102,7 @@ async def fetch(
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(
-                parse_primary, data, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
+                parse_mkuran, data, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
         # A header alone is legal GTFS-RT. A citywide blackout is not a fleet
         # inventory and must never retire registered vehicles on every line.
@@ -252,9 +252,9 @@ class GPSFeed:
             self._next = due
         try:
             if backup:
-                snapshot = await fetch(self.hass, lines, backup=True, assignments=self._assignments)
+                snapshot = await fetch(self.hass, lines, backup=True)
             else:
-                snapshot = await fetch(self.hass, lines)
+                snapshot = await fetch(self.hass, lines, assignments=self._assignments)
         except FeedError as err:
             if backup:
                 self._backup_failure(err)
@@ -278,7 +278,7 @@ class GPSFeed:
         delay = max(60, err.delay)
         if self._backup_error is None:
             _LOGGER.warning(
-                "Backup GPS from zbiorkom.live also failed (%s). Neither source returned new positions. "
+                "Backup GPS from mkuran.pl also failed (%s). Neither source returned new positions. "
                 "Next backup attempt in at least %.0f s. Timetables continue",
                 err, delay,
             )
@@ -335,10 +335,10 @@ class GPSFeed:
         """Share one backup request and respect backoff even during partial outages."""
         now = monotonic()
         try:
-            page = await fetch(self.hass, targets, backup=True, assignments=self._assignments)
+            page = await fetch(self.hass, targets, backup=True)
         except FeedError as err:
             self._backup_next = now + max(60, err.delay)
-            _LOGGER.debug("Zbiorkom could not fill GPS gaps (%s). Keeping mkuran.pl positions and retrying in at least %.0f s", err, max(60, err.delay))
+            _LOGGER.debug("mkuran.pl could not fill GPS gaps (%s). Keeping zbiorkom.live positions and retrying in at least %.0f s", err, max(60, err.delay))
             return
         found = targets.intersection(v.line for v in page.positions)
         self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
@@ -353,15 +353,15 @@ class GPSFeed:
         delay = max(err.delay, min(ceiling, 30 * 2 ** min(self._failures - 1, 5)))
         self._next = max(self._next, monotonic() + delay)
         if self._failures == 1:
-            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Trying zbiorkom.live for positions. Retrying mkuran.pl in at least %.0f s. Timetables continue", self._reason, delay)
+            _LOGGER.warning("zbiorkom.live GPS unavailable (%s). Trying mkuran.pl for positions. Retrying zbiorkom.live in at least %.0f s. Timetables continue", self._reason, delay)
 
     def _accept(self, snapshot: Snapshot, lines: set[str], *, backup: bool = False) -> None:
         """Record counts and the last provider timestamp for native HA diagnostics."""
         if backup and not self._backup:
-            _LOGGER.info("Using zbiorkom.live for vehicle positions during the mkuran.pl outage")
+            _LOGGER.info("Using mkuran.pl for vehicle positions during the zbiorkom.live outage")
         if not backup:
             if self._reason:
-                _LOGGER.info("mkuran.pl GPS recovered after %d failed requests", self._failures)
+                _LOGGER.info("zbiorkom.live GPS recovered after %d failed requests", self._failures)
             self._reason = None
             self._failures = 0
         self._backup = backup
@@ -370,7 +370,7 @@ class GPSFeed:
         self._last = snapshot.timestamp
         self._received, self._usable = snapshot.received, snapshot.usable
         self._positions = tuple(v for v in snapshot.positions if v.line in lines)
-        self._polled = lines.intersection(snapshot.verified_lines) if backup else lines
+        self._polled = lines.intersection(snapshot.verified_lines)
         self._members = {(v.line, v.number) for v in self._positions}
         self._members.update((line, number) for line, number in snapshot.reported_members if line in lines)
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
@@ -418,11 +418,11 @@ class GPSFeed:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
         local = self._local.get(line.upper())
         return {
-            "provider": "zbiorkom.live" if self.backup_active(line) else "mkuran.pl",
+            "provider": "mkuran.pl" if self.backup_active(line) else "zbiorkom.live",
             "last_feed_timestamp": local.timestamp if local else self._last,
             "city_notice": self.city_notice.status, "city_checked_at": self.city_notice.checked_at,
             "backup_error": self._backup_error, "primary_error": self._reason,
-            "assignment_error": self._assignments.error if self._reason else None,
+            "assignment_error": None if self.backup_active(line) else self._assignments.error,
             "matched_on_line": sum(
                 any(self.find(line, key) for key in (v.trip_id, *v.upcoming_trips) if key)
                 for v in self.vehicles_of(line)

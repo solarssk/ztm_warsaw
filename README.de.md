@@ -37,7 +37,7 @@
 | 🚶 **Fußweg** | Gib für jede Haltestelle die Gehzeit an, um Abfahrten auszublenden, die du nicht mehr erreichst. |
 | 🔔 **Automatisierungen** | Lass dich über den Fahrplankalender acht Minuten vor der planmäßigen Abfahrt erinnern. |
 
-**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. [mkuran.pl](https://mkuran.pl/gtfs/) liefert optional GPS-Positionen von Fahrzeugen in Warschau. Bei aktiviertem GPS ruft die Integration bei Ausfall der Hauptquelle Fahrzeugpositionen und Fahrtzuordnungen von [Zbiorkom](https://zbiorkom.live/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
+**Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. Bei aktiviertem GPS liefert [Zbiorkom](https://zbiorkom.live/) Fahrzeugpositionen und Fahrtzuordnungen. Bei Lücken ruft die Integration aktuelle Positionen von [mkuran.pl](https://mkuran.pl/gtfs/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
 Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die Karte bei eingeschalteten Prognosen den Bereich um die öffentliche Haltestelle und die Haltestellenkennung an Zbiorkom, auch ohne GPS. Schalte die Prognosen auf der Karte aus, um diese Anfragen zu unterbinden.
 
@@ -45,7 +45,7 @@ Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die 
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
 
-Tafel, Kacheln und Fahrtdetails zeigen dieselbe Prognose. Transitous hat Vorrang. Zbiorkom ergänzt fehlende Prognosen für Busse und Straßenbahnen. Neben diesen Daten steht ein Link zur Quelle.
+Die Tafel und beide Kacheln zeigen die Zeiten von Transitous. Fehlt eine Prognose für Bus oder Straßenbahn, können die Fahrtdetails eine zusätzliche Prognose oder einen Ausfall mit einem Link zu Zbiorkom anzeigen.
 
 ## 🕘 Abfahrtsdetails
 

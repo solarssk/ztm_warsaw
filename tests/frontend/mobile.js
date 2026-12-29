@@ -159,19 +159,19 @@ async function live({size}) {
   card.pages.set(sensor, before);
   card.render();
   await settle();
-  check(card.frame.querySelector(".overview-source")?.offsetWidth && card.frame.querySelector(".on-time")?.offsetWidth,
-    "Missing live forecast or source on the dashboard");
+  check(!card.frame.querySelector("a,.on-time,.early,.late") && box.textContent.includes("23:50"),
+    "Supplemental forecast or credit leaked onto the dashboard");
 }
 
 async function expire() {
-  // Exercise a live switch to the backup source after capturing the primary pin.
+  // Switch GPS providers without losing the marker or adding a dashboard link.
   const backup = position();
   backup.attributes["Trip match"] = "schedule";
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(card.frame.querySelector(".gps")?.offsetWidth && card.frame.querySelector(".overview-source")?.offsetWidth,
-    "Switching GPS feeds hid the pin or the forecast credit");
+  check(card.frame.querySelector(".gps")?.offsetWidth && !card.frame.querySelector("a"),
+    "Switching GPS feeds hid the pin or added a dashboard link");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
   const source = card.dialog.querySelector(".provider-link");

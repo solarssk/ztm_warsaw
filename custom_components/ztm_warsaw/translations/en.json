@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Vehicle positions",
-        "description": "Vehicle positions come from mkuran.pl, with zbiorkom.live as a backup when current data is unavailable. Straight-line distance from the stop is shown only when a recent position can be matched to the next trip.",
+        "description": "Vehicle positions come from zbiorkom.live, with mkuran.pl as a backup when current data is unavailable. Straight-line distance from the stop is shown only when a recent position can be matched to the next trip.",
         "data": {
           "gps_map": "Show this line’s vehicles on the map",
           "gps_distance": "Show vehicle distance from the stop"

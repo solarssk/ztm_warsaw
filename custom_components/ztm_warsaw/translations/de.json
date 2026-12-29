@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Fahrzeugpositionen",
-        "description": "Die Fahrzeugpositionen stammen von mkuran.pl. Fehlen aktuelle Daten, wird zbiorkom.live verwendet. Die Entfernung von der Haltestelle in Luftlinie wird nur angezeigt, wenn sich eine aktuelle Position der nächsten Fahrt zuordnen lässt.",
+        "description": "Die Fahrzeugpositionen stammen von zbiorkom.live. Fehlen aktuelle Daten, wird mkuran.pl verwendet. Die Entfernung von der Haltestelle in Luftlinie wird nur angezeigt, wenn sich eine aktuelle Position der nächsten Fahrt zuordnen lässt.",
         "data": {
           "gps_map": "Fahrzeuge dieser Linie auf der Karte anzeigen",
           "gps_distance": "Entfernung des Fahrzeugs zur Haltestelle anzeigen"

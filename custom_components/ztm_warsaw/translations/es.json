@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Posición de los vehículos",
-        "description": "Las posiciones de los vehículos proceden de mkuran.pl. Si faltan datos recientes, se usa zbiorkom.live. La distancia en línea recta desde la parada solo se muestra si se puede vincular una posición reciente con la próxima salida.",
+        "description": "Las posiciones de los vehículos proceden de zbiorkom.live. Si faltan datos recientes, se usa mkuran.pl. La distancia en línea recta desde la parada solo se muestra si se puede vincular una posición reciente con la próxima salida.",
         "data": {
           "gps_map": "Mostrar los vehículos de esta línea en el mapa",
           "gps_distance": "Mostrar la distancia del vehículo a la parada"
