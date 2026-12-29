@@ -236,7 +236,7 @@ async def test_board_links_only_a_readable_current_trip(client, case):
         feed.find.assert_not_called()
     if case in ("match", "upcoming"):
         assert rows[0]["gps"] == {"entity": pin, "trip": "run"}
-        feed.find.assert_called_once_with("000", "run")
+        feed.find.assert_called_once_with("000", "run", include_last=True)
         registry.async_get_entity_id.assert_called_once_with("geo_location", "ztm_warsaw", "vehicle_000_TEST")
     else:
         assert "gps" not in rows[0]

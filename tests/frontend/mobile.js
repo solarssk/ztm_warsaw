@@ -186,8 +186,9 @@ async function live({size}) {
   card.pages.set(sensor, before);
   card.render();
   await settle();
-  check(!card.frame.querySelector("a,.on-time,.early,.late") && box.textContent.includes("23:50"),
-    "Supplemental forecast or credit leaked onto the dashboard");
+  check(!card.frame.querySelector("a,.early,.late") &&
+    Boolean(box.querySelector(".on-time")?.offsetWidth) === (size !== "board") && box.textContent.includes("23:50"),
+    "Incorrect punctuality indicator or unexpected credit");
 }
 
 async function expire() {

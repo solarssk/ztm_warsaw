@@ -36,13 +36,14 @@ from homeassistant.util import dt as dt_util, slugify
 
 from .board import Stop
 from .const import CONF_GPS_MAP, DOMAIN
-from .gps import GPSFeed, gps_feed
+from .gps import GPSFeed, gps_feed, position_lifetime
 from .coordinator import ZTMStopCoordinator
 from .entity import stop_info_of, stop_place
 from .entries import SUBENTRY_VEHICLES, runtimes, stop_units, vehicles_id
 from .migration import async_stop_location
 from .runtime import ZtmConfigEntry
 from .utils import get_line_badge, get_line_type, get_stop_badge
+from .providers.gps_wire import MAX_AGE_SECONDS
 from .providers.vehicles import Vehicle, bearing_deg, distance_m
 
 _LOGGER = logging.getLogger(__name__)
@@ -191,7 +192,10 @@ class VehiclePin(_Pin):
         self._planned, self._details = planned, details or {}
         label = f"Brigade {vehicle.brigade}" if vehicle.brigade else f"Vehicle {vehicle.number}"
         self._full_name = f"{label} → {planned.direction}" if planned else label
-        if before is not None and before.moment != vehicle.moment:
+        if self._details.get("Last known position"):
+            self._full_name += f" · ◷ {dt_util.as_local(vehicle.moment):%H:%M:%S}"
+            self._speed = self._course = None
+        elif before is not None and before.moment != vehicle.moment:
             self._take_motion(before, vehicle)
         if self.entity_id:
             self._attr_name = self._full_name
@@ -398,19 +402,22 @@ class LineVehicles:
     def _details_for(self, vehicle: Vehicle) -> dict[str, Any]:
         """Only identify an unambiguous trip so an old board can detect a reassigned pin."""
         details: dict[str, Any] = {}
-        if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id):
+        if vehicle.trip_id and self._feed.find(self._line, vehicle.trip_id, include_last=True):
             details["Trip ID"] = vehicle.trip_id
-        upcoming = [key for key in vehicle.upcoming_trips if self._feed.find(self._line, key)]
+        upcoming = [key for key in vehicle.upcoming_trips if self._feed.find(self._line, key, include_last=True)]
         if upcoming:
             details["Upcoming trip IDs"] = upcoming
         if details and vehicle.assignment_time is not None:
             details["Trip match"] = "schedule"
+            details["Position lifetime, seconds"] = position_lifetime(vehicle)
+        if vehicle.age(dt_util.utcnow()).total_seconds() >= MAX_AGE_SECONDS:
+            details["Last known position"] = True
         return details
 
     @callback
     def _update(self) -> None:
         """Bring the pins in line with the vehicles the feed holds for this line."""
-        now = {vehicle.number: vehicle for vehicle in self._feed.vehicles_of(self._line)}
+        now = {vehicle.number: vehicle for vehicle in self._feed.vehicles_of(self._line, include_last=True)}
         for number in [n for n in self._pins if n not in now]:
             missing = self._pins.pop(number)
             task = _withdraw(missing)
@@ -448,7 +455,7 @@ class LineVehicles:
         self._previous = stamp, numbers, backup
         if previous is None:
             return
-        keep = {f"vehicle_{self._line}_{number}" for number in previous[1] | numbers}
+        keep = {f"vehicle_{self._line}_{number}" for number in previous[1] | numbers | set(self._pins)}
         if keep != self._registered:
             self._reconcile(keep)
             self._registered = keep

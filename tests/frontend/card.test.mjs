@@ -2470,3 +2470,36 @@ test("both tile sizes prefer Transitous even when a fallback reports a conflicti
     }
   }
 });
+
+test("a matching supplemental forecast shows punctuality on both tiles without a footer", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const config of surfaces.filter(c => c.tile)) {
+    const card = await tripCard(t, config, states, [{...gpsRow, zbiorkom:{estimated:gpsRow.scheduled}}]);
+    assert.ok(hasMarker(card.frame, "on-time"));
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /On time/);
+  }
+});
+
+test("schedule pins show the last observation, recover and expire on every surface", async t => {
+  t.mock.method(Date, "now", () => now);
+  for (const config of surfaces) {
+    const data = withPosition(at(-2));
+    data[markerId].attributes["Trip match"] = "schedule";
+    data[markerId].attributes["Position lifetime, seconds"] = 150;
+    const card = await tripCard(t, config, data, [gpsRow]);
+    const icon = () => card.frame.all().find(n => n.className === "gps");
+    assert.equal(icon()?.icon, "mdi:map-marker-clock");
+    assert.match(icon().title, /08:13/);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /2 min.*ago/);
+    card.hass = {...card._hass, states:withPosition(at(0))};
+    assert.equal(icon().icon, "mdi:map-marker");
+    const expired = withPosition(at(-2.5));
+    expired[markerId].attributes["Trip match"] = "schedule";
+    expired[markerId].attributes["Position lifetime, seconds"] = 150;
+    card.hass = {...card._hass, states:expired};
+    assert.equal(icon(), undefined);
+  }
+});

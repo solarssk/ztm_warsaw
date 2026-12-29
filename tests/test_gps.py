@@ -1477,3 +1477,55 @@ def test_real_duty_transfer_drops_previous_vehicle(runtime, provider):
     feed._accept(second, lines)
     assert not feed.find("151", TRIP)
     assert feed.vehicles_of("151") == list(second.positions)
+
+
+def test_last_known_pin_bridges_both_gaps_without_claiming_freshness(runtime):
+    hass, feed, clock = runtime
+    lines = {"151"}
+    page = parse_zbiorkom(_header() + _assignment(), _fleet(_report()), lines, STAMP, SCHEDULE)
+    vehicle = replace(page.positions[0], upcoming_trips=(LATER,))
+    feed._accept(replace(page, positions=(vehicle,)), lines)
+    pins = geo_location.LineVehicles(hass, "151", feed, MagicMock())
+    for elapsed in (82, 85, 90, 93, 104, 123, 134, 149):
+        clock[0] = elapsed
+        if elapsed in (93, 123):
+            feed._accept(gps.Snapshot(STAMP + elapsed, 1, 1, ()), lines)
+        feed._publish()
+        pins._update()
+        attrs = pins._pins["TEST"].extra_state_attributes
+        assert attrs["Position time"] == vehicle.moment.isoformat()
+        assert attrs["Trip ID"] == TRIP
+        assert attrs["Upcoming trip IDs"] == [LATER]
+        assert attrs["Position lifetime, seconds"] == 150
+        assert bool(attrs.get("Last known position")) == (elapsed >= 90)
+        assert feed.diagnostics("151")["fresh_on_line"] == int(elapsed < 90)
+        assert bool(feed.find("151", TRIP)) == (elapsed < 90)
+        assert gps.async_call_later.call_args.args[1] == (90 if elapsed < 90 else 150) - elapsed
+    clock[0] = 150
+    feed._publish()
+    assert not feed.vehicles_of("151", include_last=True)
+
+
+@pytest.mark.parametrize("report", [("151", "OTHER", "001"), ("151", "TEST", "02")])
+def test_duty_transfer_overrides_last_position_after_silent_poll(runtime, report):
+    _, feed, clock = runtime
+    lines = {"151"}
+    feed._accept(parse_zbiorkom(_header() + _assignment(), _fleet(_report()), lines, STAMP, SCHEDULE), lines)
+    clock[0] = 93
+    feed._accept(gps.Snapshot(STAMP + 93, 1, 1, ()), lines)
+    assert feed.find("151", TRIP, include_last=True)
+    clock[0] = 123
+    feed._accept(gps.Snapshot(STAMP + 123, 1, 1, (), duties=frozenset({report})), lines)
+    assert not feed.find("151", TRIP, include_last=True)
+
+
+def test_competing_trip_reports_never_receive_an_extra_minute(runtime):
+    _, feed, clock = runtime
+    page = parse_zbiorkom(_header() + _assignment(), _fleet(_report()), {"151"}, STAMP, SCHEDULE)
+    bus, = page.positions
+    other = replace(bus, number="OTHER", moment=bus.moment - timedelta(seconds=10))
+    feed._accept(replace(page, positions=(bus, other)), {"151"})
+    assert not feed.find("151", TRIP, include_last=True)
+    clock[0] = 90
+    feed._publish()
+    assert not feed.vehicles_of("151", include_last=True)
