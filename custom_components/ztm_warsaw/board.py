@@ -271,6 +271,16 @@ class Boards:
                 )
         return result
 
+    def night_boardings(self, lines: set[str]) -> set[tuple[str, str, str, str, datetime]]:
+        """Copy only recent, independently confirmed departures without a new lookup."""
+        now = monotonic()
+        return {
+            (d.line, d.trip_id, d.headsign, d.boarding_duty, d.scheduled)
+            for stamp, page, _ in self._pages.values()
+            if page is not None and now - stamp < LIVE_TTL
+            for d in page.departures if d.line in lines and d.boarding_duty
+        }
+
     def boarding_id(self, stop: Stop) -> str | None:
         """Expose the current physical grouping key without making it an entity ID."""
         cached = self._locations.get(stop)

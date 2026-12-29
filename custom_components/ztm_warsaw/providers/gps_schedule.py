@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from copy import replace
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from .gps_wire import Snapshot, parse
 
@@ -36,6 +38,79 @@ def timetable(schedule: Schedule) -> Timetable:
         if run is not None:
             result[run] = None if run in result else (key, destination)
     return result
+
+
+# Clock differences between depot and passenger origins on Warsaw night routes
+# can reach 19 minutes. This bound only rejects evidence, it never selects the
+# closest trip. The exact departure at a verified pole is required first.
+_MAX_ORIGIN_GAP = 20
+_WARSAW = ZoneInfo("Europe/Warsaw")
+type Boardings = set[tuple[str, str, str, str, datetime]]
+type Entry = tuple[str, str]
+
+
+def _minutes(start: str) -> int:
+    """Compare service clocks without wrapping midnight or dropping the service date."""
+    return int(start[:2]) * 60 + int(start[3:5])
+
+
+def _boarding_minute(day: str, scheduled: datetime) -> int | None:
+    """Express a verified stop time on the same extended Warsaw clock as its trip."""
+    local = scheduled.astimezone(_WARSAW)
+    minute = local.hour * 60 + local.minute
+    if local.strftime("%Y%m%d") == day:
+        return minute
+    if (local.date() - timedelta(days=1)).strftime("%Y%m%d") == day:
+        return minute + 1440
+    return None
+
+
+class BackupRuns:
+    """Resolve both position and first-stop reports against one immutable poll's evidence."""
+
+    def __init__(self, schedule: Schedule, boardings: Boardings) -> None:
+        """Require one consistent boarding duty across all verified poles for each trip."""
+        self.exact = timetable(schedule)
+        self._confirmed: dict[Run, tuple[str, int] | None] = {}
+        self._groups: dict[tuple[str, str], list[Run]] = {}
+        for line, key, destination, duty, scheduled in boardings:
+            run = _run(key)
+            if not run or run[0] != line or self.exact.get(run) != (key, destination):
+                continue
+            minute = _boarding_minute(run[1], scheduled)
+            if minute is None or minute < _minutes(run[2]):
+                continue
+            self._groups.setdefault(run[:2], [])
+            previous = self._confirmed.get(run, (duty, minute))
+            if previous and previous[0] == duty:
+                self._confirmed[run] = duty, min(previous[1], minute)
+            else:
+                self._confirmed[run] = None
+        for run in self.exact:
+            if run[:2] in self._groups:
+                self._groups[run[:2]].append(run)
+
+    def get(self, run: Run) -> Entry | None:
+        """Keep exact and ambiguous keys authoritative. Never repair two conflicting fields."""
+        if run in self.exact:
+            return self.exact[run]
+        line, day, start, duty = run
+        group = self._groups.get((line, day))
+        if not group or not re.fullmatch(r"[0-4]\d:[0-5]\d:00", start):
+            return None
+        minute = _minutes(start)
+        matches = [
+            key for key in group
+            if (key[3] == duty or key[2] == start)
+            and abs(_minutes(key[2]) - minute) <= _MAX_ORIGIN_GAP
+        ]
+        if len(matches) != 1:
+            return None
+        key = matches[0]
+        confirmed = self._confirmed.get(key)
+        if not confirmed or confirmed[0] != duty or minute > confirmed[1]:
+            return None
+        return self.exact[key]
 
 
 def parse_primary(data: bytes, lines: set[str], now: float, schedule: Schedule) -> Snapshot:

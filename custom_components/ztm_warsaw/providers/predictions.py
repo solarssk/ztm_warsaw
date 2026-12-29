@@ -83,6 +83,20 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     return replace(item, detail_estimated=estimate)
 
 
+def _boarding_duty(item: api.Departure, row: dict[str, Any]) -> str | None:
+    """Keep schedule evidence for GPS separate from realtime and delay claims."""
+    trip = row["trip"]
+    duty = trip.get("brigade")
+    if (
+        item.mode == "BUS" and trip["route"].get("type") == 3
+        and item.stop_id.startswith("pl-Warszawa_") and "_pl-Warszawa_" in item.trip_id
+        and re.fullmatch(r"N[0-9]{2}", item.line) and row.get("isCancelled") is False
+        and isinstance(duty, str) and re.fullmatch(r"[0-9]{1,6}", duty)
+    ):
+        return duty.lstrip("0") or "0"
+    return None
+
+
 def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
     """Join one-to-one at this pole only, preserving original IDs, predictions and cancellations."""
     if not isinstance(payload, dict) or not isinstance(rows := payload.get("departures"), list):
@@ -93,8 +107,11 @@ def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
     result = []
     for item, key in zip(page.departures, keys, strict=True):
         row = predictions.get(key)
-        if row and counts[key] == 1 and not item.cancelled and item.estimated is None:
-            item = _apply(item, row)
+        if row and counts[key] == 1 and not item.cancelled:
+            if duty := _boarding_duty(item, row):
+                item = replace(item, boarding_duty=duty)
+            if item.estimated is None:
+                item = _apply(item, row)
         result.append(item)
     return replace(page, departures=tuple(result))
 
