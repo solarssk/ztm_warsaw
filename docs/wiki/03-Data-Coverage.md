@@ -23,11 +23,11 @@ Choose the WTP stop for city services or the dedicated WKD station for WKD train
 
 ```mermaid
 flowchart TD
-  A["Public stop name"] --> B["Transitous geocode: Warsaw-area bounding box"]
+  A["Public stop name"] --> B["Local Transitous map catalog"]
   B --> C["Allowlisted Warsaw, Polish railway and WKD feed IDs"]
   C --> D["Verify coordinates, exact name and boarding pole"]
   D --> E["Require a unique provider stop or station parent"]
-  E --> F["Check county and operator for mainline trains"]
+  E --> F["Validate mainline operator and county via Transitous"]
   F --> G["List lines and destinations"]
 ```
 

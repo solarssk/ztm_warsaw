@@ -16,7 +16,7 @@ from typing import Any, Mapping
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
-from .providers import predictions
+from .providers import catalog, predictions
 from .providers.transport import retry_seconds as _retry_seconds
 from . import transitous as api
 from .providers.vehicles import distance_m
@@ -141,6 +141,9 @@ class Boards:
         self._locks: dict[Stop, _Gate] = {}
         self._expiry: asyncio.TimerHandle | None = None
         self._schedules: dict[Stop, tuple[float, tuple[datetime, datetime], api.BoardPage]] = {}
+        self.catalog: tuple[catalog.Place, ...] = ()
+        self.catalog_updated = 0.0
+        self.catalog_retry = 0.0
         self.lookup_lock = asyncio.Lock()
         self._blocked_until = 0.0
         self._live_blocked_until = 0.0
@@ -222,6 +225,28 @@ class Boards:
             else:
                 self._blocked_until = max(self._blocked_until, until)
             raise
+
+    async def search_catalog(self, hass: HomeAssistant, query: str) -> list[catalog.Place]:
+        """Under lookup_lock, refresh after a day or on a miss at most every 15 minutes."""
+        now = monotonic()
+        hits = catalog.find(self.catalog, query)
+        if now < self.catalog_retry or (hits and now - self.catalog_updated < LOCATION_TTL):
+            return hits
+        try:
+            with self.request():
+                rows = await api.async_city_stops(hass)
+                entries = await asyncio.to_thread(catalog.build, rows)
+                if not any(item.group for item in entries):
+                    raise api.TransitousError("Missing Warsaw stop catalog")
+                self.catalog = entries
+        except api.TransitousError:
+            if not self.catalog:
+                raise
+            self.catalog_retry = now + 900
+            return hits
+        self.catalog_updated = now
+        self.catalog_retry = now + 900
+        return catalog.find(self.catalog, query)
 
     async def get(self, hass: HomeAssistant, stop: Stop) -> tuple[api.BoardPage, float]:
         """Fetch current estimates for visible cards only."""

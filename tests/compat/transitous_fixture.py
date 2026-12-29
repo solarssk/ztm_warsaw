@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from tests.compat.gps_fixture import TRIP, _assignment, _event, _fleet, _header, _report
 
-PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_example"}
+PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_123401"}
 
 
 async def respond(_hass, url, params):

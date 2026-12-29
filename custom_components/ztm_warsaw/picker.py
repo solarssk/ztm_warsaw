@@ -14,6 +14,7 @@ from . import transitous as api
 from .board import WKD_PREFIX, Stop, boarding_name, in_region, shared_boards
 from .entries import line_of
 from .timetable import schedule
+from .providers import catalog
 from .providers.vehicles import distance_m
 
 
@@ -29,18 +30,6 @@ _METROPOLIS = {
 def _sign(row: dict[str, Any]) -> dict[str, Any]:
     """Reuse the legacy parser only after validating a map sign against its group."""
     return {**row, "type": "STOP", "id": row.get("stopId"), "name": boarding_name(row)}
-
-
-def _city_group(row: dict[str, Any]) -> tuple[str, float, float] | None:
-    """A geocoder hit can stand for all poles even when its ID ends in 01."""
-    match = re.fullmatch(r"(pl-Warszawa_\d{4})(?:\d{2}|M)", str(row.get("id")), re.ASCII)
-    if not match or row.get("type") != "STOP" or not isinstance(row.get("name"), str) or not row["name"].strip():
-        return None
-    try:
-        lat, lon = float(row["lat"]), float(row["lon"])
-    except (ValueError, KeyError, TypeError):
-        return None
-    return (match[1], lat, lon) if in_region(lat, lon) else None
 
 
 def _candidate(row: dict[str, Any]) -> Stop | None:
@@ -118,37 +107,12 @@ def _area(row: dict[str, Any], level: int) -> str:
     return ""
 
 
-def _name_matches(name: str, query: str) -> bool:
-    """Match a name fragment, also when the passenger includes a pole number."""
-    name, query = (" ".join(value.casefold().split()) for value in (name, query))
-    if query in name:
-        return True
-    match = re.fullmatch(r"(.+) [a-z]?\d{1,2}", query, re.ASCII)
-    return bool(match and match[1] in name)
-
-
-def _needs_city_map(rows: list[dict[str, Any]], query: str) -> bool:
-    """Geocoding can collapse identical names across transport networks."""
-    matches = [
-        row for row in rows
-        if row.get("type") == "STOP" and isinstance(row.get("name"), str)
-        and _name_matches(row["name"], query)
-    ]
-    return not any(
-        str(row.get("id")).startswith("pl-Warszawa_") and (_city_group(row) or _candidate(row))
-        for row in matches
-    ) or any(
-        "_" in str(row.get("id")) and not str(row.get("id")).startswith("pl-Warszawa_")
-        for row in matches
-    )
-
-
 class Picker:
     """Offer only lines with scheduled departures at the exact selected place."""
 
     def __init__(self) -> None:
         """Keep choices in the current flow only. No raw search responses are stored."""
-        self.groups: dict[str, tuple[str, float, float]] = {}
+        self.groups: dict[str, list[dict[str, Any]]] = {}
         self.choices: dict[str, Stop] = {}
         self.stop: Stop | None = None
         self.lines: dict[str, str] = {}
@@ -163,54 +127,45 @@ class Picker:
             return
         boards = shared_boards(hass)
         async with boards.lookup_lock:
-            with boards.request():
-                if number := re.fullmatch(r"(\d{4})[ /-]?(\d{2})", query, re.ASCII):
+            if number := re.fullmatch(r"(\d{4})[ /-]?(\d{2})", query, re.ASCII):
+                with boards.request():
                     place = await api.async_sign(hass, number[1], number[2])
-                    if place:
-                        self._group([_sign(place)], signs=True)
-                    return
-                rows = await api.async_search(hass, query)
-                self._group(rows)
-                if _needs_city_map(rows, query):
-                    self._supplement(await api.async_city_stops(hass), query)
+                if place:
+                    self._group([_sign(place)])
+                return
+            hits = await boards.search_catalog(hass, query)
+            self._local(hits)
+            if any(item.ident.startswith(catalog.RAIL) for item in hits):
+                with boards.request():
+                    rows = await api.async_search(hass, query)
+                self._group([row for row in rows if str(row.get("id")).startswith(catalog.RAIL)])
         if len(self.groups) == 1 and not self.choices:
             await self.expand(hass, next(iter(self.groups)))
 
-    def _supplement(self, rows: list[dict[str, Any]], query: str) -> None:
-        """Prefer genuine WTP groups from the map, never a foreign operator's stop ID."""
-        city: dict[str, tuple[str, float, float]] = {}
-        for row in rows:
-            stop = _candidate(_sign(row))
-            if stop is None or stop.prefix != "pl-Warszawa_" or not _name_matches(stop.name, query):
-                continue
-            ident = str(row.get("stopId")).split(":", 1)[0]
-            group = _city_group({"id": ident, "type": "STOP", "name": stop.name, "lat": stop.lat, "lon": stop.lon})
-            if group:
-                city.setdefault(f"{stop.name} ({group[0][-4:]})", group)
-        # A map hit is more relevant than the similar names returned by the geocoder.
-        prefixes = {group[0] for group in city.values()}
-        self.groups = {**city, **{label: group for label, group in self.groups.items() if group[0] not in prefixes}}
+    def _local(self, hits: list[catalog.Place]) -> None:
+        """Group WTP poles locally and offer WKD directly from its dedicated network."""
+        stations = []
+        for item in hits:
+            row = {"stopId": item.ident, "name": item.name, "stopCode": item.code,
+                   "lat": item.lat, "lon": item.lon}
+            if item.group:
+                self.groups.setdefault(f"{item.name} ({item.group})", []).append(_sign(row))
+            elif item.ident.startswith(WKD_PREFIX):
+                stations.append(_sign(row))
+        self._group(stations)
 
     async def expand(self, hass: HomeAssistant, label: str) -> None:
-        """Fetch signs only for the chosen group, not for each autocomplete hit."""
-        prefix, lat, lon = self.groups[label]
-        boards = shared_boards(hass)
-        async with boards.lookup_lock:
-            with boards.request():
-                nearby = await api.async_nearby(hass, lat, lon, area=True)
-        signs = [_sign(row) for row in nearby if str(row.get("stopId")).startswith(prefix)]
+        """Show only poles in the chosen group without an additional network lookup."""
+        signs = self.groups[label]
         self.groups.clear()
         self.choices.clear()
-        self._group(signs, signs=True)
+        self._group(signs)
 
-    def _group(self, rows: list[dict[str, Any]], *, signs: bool = False) -> None:
+    def _group(self, rows: list[dict[str, Any]]) -> None:
         """Collapse duplicate geocodes but retain distinct places with the same sign."""
         groups: dict[str, dict[Stop, str]] = {}
         for row in rows:
-            if not signs and (group := _city_group(row)):
-                prefix, lat, lon = group
-                self.groups.setdefault(f"{row['name']} ({prefix[-4:]})", (prefix, lat, lon))
-            elif stop := _candidate(row):
+            if stop := _candidate(row):
                 groups.setdefault(_label(stop), {})[stop] = _area(row, 8)
         for label, places in groups.items():
             self._add_choices(label, places)
