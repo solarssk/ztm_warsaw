@@ -925,6 +925,27 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     assert feed.diagnostics("151")["assignment_error"] is None
 
 
+async def test_rate_limit_on_positions_keeps_the_backup_fresh_without_requesting_duties(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "151"] = MagicMock()
+    elapsed_seconds = (0, 30, 60, 90)
+    frames = [_header(STAMP + t) + _event(stamp=STAMP + t) for t in elapsed_seconds]
+    download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 120), *frames])
+    monkeypatch.setattr(gps, "_download", download)
+    for elapsed in elapsed_seconds:
+        clock[0] = elapsed
+        await feed.poll()
+        report = feed.diagnostics("151")
+        assert report["provider"] == "mkuran.pl"
+        assert report["primary_error"] == "HTTP 429"
+        assert report["retry_in_seconds"] == 120 - elapsed
+        assert feed.find("151", TRIP).moment == NOW + timedelta(seconds=elapsed)
+        assert not feed.outage("151")
+    requests = [item.args[1:] for item in download.await_args_list]
+    assert requests == [(POSITIONS, gps.COMBINED_LIMIT), (), (), (), ()]
+
+
 async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runtime, monkeypatch):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread

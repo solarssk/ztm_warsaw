@@ -1925,6 +1925,29 @@ test("supplemental times and their link appear only in details and expire with t
   }
 });
 
+test("a live board keeps the direction filter in details and closes on loss of its sensor", async t => {
+  t.mock.method(Date, "now", () => now);
+  const rows = [
+    {trip:"a", scheduled:at(10), headsign:"Test A", zbiorkom:{estimated:at(11)}},
+    {trip:"b", scheduled:at(12), headsign:"Test B", zbiorkom:{estimated:at(13)}},
+    {trip:"c", scheduled:at(20), headsign:"Test A", zbiorkom:{estimated:at(21)}},
+  ];
+  for (const offline of [{}, {demo:{...states.demo, state:"unavailable"}}]) {
+    const card = await tripCard(t, {direction:"Test A", detail_direction:false}, states, rows);
+    tapFirst(card);
+    card.hass = {...card._hass, states:{demo:{...states.demo, state:"unknown"}}};
+    card.render();
+    assert.equal(card.dialog.open, true);
+    assert.match(card.dialog.text(), /08:26.*08:36/);
+    assert.doesNotMatch(card.dialog.text(), /Test B|08:28/);
+    assert.doesNotMatch(card.frame.text(), /08:26|08:36|zbiorkom/);
+    card.hass = {...card._hass, states:offline};
+    card.render();
+    assert.equal(card.dialog.open, false);
+    assert.equal(card.dialog.querySelectorAll("a").length, 0);
+  }
+});
+
 test("a delayed departure stays open with its map when the overview advances", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
