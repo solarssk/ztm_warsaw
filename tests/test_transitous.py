@@ -334,3 +334,39 @@ async def test_transport_distinguishes_failures_without_logging_raw_details(sess
         await api.async_board(None, "pole")
     assert "synthetic-private-detail" not in str(failure.value)
     assert failure.value.__suppress_context__
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+async def test_empty_cursor_ends_an_empty_warsaw_board(session, scheduled):
+    client, response = session
+    stop = "pl-Warszawa_000001"
+    response.json.return_value = {
+        "place": {"stopId": stop}, "stopTimes": [], "previousPageCursor": "", "nextPageCursor": "",
+    }
+    if scheduled:
+        start = datetime(2026, 12, 23, 18, tzinfo=UTC)
+        page = await api.async_schedule(None, stop, False, start, start + timedelta(hours=2))
+    else:
+        page = await api.async_board(None, stop)
+    assert page == api.BoardPage((), None)
+    client.get.assert_called_once()
+
+
+async def test_last_page_keeps_departures_without_requesting_another_page(session):
+    client, response = session
+    response.json.return_value = {"stopTimes": [_street_row(180)], "nextPageCursor": ""}
+    page = await api.async_board(None, "pl-Warszawa_test")
+    assert [trip.trip_id for trip in page.departures] == ["180"]
+    assert page.next_cursor is None
+    client.get.assert_called_once()
+
+
+@pytest.mark.parametrize("cursor", [False, 0, [], {}, "  "])
+def test_invalid_cursor_is_not_a_valid_end_of_results(cursor):
+    with pytest.raises(api.TransitousError):
+        parse_board({"stopTimes": [_row()], "nextPageCursor": cursor}, "pole")
+
+
+def test_empty_cursor_does_not_hide_a_broken_departure():
+    with pytest.raises(api.TransitousError):
+        parse_board({"stopTimes": [_row(), _row(tripId="")], "nextPageCursor": ""}, "pole")

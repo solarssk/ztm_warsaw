@@ -135,9 +135,11 @@ def parse_board(payload: object, stop_id: str, *, station: bool = False) -> Boar
     try:
         if not isinstance(payload, dict) or not isinstance(payload.get("stopTimes"), list):
             raise ValueError
+        # MOTIS can end a result set with an empty string. Preserve opaque tokens verbatim.
         cursor = payload.get("nextPageCursor")
+        next_cursor = None if cursor is None or cursor == "" else _text(cursor)
         rows = (_event(row, stop_id, station) for row in payload["stopTimes"])
-        return BoardPage(tuple(d for d in rows if d is not None), None if cursor is None else _text(cursor))
+        return BoardPage(tuple(d for d in rows if d is not None), next_cursor)
     except (ValueError, KeyError, TypeError, OverflowError):
         raise TransitousError("The departure list or a departure record is malformed. The timetable was discarded") from None
 
