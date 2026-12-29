@@ -33,7 +33,7 @@ class ServiceUnavailable(TransitousError):
 
     def __init__(self, retry_after: str) -> None:
         """Pass the delay to the caller without putting provider text in logs."""
-        super().__init__("Provider HTTP 503")
+        super().__init__("HTTP 503 (service temporarily unavailable, retry requested)")
         self.retry_after = retry_after
 
 
@@ -42,7 +42,7 @@ class RateLimited(TransitousError):
 
     def __init__(self, retry_after: str | None) -> None:
         """Keep both HTTP-date and seconds forms intact."""
-        super().__init__("Transitous rate limit")
+        super().__init__("HTTP 429 (too many requests, Transitous rate limit reached)")
         self.retry_after = retry_after
 
 
@@ -108,6 +108,7 @@ class Transport:
 
     async def get_json(self, url: str, params: dict[str, str]) -> object:
         """Fetch JSON from fixed provider endpoints with no redirects or city credentials."""
+        provider = "Zbiorkom" if url.startswith("https://api.zbiorkom.live/") else "Transitous"
         headers = {"User-Agent": self.agent, "Accept-Encoding": "identity"}
         try:
             async with (
@@ -115,25 +116,31 @@ class Transport:
                 self.session.get(url, params=params, headers=headers, allow_redirects=False, auto_decompress=False) as response,
             ):
                 if response.status == 404:
-                    raise StopNotFound("Transitous HTTP 404")
+                    raise StopNotFound("HTTP 404 (requested stop or timetable not found)")
                 if response.status == 429:
                     raise RateLimited(response.headers.get("Retry-After"))
                 if response.status == 503 and (delay := response.headers.get("Retry-After")):
                     raise ServiceUnavailable(delay)
                 if response.status != 200:
-                    raise TransitousError(f"Transitous HTTP {response.status}")
+                    raise TransitousError(f"HTTP {response.status} instead of 200 from the provider")
                 if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-                    raise TransitousError("Unexpected Transitous response encoding")
+                    raise TransitousError("Unexpected response encoding. The provider did not send uncompressed data")
                 if response.content_type != "application/json":
-                    raise TransitousError("Invalid Transitous response type")
+                    raise TransitousError("Provider returned a non-JSON content type")
                 body = bytearray()
                 async for chunk in response.content.iter_chunked(32768):
                     if len(body) + len(chunk) > _MAX_BYTES:
-                        raise ResponseTooLarge("Transitous response too large")
+                        raise ResponseTooLarge("Provider response too large (over 8 MB)")
                     body.extend(chunk)
                 return await asyncio.to_thread(json.loads, body)
-        except (aiohttp.ClientError, TimeoutError, ValueError, RecursionError):
-            raise TransitousError("Transitous request failed") from None
+        except TimeoutError:
+            raise TransitousError(f"{provider} request failed: timed out (12 s limit)") from None
+        except aiohttp.ClientError as err:
+            raise TransitousError(
+                f"{provider} request failed ({type(err).__name__}). Check Home Assistant's network connection"
+            ) from None
+        except (ValueError, RecursionError):
+            raise TransitousError(f"{provider} request failed: the response was not readable JSON") from None
 
     async def download(self, url: str, limit: int) -> bytes:
         """Enforce the per-feed byte budget before passing bytes to the parser."""

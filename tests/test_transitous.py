@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import pytest
 
 from custom_components.ztm_warsaw import client as adapter, transitous as api
@@ -318,3 +319,18 @@ async def test_excluded_calls_cannot_consume_the_live_window(session):
     page = await api.async_board(None, "pl-Warszawa_test")
     assert client.get.call_count == 2
     assert [trip.trip_id for trip in page.departures] == ["180"]
+
+
+@pytest.mark.parametrize(("error", "reason"), [
+    (TimeoutError, "timed out"),
+    (aiohttp.ClientConnectionError, "ClientConnectionError"),
+    (ValueError, "readable JSON"),
+    (RecursionError, "readable JSON"),
+])
+async def test_transport_distinguishes_failures_without_logging_raw_details(session, error, reason):
+    _, response = session
+    response.json.side_effect = error("synthetic-private-detail")
+    with pytest.raises(api.TransitousError, match=reason) as failure:
+        await api.async_board(None, "pole")
+    assert "synthetic-private-detail" not in str(failure.value)
+    assert failure.value.__suppress_context__

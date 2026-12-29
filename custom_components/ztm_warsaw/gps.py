@@ -84,12 +84,18 @@ async def fetch(
         if backup:
             positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
             source = assignments or _DutyReports()
+            previous_error = source.error
             duties = await source.read(hass)
             snapshot = await hass.async_add_executor_job(
                 parse_backup, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines),
             )
             if snapshot.assignment_error:
                 source.error = snapshot.assignment_error
+            if source.error and not previous_error:
+                _LOGGER.warning(
+                    "Zbiorkom vehicle assignments unavailable (%s). Positions can still appear on the map, "
+                    "but vehicles may be missing from individual departures", source.error,
+                )
         else:
             data = await _download(hass)
             snapshot = await hass.async_add_executor_job(
@@ -248,6 +254,12 @@ class GPSFeed:
                 snapshot = await fetch(self.hass, lines)
         except FeedError as err:
             if backup:
+                if self._backup_error is None:
+                    _LOGGER.warning(
+                        "Backup GPS from zbiorkom.live also failed (%s). Neither source returned new positions. "
+                        "Next backup attempt in at least %.0f s. Timetables continue",
+                        err, max(60, err.delay),
+                    )
                 self._backup_error = str(err)
                 self._backup_next = monotonic() + max(60, err.delay)
             else:
@@ -332,7 +344,7 @@ class GPSFeed:
         delay = max(err.delay, min(ceiling, 30 * 2 ** min(self._failures - 1, 5)))
         self._next = max(self._next, monotonic() + delay)
         if self._failures == 1:
-            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Retrying in at least %.0f s. Timetables continue", self._reason, delay)
+            _LOGGER.warning("mkuran.pl GPS unavailable (%s). Trying zbiorkom.live for positions. Retrying mkuran.pl in at least %.0f s. Timetables continue", self._reason, delay)
 
     def _accept(self, snapshot: Snapshot, lines: set[str], *, backup: bool = False) -> None:
         """Record counts and the last provider timestamp for native HA diagnostics."""

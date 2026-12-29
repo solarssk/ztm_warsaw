@@ -39,7 +39,7 @@ def _bound_departures(rows: list[Departure], operator: str) -> list[Departure]:
     if not any(not dep.cancelled for dep in matching) and any(
         dep.operator != operator and _unresolved_operator(dep, operator) for dep in (active or rows)
     ):
-        raise TransitousError("Cannot confirm the saved operator for this line")
+        raise TransitousError("Cannot confirm the saved operator for this line. Check the operator in the stop settings")
     return matching
 
 
@@ -63,7 +63,7 @@ def _check_city_operator(page: BoardPage, line: str, operator: str) -> None:
     """Detect a changed Warsaw agency ID only on a complete schedule, including cancellations."""
     city = [d for d in page.departures if d.line == line and d.stop_id.startswith("pl-Warszawa_")]
     if any(not d.cancelled for d in city) and not any(d.operator == operator for d in city):
-        raise TransitousError("Cannot confirm the saved operator for this line")
+        raise TransitousError("Cannot confirm the saved operator for this line. Check the operator in the stop settings")
 
 
 def readings(page: BoardPage, line: str, operator: str = "") -> list[ZTMDepartureDataReading]:
@@ -98,7 +98,7 @@ class TransitousSource:
     async def get(self) -> ZTMDepartureData:
         """Use scheduled departures for existing automations and leave predictions to the card."""
         if self.stop is None:
-            raise TransitousError("Select the boarding place again")
+            raise TransitousError("The saved stop has no usable location. Find this stop again in Transitous")
         now = dt_util.utcnow()
         page = await schedule(self.hass, self.stop, now)
         trips = readings(page, self.line, self.operator)

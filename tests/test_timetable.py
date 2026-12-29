@@ -185,7 +185,7 @@ async def test_provider_failure_never_becomes_an_empty_schedule(scheduled, monke
     scheduled._retry_soon = MagicMock()
     for started in (False, True):
         scheduled._started = started
-        with pytest.raises(coordinator.UpdateFailed):
+        with pytest.raises(coordinator.UpdateFailed, match="line 151, stop 1234/01: invalid.*retry"):
             await scheduled._fetch()
         assert scheduled.api_error
         assert scheduled._retry_soon.call_count == int(started)

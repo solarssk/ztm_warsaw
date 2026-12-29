@@ -79,9 +79,12 @@ async def async_migrate_to_lines(hass: HomeAssistant) -> None:
     for line, members in groups.items():
         try:
             await _merge_line(hass, line, members, entries)
-        except Exception:  # noqa: BLE001
+        except Exception as err:  # noqa: BLE001
             # One line that cannot be grouped must not stop the others, or the setup.
-            _LOGGER.exception("The entries of line %s could not be grouped; they keep working as they are", line)
+            _LOGGER.error(
+                "Could not group legacy stops for line %s (%s). Setup will continue. Check the stops on this line before removing any entries",
+                line, type(err).__name__,
+            )
     await _finish_lines(hass)
 
 

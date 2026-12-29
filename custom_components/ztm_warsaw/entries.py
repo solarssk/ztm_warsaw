@@ -50,7 +50,7 @@ def _entry_values(entry: ConfigEntry, *, log: bool = True) -> tuple[str, str, st
     if stop_id is None or stop_nr is None or line is None:
         if log:
             fields = {"stop_id": stop_id, "stop_nr": stop_nr, "line": line}
-            _LOGGER.error("Missing required config: %s", ", ".join(name for name, value in fields.items() if value is None))
+            _LOGGER.error("Missing required config: %s. Cannot load this legacy stop. Add the stop again under its line", ", ".join(name for name, value in fields.items() if value is None))
         return None
     return stop_id, stop_nr, line
 

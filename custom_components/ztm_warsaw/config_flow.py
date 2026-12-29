@@ -1,5 +1,6 @@
 """Configure lines, stops and vehicle tracking without credentials."""
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -43,6 +44,9 @@ from .const import (
     MAX_WALKING_TIME,
     NEXT_DEPARTURES,
 )
+
+_LOGGER = logging.getLogger(__name__)
+
 
 def _form(fields: dict[Any, Any]) -> Any:
     """The schema of a form (Home Assistant 2026.10 types a form's schema for another schema library, hence ``Any``)."""
@@ -96,7 +100,8 @@ class TransitousSteps:
         self._query = user_input[CONF_QUERY].strip()
         try:
             await self._selection.search(flow.hass, self._query)
-        except TransitousError:
+        except TransitousError as err:
+            _LOGGER.debug("Could not search for stops in Transitous during setup: %s", err)
             return self._search_form("transitous_unavailable")
         if not self._selection.choices and not self._selection.groups:
             return self._search_form("no_stop_found")
@@ -124,7 +129,8 @@ class TransitousSteps:
                     return self._search_form("no_stop_found")
                 return self._boarding_form()
             await self._selection.select(flow.hass, label)
-        except TransitousError:
+        except TransitousError as err:
+            _LOGGER.debug("Could not load boarding places and routes in Transitous during setup: %s", err)
             return self._boarding_form("transitous_unavailable")
         routes = self._available_routes()
         if not routes:
@@ -146,7 +152,8 @@ class TransitousSteps:
             previous = self._selection.routes.get(choice)
             try:
                 await self._selection.refresh(flow.hass)
-            except TransitousError:
+            except TransitousError as err:
+                _LOGGER.debug("Could not verify the selected route in Transitous during setup: %s", err)
                 return self._boarding_form("transitous_unavailable")
             if self._selection.routes.get(choice) != previous:
                 return self._boarding_form("no_match")

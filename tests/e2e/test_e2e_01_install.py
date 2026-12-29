@@ -112,6 +112,7 @@ async def test_timetable_failure_exposes_a_translated_setup_retry(hass, enable_c
         await hass.async_block_till_done()
         assert entry.state is ConfigEntryState.SETUP_RETRY
         assert entry.error_reason_translation_key == "timetable_unavailable"
+        assert "offline" in entry.reason
     with patch.object(transitous, "_request", side_effect=respond):
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
@@ -121,7 +122,7 @@ async def test_timetable_failure_exposes_a_translated_setup_retry(hass, enable_c
     await hass.config_entries.async_remove(entry.entry_id)
 
 
-async def test_partial_outage_and_retry(hass):
+async def test_partial_outage_and_retry(hass, caplog):
     c = ZTMStopCoordinator(hass, "1234", "01", "151", MagicMock(), "test")
     good = SimpleNamespace(async_config_entry_first_refresh=AsyncMock())
     error = ConfigEntryNotReady("offline")
@@ -129,6 +130,7 @@ async def test_partial_outage_and_retry(hass):
         with pytest.raises(ConfigEntryNotReady):
             await integration._first_refresh([c, c])
         await integration._first_refresh([good, c])
+        assert "Stop 1234/01 will retry separately (offline)" in caplog.text
         unsubscribe = c._retry_unsub
         c._retry_soon()
         assert c._retry_unsub is unsubscribe

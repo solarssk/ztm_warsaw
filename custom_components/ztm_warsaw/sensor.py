@@ -187,8 +187,11 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
             self._cancel_scheduled_update()
             self._scheduled_unsub = async_track_point_in_time(self.hass, self._scheduled_update, wake)
             _LOGGER.debug("Scheduled update for %s at %s", self.entity_id, as_local(wake))
-        except Exception:
-            _LOGGER.exception("Failed to schedule update for %s", self.entity_id)
+        except Exception as err:
+            _LOGGER.error(
+                "Failed to schedule update for %s at %s (%s). The displayed departure may be stale until the next timetable refresh",
+                self.entity_id, wake.isoformat(), type(err).__name__,
+            )
 
     def _update_from_coordinator(self) -> None:
         """Update state and attributes based on coordinator data, and write the state when something changed."""
@@ -217,7 +220,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
         """
         data = self.coordinator.data if self.coordinator else None
         if not data:
-            _LOGGER.warning("No timetable data available from coordinator for %s", self.entity_id)
+            _LOGGER.warning("No timetable loaded for %s. Check the Transitous log for this stop before assuming there is no service", self.entity_id)
             self._set_no_departures()
             return
 
@@ -265,7 +268,7 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
                     _departure_attrs(f"Next {seq}", dep, _friendly_day(dep.moment, now), local_dt.strftime("%H:%M"))
                 )
             except Exception as e:
-                _LOGGER.warning("Failed to process departure %d for %s: %s", seq, self.entity_id, e)
+                _LOGGER.warning("Failed to process departure Next %d for %s (%s). Its attributes may be incomplete", seq, self.entity_id, type(e).__name__)
 
     @callback
     def _scheduled_update(self, now: datetime) -> None:
@@ -609,6 +612,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
 
             _LOGGER.info("Successfully set up ZTM sensors for line %s at stop %s/%s", line, stop_id, stop_number)
 
-    except Exception:
-        _LOGGER.exception("Failed to set up ZTM sensor")
+    except Exception as err:
+        _LOGGER.error(
+            "Failed to set up ZTM sensors for entry %s (%s). Some sensors may be missing. Reload the entry and report repeated failures",
+            config_entry.entry_id, type(err).__name__,
+        )
         raise

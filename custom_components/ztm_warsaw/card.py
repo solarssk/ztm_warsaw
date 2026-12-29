@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 from pathlib import Path
+import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -20,6 +21,9 @@ from .entries import runtimes
 from .gps import GPSFeed, KEY as GPS_KEY
 from .timetable import TransitousSource, line_departures
 from .transitous import Departure, TransitousError
+
+_LOGGER = logging.getLogger(__name__)
+
 
 # Core 2026.1 defines this in http. The CI version re-exports it there
 # but exposes its type to strict mypy only in http.server.
@@ -114,7 +118,8 @@ async def websocket_board(
         boards: Boards = hass.data[_CACHE]
         page, age = await boards.get(hass, stop)
         departures = line_departures(page, str(attrs["Line, Number"]), operator)
-    except TransitousError:
+    except TransitousError as err:
+        _LOGGER.debug("Could not load live departures for %s (%s). The scheduled timetable is updated separately", entity, err)
         connection.send_error(msg["id"], "unavailable", "Board unavailable")
         return
     rows = [
