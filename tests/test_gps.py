@@ -204,11 +204,11 @@ def http(monkeypatch):
     response.content.iter_chunked.return_value.__aiter__.return_value = [_header(), _event()]
     monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
     monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
-    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     return session, response
 
 
-async def test_fixed_request_without_user_location_or_redirects(http):
+async def test_fixed_request_without_user_location_or_redirects(http, monkeypatch):
+    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     session, response = http
     hass = MagicMock(async_add_executor_job=asyncio.to_thread)
     assert (await gps.fetch(hass, {"151"}, backup=True)).positions[0].trip_id == TRIP
@@ -333,7 +333,7 @@ async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, h
         assert not feed.has_polled("151")
     report = feed.diagnostics("151")
     assert report["consecutive_failures"] == 4
-    assert report["last_error"] == "snapshot is 1348s old (limit 90s)"
+    assert report["last_error"] == "snapshot is 1498s old (limit 90s)"
     assert report["retry_in_seconds"] == 60
     coordinator = MagicMock(line="151")
     coordinator.known.return_value = [ZTMDepartureDataReading(dt=NOW, trip_id=TRIP, kierunek="Centre")]
