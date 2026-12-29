@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import struct
 from collections.abc import Callable, Iterator
+from copy import replace
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -201,9 +202,10 @@ def _envelope(data: bytes, now: float, limit: int = MAX_BYTES, count: int = 1000
 
 
 def parse(data: bytes, lines: set[str], now: float) -> Snapshot:
-    """Keep the original size and entity bounds for the primary positions-only feed."""
+    """A full mkuran.pl snapshot covers the requested lines without a separate duty report."""
     timestamp, entities = _envelope(data, now)
-    return parse_positions(timestamp, entities, lines, now, None, GPS_ATTRIBUTION)
+    snapshot = parse_positions(timestamp, entities, lines, now, None, GPS_ATTRIBUTION)
+    return replace(snapshot, verified_lines=frozenset(lines))
 
 
 def parse_positions(

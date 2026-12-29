@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Pozycje pojazdów",
-        "description": "Pozycje pojazdów pochodzą z mkuran.pl. Gdy brakuje aktualnych danych, integracja korzysta ze zbiorkom.live. Odległość w linii prostej od przystanku jest dostępna tylko wtedy, gdy można przypisać aktualną pozycję do najbliższego kursu.",
+        "description": "Pozycje pojazdów pochodzą ze zbiorkom.live. Gdy brakuje aktualnych danych, integracja korzysta z mkuran.pl. Odległość w linii prostej od przystanku jest dostępna tylko wtedy, gdy można przypisać aktualną pozycję do najbliższego kursu.",
         "data": {
           "gps_map": "Pokaż pojazdy tej linii na mapie",
           "gps_distance": "Pokaż odległość pojazdu od przystanku"

@@ -37,7 +37,7 @@
 | 🚶 **Walking time** | Set the minutes you need to reach each stop to skip departures you cannot catch. |
 | 🔔 **Automations** | Use the timetable calendar for a reminder eight minutes before a scheduled departure. |
 
-**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions. [mkuran.pl](https://mkuran.pl/gtfs/) supplies optional Warsaw vehicle GPS. If GPS is enabled and the primary feed fails, the integration requests positions and trip assignments from [Zbiorkom](https://zbiorkom.live/). If both GPS feeds fail, the integration checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
+**Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions. With GPS enabled, [Zbiorkom](https://zbiorkom.live/) supplies positions and trip assignments. [mkuran.pl](https://mkuran.pl/gtfs/) can fill gaps with fresh positions. If both GPS feeds fail, the integration checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
 
 When Transitous lacks a bus or tram forecast, a card with predictions enabled sends the public stop area and stop ID to Zbiorkom, even with GPS off. Turn off predictions on the card to stop these requests.
 
@@ -45,7 +45,7 @@ When Transitous lacks a bus or tram forecast, a card with predictions enabled se
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.
 
-The board, both tiles and trip details use the same forecast. Transitous takes priority. Zbiorkom fills gaps for buses and trams, with a link beside its data.
+The board and both tiles use Transitous times. When a bus or tram forecast is missing, open trip details to see any additional forecast or cancellation from Zbiorkom alongside its source link.
 
 ## 🕘 Trip details
 

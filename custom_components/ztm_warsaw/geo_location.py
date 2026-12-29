@@ -439,8 +439,7 @@ class LineVehicles:
             return
         backup = self._feed.backup_active(self._line)
         if not self._feed.has_polled(self._line):
-            if backup:
-                self._previous = None
+            self._previous = None
             return
         stamp, numbers = self._feed.registry_snapshot(self._line)
         previous = self._previous if self._previous and self._previous[2] == backup else None

@@ -32,15 +32,15 @@ flowchart LR
   T["Transitous"] -->|Timetable| S["Sensor and calendar"]
   S -->|Scheduled departures| B["Board and tiles"]
   T -->|Estimates and cancellations| B
-  Z["mkuran.pl"] -->|Optional positions| G["Vehicle GPS"]
-  F["Zbiorkom"] -->|Backup positions and assignments| G
-  Z -->|Direct match| B
+  Z["mkuran.pl"] -->|Backup positions| G["Vehicle GPS"]
+  F["Zbiorkom"] -->|Optional positions and assignments| G
+  G -->|Trip pin available| B
   B -->|Open departure| P["Trip details"]
   F -->|Additional stop forecasts| P
   G -->|Matched vehicle| P
   G --> D["Map and distance"]
 ```
 
-The board, both tiles and trip details use the same forecast. Transitous takes priority. Zbiorkom fills gaps for buses and trams, with a link beside its data. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
+The board and both tiles use Transitous times. When a bus or tram forecast is missing, open trip details to see any additional forecast or cancellation from Zbiorkom alongside its source link. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
 
 [Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

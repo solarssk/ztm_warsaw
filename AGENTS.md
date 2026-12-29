@@ -9,7 +9,7 @@ propose a change, run the checks and open a pull request is in
 
 `ztm_warsaw` is a Home Assistant custom integration, installed through HACS, that shows the next
 departures of one Warsaw public-transport line at one stop pole as a sensor. It uses Transitous, optional street forecasts from Zbiorkom and optional GPS positions from
-mkuran.pl with a Zbiorkom fallback. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
+Zbiorkom with a mkuran.pl fallback. The integration is in `custom_components/ztm_warsaw/`, its tests in `tests/`,
 the repository tooling in `scripts/` and `.github/`. There is one maintainer
 ([@solarssk](https://github.com/solarssk)).
 

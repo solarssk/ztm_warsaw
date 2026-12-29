@@ -64,8 +64,10 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     coordinator.walking_minutes = 35
     stamp = int(datetime.now(UTC).timestamp()) - 3
     stale = _header(stamp - 3600)
+    fallback = _header(stamp) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp)
     duties = _fleet(_report("TEST01", stamp=stamp, headsign="Test destination"))
     positions = _header(stamp) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp, lat=PLACE["lat"] + 0.001)
+    newer = _header(stamp + 1) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp + 1, lat=PLACE["lat"] + 0.001)
     registry = er.async_get(hass)
     retired = registry.async_get_or_create(
         "geo_location", "ztm_warsaw", "vehicle_151_9998", config_entry=entry,
@@ -73,10 +75,12 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     ).entity_id
     assert len(list(coordinator.known())) == 1
     with (
-        patch.object(gps, "_download", side_effect=[stale, positions, duties]),
-        patch.object(gps, "monotonic", return_value=feed._next + 1),
+        patch.object(gps, "_download", side_effect=[stale, duties, fallback, positions, duties, fallback, newer, duties]),
     ):
-        await feed.poll()
+        for recovering in (True, True, False):
+            with patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1):
+                await feed.poll()
+            assert feed.backup_active("151") == recovering
     await hass.async_block_till_done()
     pin = hass.states.get(pin_id)
     distance = hass.states.get(entity_id + "_vehicle_distance")
@@ -88,9 +92,10 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     connection = MagicMock()
     assert card._pin(hass, connection, trip)["gps"] == {"entity": pin_id, "trip": TRIP}
     assert registry.async_get(retired) is not None
-    newer = _header(stamp + 1) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp + 1)
+    assert not feed.backup_active("151")
+    last = _header(stamp + 2) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", stamp=stamp + 2)
     with (
-        patch.object(gps, "_download", side_effect=[stale, newer, duties]),
+        patch.object(gps, "_download", side_effect=[last, duties]),
         patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
     ):
         await feed.poll()
@@ -98,7 +103,7 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     assert registry.async_get(retired) is None
     assert registry.async_get(pin_id) is not None
     with (
-        patch.object(gps, "_download", side_effect=[stale, positions, gps.FeedError("HTTP 503", 120)]),
+        patch.object(gps, "_download", side_effect=[positions, gps.FeedError("HTTP 503", 120)]),
         patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
     ):
         await feed.poll()
@@ -110,14 +115,12 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     assert card._pin(hass, connection, trip) == {}
     assert hass.states.get(entity_id + "_vehicle_distance").state == "unknown"
     assert not feed.has_polled("151")
-    first = _header(stamp + 1) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp)
-    second = _header(stamp + 2) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp + 1)
-    with patch.object(gps, "_download", side_effect=[first, newer, second]):
-        with patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1):
-            await feed.poll()
+    with (
+        patch.object(gps, "_download", side_effect=[stale, fallback]),
+        patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1),
+    ):
+        await feed.poll()
         assert feed.backup_active("151")
-        with patch.object(gps, "monotonic", return_value=feed._next + 1):
-            await feed.poll()
     await hass.async_block_till_done()
     assert "Trip match" not in hass.states.get(pin_id).attributes
     assert "mkuran.pl" in hass.states.get(pin_id).attributes["attribution"]
@@ -130,10 +133,13 @@ async def exercise_gps(hass, entry, entity_id):
 
     from custom_components.ztm_warsaw import gps
 
-    async def positions(_hass):
-        """Pass mkuran's two-field trip descriptor through the real decoder and feed."""
-        stamp = int(datetime.now(UTC).timestamp())
-        return _header(stamp - 5) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp - 6)
+    async def positions(_hass, url, _limit):
+        """Pass both Zbiorkom reports through the real decoder and feed."""
+        stamp = int(datetime.now(UTC).timestamp()) - 5
+        if url == gps.DUTIES:
+            return _fleet(_report("TEST01", stamp=stamp, headsign="Test destination"))
+        assert url == gps.POSITIONS
+        return _header(stamp) + _assignment(number=b"TEST01", vehicle=b"3:TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp)
 
     async def select(enabled):
         """Commit both choices through the same options flow as the HA frontend."""
@@ -165,7 +171,7 @@ async def exercise_gps(hass, entry, entity_id):
         "custom_components.ztm_warsaw.transitous._request", side_effect=respond
     ):
         await select(True)
-        fetch.assert_awaited_once()
+        assert fetch.await_count == 2
         (unit,) = entry.runtime_data["units"].values()
         coordinator = unit["coordinator"]
         coordinator.walking_minutes = 35
@@ -174,7 +180,7 @@ async def exercise_gps(hass, entry, entity_id):
         distance = hass.states.get(entity_id + "_vehicle_distance")
         assert distance and distance.attributes["Status"] == "tracking", distance
         assert round(float(distance.state)) == 111
-        assert "mkuran.pl" in distance.attributes["attribution"]
+        assert "zbiorkom.live" in distance.attributes["attribution"]
         pins = [s for s in hass.states.async_all("geo_location") if s.attributes.get("Vehicle number") == "TEST01"]
         assert len(pins) == 1
         assert pins[0].attributes['Trip ID'] == TRIP
@@ -231,17 +237,17 @@ async def exercise_gps(hass, entry, entity_id):
         assert hass.states.get(pin_id) is None
         assert registry.async_get(pin_id) is not None
         stamp = feed._last
-        feed._accept(gps.Snapshot(stamp + 1, 0, 0, ()), {"151"})
+        feed._accept(gps.Snapshot(stamp + 1, 0, 0, (), verified_lines=frozenset({"151"})), {"151"})
         feed._publish()
         await hass.async_block_till_done()
         assert registry.async_get(pin_id) is not None
         assert registry.async_get(retired) is None
         assert hass.states.get(retired) is None
-        feed._accept(gps.Snapshot(stamp + 2, 0, 0, ()), {"151"})
+        feed._accept(gps.Snapshot(stamp + 2, 0, 0, (), verified_lines=frozenset({"151"})), {"151"})
         feed._publish()
         await hass.async_block_till_done()
         assert registry.async_get(pin_id) is None
-        feed._accept(gps.Snapshot(stamp + 3, 1, 1, saved), {"151"})
+        feed._accept(gps.Snapshot(stamp + 3, 1, 1, saved, verified_lines=frozenset({"151"})), {"151"})
         feed._publish()
         await hass.async_block_till_done()
         assert hass.states.get(pin_id).attributes["Trip ID"] == TRIP

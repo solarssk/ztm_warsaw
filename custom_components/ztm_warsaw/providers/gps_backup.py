@@ -8,7 +8,7 @@ from collections import Counter
 from copy import replace
 from typing import NamedTuple
 
-from .gps_schedule import BackupRuns, Boardings, Schedule
+from .gps_schedule import ZbiorkomRuns, Boardings, Schedule
 from .gps_wire import (
     MAX_AGE_SECONDS, Fields, InvalidFeed, Match, Snapshot, _bytes, _envelope, _fields, _text, parse_positions,
 )
@@ -71,7 +71,7 @@ def _reports(data: bytes, now: float) -> Reports:
 type Updates = dict[tuple[str, str, int, str], set[tuple[str, str]]]
 
 
-def _index_update(raw: bytes, reports: Reports, runs: BackupRuns, updates: Updates) -> None:
+def _index_update(raw: bytes, reports: Reports, runs: ZbiorkomRuns, updates: Updates) -> None:
     """Accept an explicit first-stop assignment on the vehicle's duty, including 24:xx starts."""
     update = dict(_fields(raw))
     descriptor = dict(_fields(_bytes(update, 3)))
@@ -96,7 +96,7 @@ def _index_update(raw: bytes, reports: Reports, runs: BackupRuns, updates: Updat
         group.add((start, entry[0]))
 
 
-def _split(entities: list[bytes], reports: Reports, runs: BackupRuns) -> tuple[list[bytes], Updates]:
+def _split(entities: list[bytes], reports: Reports, runs: ZbiorkomRuns) -> tuple[list[bytes], Updates]:
     """Isolate optional trip updates from positions regardless of their order on the wire."""
     positions: list[bytes] = []
     updates: Updates = {}
@@ -113,7 +113,7 @@ def _split(entities: list[bytes], reports: Reports, runs: BackupRuns) -> tuple[l
 
 
 def _resolve(
-    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: BackupRuns, updates: Updates,
+    trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: ZbiorkomRuns, updates: Updates,
 ) -> Match:
     """Fail closed at a turnaround or on conflicting reports without losing a line pin."""
     line = _text(trip, 5).upper()
@@ -169,7 +169,7 @@ def _inventory(
     return frozenset(verified), frozenset(listed)
 
 
-def parse_backup(
+def parse_zbiorkom(
     data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule, boardings: Boardings | None = None,
 ) -> Snapshot:
     """Use the exact run for the map, distance and board. Duty failures leave fresh pins intact."""
@@ -179,7 +179,7 @@ def parse_backup(
     except (ValueError, RecursionError):
         problem = "invalid or stale duty reports"
         reports = {}
-    runs = BackupRuns(schedule, boardings or set())
+    runs = ZbiorkomRuns(schedule, boardings or set())
 
     timestamp, entities = _envelope(data, now, COMBINED_LIMIT, 32000)
     positions, updates = _split(entities, reports, runs)

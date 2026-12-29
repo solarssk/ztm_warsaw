@@ -34,7 +34,7 @@ On tiles, **Punctuality** controls the dot and signed change. Very narrow tiles 
 
 ## Trip details
 
-The board, both tiles and trip details use the same forecast. Transitous takes priority. Zbiorkom fills gaps for buses and trams, with a link beside its data. A pin next to the line number means a current position is available for that departure, including during a switch to the backup feed. While waiting for a fresh reading, a delayed trip can show zero minutes for up to a minute.
+The board and both tiles use Transitous times. When a bus or tram forecast is missing, open trip details to see any additional forecast or cancellation from Zbiorkom alongside its source link. A pin next to the line number means a current position is available for that departure, including during a switch to the backup feed. While waiting for a fresh reading, a delayed trip can show zero minutes for up to a minute.
 
 ![Bus 101 with a wheelchair symbol and a map, a delayed S1 train and a night board](https://raw.githubusercontent.com/solarssk/ztm_warsaw/cecafaba6d44292de38948881c9dd179445e59d8/docs/images/trips-en.jpg)
 
@@ -68,7 +68,7 @@ The example shows the last **N01** today at **23:52**, followed by **00:22** tom
 
 ## Stops on a map
 
-The Home Assistant **Map** card shows stop pins and any vehicles enabled on your lines. Keep the linked credit visible next to the map whenever it can show backup positions. The bundled departure card adds its own credit. See the [provider terms](https://github.com/solarssk/ztm_warsaw/blob/main/NOTICE.md) for other views.
+The Home Assistant **Map** card shows stop pins and any vehicles enabled on your lines. Keep the linked credit visible next to the map whenever it can show Zbiorkom positions. The bundled departure card adds its own credit. See the [provider terms](https://github.com/solarssk/ztm_warsaw/blob/main/NOTICE.md) for other views.
 
 ```yaml
 type: vertical-stack

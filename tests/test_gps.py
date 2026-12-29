@@ -14,8 +14,8 @@ from custom_components.ztm_warsaw import board, client, diagnostics, geo_locatio
 from custom_components.ztm_warsaw.providers import gps_wire as wire, transitous
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
-from custom_components.ztm_warsaw.providers.gps_backup import DUTIES, POSITIONS, parse_backup
-from custom_components.ztm_warsaw.providers.gps_schedule import parse_primary
+from custom_components.ztm_warsaw.providers.gps_backup import DUTIES, POSITIONS, parse_zbiorkom
+from custom_components.ztm_warsaw.providers.gps_schedule import parse_mkuran
 from tests.compat.gps_fixture import LATER, NOW, STAMP, TRIP, _assignment, _event, _field, _fleet, _header, _report
 
 
@@ -39,12 +39,12 @@ def test_night_assignment_across_midnight_and_turnaround(runtime):
     data += _next_run(start=b"23:55:00") + _next_run()
     fleet = _fleet(_report(routeName="N64", brigade="135", headsign="Depot", stamp=STAMP - 10))
     schedule = {(NIGHT, "Centre"), (AFTER_MIDNIGHT, "Terminus")}
-    snapshot = parse_backup(data, fleet, {"N64"}, STAMP, schedule)
+    snapshot = parse_zbiorkom(data, fleet, {"N64"}, STAMP, schedule)
     assert snapshot.received == snapshot.usable == 1
     (bus,) = snapshot.positions
     assert bus.trip_id is None
     assert bus.upcoming_trips == (NIGHT, AFTER_MIDNIGHT)
-    feed._accept(snapshot, {"N64"}, backup=True)
+    feed._accept(snapshot, {"N64"})
     assert feed.diagnostics("N64")["matched_on_line"] == 1
     pins = geo_location.LineVehicles(hass, "N64", feed, MagicMock())
     pins._update()
@@ -69,8 +69,8 @@ def test_withdrawn_assignment_never_replaces_the_current_trip(runtime):
     fleet = _fleet(_report(routeName="N64", brigade="135"))
     schedule = {(NIGHT, "Centre"), (AFTER_MIDNIGHT, "Terminus")}
     for update in (_next_run(), b""):
-        snapshot = parse_backup(data + update, fleet, {"N64"}, STAMP, schedule)
-        feed._accept(snapshot, {"N64"}, backup=True)
+        snapshot = parse_zbiorkom(data + update, fleet, {"N64"}, STAMP, schedule)
+        feed._accept(snapshot, {"N64"})
         assert feed.find("N64", NIGHT).trip_id == NIGHT
         assert (feed.find("N64", AFTER_MIDNIGHT) is not None) == bool(update)
 
@@ -85,7 +85,7 @@ def test_unconfirmed_future_trip_keeps_only_the_position(change):
     data = _header() + _assignment(line=b"n64", start=b"23:36:00") + _next_run(**change)
     data += _field(2, _field(3, b"bad"))
     fleet = _fleet(_report(routeName="N64", brigade="135"))
-    snapshot = parse_backup(data, fleet, {"N64"}, STAMP, {(AFTER_MIDNIGHT, "Centre")})
+    snapshot = parse_zbiorkom(data, fleet, {"N64"}, STAMP, {(AFTER_MIDNIGHT, "Centre")})
     (bus,) = snapshot.positions
     assert bus.upcoming_trips == ()
     assert bus.assignment_time is None
@@ -99,7 +99,7 @@ def test_invalid_or_excessive_assignments_do_not_create_trips(start):
     for minute in range(8):
         schedule.add((f"20261223_24:0{minute}_pl-Warszawa_2026-12-23:N64:PcS:135:240{minute}", "Centre"))
         data += _next_run(start=f"24:0{minute}:00".encode())
-    (bus,) = parse_backup(data, fleet, {"N64"}, STAMP, schedule).positions
+    (bus,) = parse_zbiorkom(data, fleet, {"N64"}, STAMP, schedule).positions
     assert bus.upcoming_trips == ()
 
 
@@ -204,14 +204,14 @@ def http(monkeypatch):
     response.content.iter_chunked.return_value.__aiter__.return_value = [_header(), _event()]
     monkeypatch.setattr(client, "async_get_clientsession", lambda _: session)
     monkeypatch.setattr(client, "user_agent", AsyncMock(return_value="synthetic"))
-    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     return session, response
 
 
-async def test_fixed_request_without_user_location_or_redirects(http):
+async def test_fixed_request_without_user_location_or_redirects(http, monkeypatch):
+    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: NOW)
     session, response = http
     hass = MagicMock(async_add_executor_job=asyncio.to_thread)
-    assert (await gps.fetch(hass, {"151"})).positions[0].trip_id == TRIP
+    assert (await gps.fetch(hass, {"151"}, backup=True)).positions[0].trip_id == TRIP
     session.get.assert_called_once_with(
         "https://mkuran.pl/gtfs/warsaw/vehicles.pb",
         headers={"User-Agent": "synthetic", "Accept-Encoding": "identity", "Cache-Control": "no-cache"},
@@ -219,13 +219,13 @@ async def test_fixed_request_without_user_location_or_redirects(http):
     )
     response.content.iter_chunked.return_value.__aiter__.return_value = [b"invalid"]
     with pytest.raises(gps.FeedError, match="invalid snapshot"):
-        await gps.fetch(hass, {"151"})
+        await gps.fetch(hass, {"151"}, backup=True)
     response.content.iter_chunked.return_value.__aiter__.return_value = [bytes(wire.MAX_BYTES), b"x"]
     with pytest.raises(gps.FeedError, match="too large"):
-        await gps.fetch(hass, {"151"})
+        await gps.fetch(hass, {"151"}, backup=True)
     response.headers = {"Content-Encoding": "gzip"}
     with pytest.raises(gps.FeedError, match="encoding"):
-        await gps.fetch(hass, {"151"})
+        await gps.fetch(hass, {"151"}, backup=True)
 
 
 @pytest.mark.parametrize("status, delay", [(429, 120), (503, 120), (302, 0)])
@@ -287,9 +287,10 @@ async def test_subscriptions_coalesce_expire_and_stop(runtime, monkeypatch):
     snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
     ready = asyncio.Event()
 
-    async def delayed(_hass, lines):
+    async def delayed(_hass, lines, *, assignments):
         """Keep the request open across a simultaneous second subscription."""
         assert lines == {"151", "152"}
+        assert assignments is feed._assignments
         await ready.wait()
         return snapshot
 
@@ -318,7 +319,7 @@ async def test_subscriptions_coalesce_expire_and_stop(runtime, monkeypatch):
     fetch.assert_awaited_once()
 
 
-async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, http):
+async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, http, monkeypatch):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread
     _, response = http
@@ -332,9 +333,15 @@ async def test_stalled_feed_rechecks_without_publishing_old_positions(runtime, h
         assert not feed.has_polled("151")
     report = feed.diagnostics("151")
     assert report["consecutive_failures"] == 4
-    assert report["last_error"] == "snapshot is 1348s old (limit 90s)"
+    assert report["last_error"] == "snapshot is 1498s old (limit 90s)"
     assert report["retry_in_seconds"] == 60
-    chunks.return_value = [_header(), _event()]
+    coordinator = MagicMock(line="151")
+    coordinator.known.return_value = [ZTMDepartureDataReading(dt=NOW, trip_id=TRIP, kierunek="Centre")]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
+    stamp = STAMP + 210
+    monkeypatch.setattr(gps, "_download", AsyncMock(side_effect=[
+        _header(stamp) + _assignment(stamp=stamp), _fleet(_report(stamp=stamp)),
+    ]))
     clock[0] = 210
     await feed.poll()
     assert feed.find("151", TRIP).number == "TEST"
@@ -372,7 +379,7 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     assert not feed.failed
     assert "HTTP 429" in caplog.text
     assert "120 s" in caplog.text
-    assert caplog.text.count("Backup GPS from zbiorkom.live also failed (HTTP 503)") == 1
+    assert caplog.text.count("Backup GPS from mkuran.pl also failed (HTTP 503)") == 1
     assert "180 s" in caplog.text
     assert caplog.text.count("GPS unavailable") == caplog.text.count("GPS recovered") == 1
     assert "TEST" not in caplog.text
@@ -384,7 +391,7 @@ async def test_unload_during_fetch_discards_response(runtime, monkeypatch):
     _, feed, _ = runtime
     future = asyncio.Future()
 
-    async def delayed(*_):
+    async def delayed(*_, assignments):
         """Simulate a late result after the entity goes away."""
         return await future
 
@@ -434,10 +441,10 @@ async def test_distance_only_does_not_poll_for_a_distant_departure(runtime, monk
 @pytest.mark.parametrize("resubscribe", [False, True])
 async def test_departed_line_cannot_reuse_a_poll_while_another_stays(runtime, monkeypatch, resubscribe):
     _, feed, clock = runtime
-    snapshot = wire.parse(_header() + _event(), {"151"}, STAMP)
+    snapshot = wire.parse(_header() + _event(), {"151", "152"}, STAMP)
     pending = asyncio.Event()
 
-    async def delayed(_hass, lines):
+    async def delayed(_hass, lines, *, assignments):
         """Hold the second snapshot until the original subscriber has left."""
         if clock[0] == 30:
             await pending.wait()
@@ -567,7 +574,7 @@ async def test_clean_changed_fleet_only_after_success(runtime):
     assert feed.has_polled("151")
     assert feed.registry_snapshot("151") == (STAMP + 45, {"TEST"})
     cleanup.assert_called_once()
-    empty = wire.Snapshot(STAMP + 90, 0, 0, ())
+    empty = wire.Snapshot(STAMP + 90, 1, 0, (), verified_lines=frozenset({"151"}))
     feed._accept(empty, {"151"})
     pins._update()
     feed._accept(empty, {"151"})
@@ -577,6 +584,10 @@ async def test_clean_changed_fleet_only_after_success(runtime):
     cleanup.assert_called_once()
     clock[0] = 120
     feed._accept(replace(empty, timestamp=STAMP + 120), {"151"})
+    pins._update()
+    cleanup.assert_called_once()
+    clock[0] = 150
+    feed._accept(replace(empty, timestamp=STAMP + 150), {"151"})
     pins._update()
     cleanup.assert_called_with(set())
 
@@ -703,7 +714,7 @@ SCHEDULE = {(TRIP, "Centre"), (LATER, "Centre")}
 ])
 def test_unproven_assignment_keeps_only_the_line_pin(position, report, schedule):
     raw = _header() + _assignment(**position)
-    pin, = parse_backup(raw, _fleet(report), {"151"}, STAMP, schedule).positions
+    pin, = parse_zbiorkom(raw, _fleet(report), {"151"}, STAMP, schedule).positions
     assert pin.number == position.get("number", b"TEST").decode()
     assert pin.trip_id is pin.assignment_time is None
 
@@ -718,19 +729,19 @@ def test_opposing_starts_do_not_need_a_later_trip():
         raw += _assignment(line=line, number=name, vehicle=b"3:" + name, start=b"20:17:00", key=name)
     fleet = _fleet(_report("B", routeName="176", brigade="4", headsign="Choszczówka"),
                    _report("A", routeName="176", brigade="02", headsign="Metro Bródno"))
-    snapshot = parse_backup(raw, fleet, {"176"}, STAMP, schedule)
+    snapshot = parse_zbiorkom(raw, fleet, {"176"}, STAMP, schedule)
     assert [(v.number, v.trip_id) for v in snapshot.positions] == [("A", first), ("B", second)]
     assert snapshot.verified_lines == {"176"}
 
 
-def test_night_backup_keeps_the_service_day_and_duty_after_midnight():
+def test_night_zbiorkom_keeps_the_service_day_and_duty_after_midnight():
     first = "20261223_24:45_pl-Warszawa_2026-12-23:N64:PcS:132:2445"
     raw = _header() + _assignment(line=b"N64", start=b"24:45:00")
     fleet = _fleet(_report(routeName="N64", brigade="132"))
-    pin, = parse_backup(raw, fleet, {"N64"}, STAMP, {(first, "Centre")}).positions
+    pin, = parse_zbiorkom(raw, fleet, {"N64"}, STAMP, {(first, "Centre")}).positions
     assert pin.trip_id == first
     wrong_day = first.replace("20261223", "20261224").replace("2026-12-23", "2026-12-24")
-    pin, = parse_backup(raw, fleet, {"N64"}, STAMP, {(wrong_day, "Centre")}).positions
+    pin, = parse_zbiorkom(raw, fleet, {"N64"}, STAMP, {(wrong_day, "Centre")}).positions
     assert pin.trip_id is None
 
 
@@ -738,21 +749,21 @@ def test_exact_provider_key_survives_a_45_second_origin():
     key = TRIP.replace("12:45", "12:44")
     schedule = {(key, "Centre"), (key, "Other"), ("unknown", "Centre")}
     primary = _header() + _event() + _event(number=b"X", day=b"20261222")
-    first, other = parse_primary(primary, {"151"}, STAMP, schedule).positions
+    first, other = parse_mkuran(primary, {"151"}, STAMP, schedule).positions
     assert first.trip_id == key
     assert other.trip_id is None
-    conflict, _ = parse_primary(primary, {"151"}, STAMP, SCHEDULE | schedule).positions
+    conflict, _ = parse_mkuran(primary, {"151"}, STAMP, SCHEDULE | schedule).positions
     assert conflict.trip_id is None
     raw = _header() + _assignment(vehicle=b"0:TEST")
     report = _fleet(_report(mode="0", stamp=STAMP - 30))
-    tram, = parse_backup(raw, report, {"151"}, STAMP, {(key, "Centre")}).positions
+    tram, = parse_zbiorkom(raw, report, {"151"}, STAMP, {(key, "Centre")}).positions
     assert (tram.trip_id, tram.assignment_time) == (key, STAMP - 30)
 
 
 def test_duplicate_reports_never_certify_the_inventory_or_assign_a_trip():
     raw = _header() + _assignment()
     duties = _fleet(_report(), _report(routeName="120"))
-    snapshot = parse_backup(raw, duties, {"151"}, STAMP, SCHEDULE)
+    snapshot = parse_zbiorkom(raw, duties, {"151"}, STAMP, SCHEDULE)
     assert snapshot.positions[0].trip_id is None
     assert not snapshot.verified_lines
 
@@ -762,7 +773,7 @@ def test_partial_or_duplicated_positions_do_not_certify_an_inventory():
     unmatched = _assignment(number=b"EXTRA", vehicle=b"3:EXTRA")
     for extra in (_assignment(), unmatched):
         positions = _header() + _assignment() + extra
-        snapshot = parse_backup(positions, duties, {"151"}, STAMP, SCHEDULE)
+        snapshot = parse_zbiorkom(positions, duties, {"151"}, STAMP, SCHEDULE)
         assert not snapshot.verified_lines
 
 
@@ -776,9 +787,9 @@ def test_vehicle_between_trips_protects_only_its_own_registration(runtime):
         raw = _header(stamp) + _assignment(stamp=stamp)
         duties = _fleet(_report(stamp=stamp), _report("PAUSED", stamp=stamp, headsign=None),
                         _report("OTHER", stamp=stamp, routeName="152"))
-        snapshot = parse_backup(raw, duties, {"151"}, stamp, SCHEDULE)
+        snapshot = parse_zbiorkom(raw, duties, {"151"}, stamp, SCHEDULE)
         assert snapshot.reported_members == {("151", "TEST"), ("151", "PAUSED")}
-        feed._accept(snapshot, {"151"}, backup=True)
+        feed._accept(snapshot, {"151"})
         assert feed.registry_snapshot("151") == (stamp, {"TEST", "PAUSED"})
         assert [v.number for v in feed.vehicles_of("151")] == ["TEST"]
         pins._update()
@@ -805,9 +816,9 @@ def test_retire_restored_night_pins_after_two_verified_daytime_polls(runtime):
         raw, duties = _day_fleet(stamp)
         if elapsed == 30:
             duties = None
-        snapshot = parse_backup(raw, duties, {"N64"}, stamp, {(NIGHT, "Centre")})
+        snapshot = parse_zbiorkom(raw, duties, {"N64"}, stamp, {(NIGHT, "Centre")})
         assert not snapshot.positions
-        feed._accept(snapshot, {"N64"}, backup=True)
+        feed._accept(snapshot, {"N64"})
         layer._update()
         if elapsed < 90:
             cleanup.assert_not_called()
@@ -824,7 +835,7 @@ def test_quiet_night_cleanup_requires_agreement_across_the_city():
         (_header() + _assignment(), _fleet(_report(), _report("OTHER", routeName="152"))),
         (_day_fleet(STAMP)[0], _fleet(_report())),
     ]:
-        page = parse_backup(raw, duties, {"N64"}, STAMP, {(NIGHT, "Centre")})
+        page = parse_zbiorkom(raw, duties, {"N64"}, STAMP, {(NIGHT, "Centre")})
         assert "N64" not in page.verified_lines
 
 
@@ -834,22 +845,22 @@ def test_daytime_housekeeping_requires_a_known_gap_in_night_service():
     near = NIGHT.replace("23:55", "12:55").replace("2355", "1255")
     early = NIGHT.replace("23:55", "04:55").replace("2355", "0455")
     for schedule in (set(), {(TRIP, "Other")}, {(future, "Centre")}, {(NIGHT, "Centre"), (near, "Centre")}):
-        page = parse_backup(raw, duties, {"N64"}, STAMP, schedule)
+        page = parse_zbiorkom(raw, duties, {"N64"}, STAMP, schedule)
         assert not page.verified_lines
     schedule = {(NIGHT, "Centre"), (early, "Centre")}
-    page = parse_backup(raw, duties, {"N64", "176", "N02"}, STAMP, schedule)
+    page = parse_zbiorkom(raw, duties, {"N64", "176", "N02"}, STAMP, schedule)
     assert page.verified_lines == {"N64"}
     for hour in (7, 17, 22):
         stamp = int(NOW.replace(hour=hour).timestamp())
         raw, duties = _day_fleet(stamp)
-        assert not parse_backup(raw, duties, {"N64"}, stamp, schedule).verified_lines
+        assert not parse_zbiorkom(raw, duties, {"N64"}, stamp, schedule).verified_lines
 
 
-def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
+def test_cleanup_needs_two_agreeing_zbiorkom_inventories(runtime):
     hass, feed, clock = runtime
     cleanup = MagicMock()
     pins = geo_location.LineVehicles(hass, "151", feed, MagicMock(), reconcile=cleanup)
-    feed._accept(wire.parse(_header() + _event(), {"151"}, STAMP), {"151"})
+    feed._accept(wire.parse(_header() + _event(), {"151"}, STAMP), {"151"}, backup=True)
     pins._update()
     for elapsed in (10, 10, 20, 30, 40):
         clock[0] = elapsed
@@ -858,8 +869,8 @@ def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
         reports = [_report(stamp=stamp)]
         if elapsed == 20:
             reports = [_report("OTHER", stamp=stamp)]
-        snapshot = parse_backup(raw, _fleet(*reports), {"151"}, stamp, SCHEDULE)
-        feed._accept(snapshot, {"151"}, backup=True)
+        snapshot = parse_zbiorkom(raw, _fleet(*reports), {"151"}, stamp, SCHEDULE)
+        feed._accept(snapshot, {"151"})
         pins._update()
         if elapsed < 40:
             cleanup.assert_not_called()
@@ -883,7 +894,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
     feed._wants[lambda: "151"] = MagicMock()
     positions = _header() + _assignment()
-    download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 300), positions, failure])
+    download = AsyncMock(side_effect=[positions, failure])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
     assert not feed.failed
@@ -899,7 +910,7 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
         clock[0] = 30
         download.side_effect = [_header() + _assignment(number=b"NEW")]
         await feed.poll()
-        assert download.await_count == 4
+        assert download.await_count == 3
         assert feed.vehicles_of("151")[0].number == "NEW"
         assert feed.diagnostics("151")["assignment_error"] == reason
     assert f"Zbiorkom vehicle assignments unavailable ({reason})" in caplog.text
@@ -914,13 +925,35 @@ async def test_optional_assignments_cannot_block_a_fresh_map(runtime, monkeypatc
     assert feed.diagnostics("151")["assignment_error"] is None
 
 
+async def test_rate_limit_on_positions_keeps_the_backup_fresh_without_requesting_duties(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    feed._wants[lambda: "151"] = MagicMock()
+    elapsed_seconds = (0, 30, 60, 90)
+    frames = [_header(STAMP + t) + _event(stamp=STAMP + t) for t in elapsed_seconds]
+    download = AsyncMock(side_effect=[gps.FeedError("HTTP 429", 120), *frames])
+    monkeypatch.setattr(gps, "_download", download)
+    for elapsed in elapsed_seconds:
+        clock[0] = elapsed
+        await feed.poll()
+        report = feed.diagnostics("151")
+        assert report["provider"] == "mkuran.pl"
+        assert report["primary_error"] == "HTTP 429"
+        assert report["retry_in_seconds"] == 120 - elapsed
+        assert feed.find("151", TRIP).moment == NOW + timedelta(seconds=elapsed)
+        assert not feed.outage("151")
+    requests = [item.args[1:] for item in download.await_args_list]
+    assert requests == [(POSITIONS, gps.COMBINED_LIMIT), (), (), (), ()]
+
+
 async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runtime, monkeypatch):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread
     feed._wants[lambda: "N64"] = MagicMock()
     blank = _header()
-    daytime = _header(STAMP + 30) + _event(stamp=STAMP + 30)
-    download = AsyncMock(side_effect=[blank, blank, blank, daytime])
+    daytime = _header(STAMP + 30) + _assignment(stamp=STAMP + 30)
+    reports = _fleet(_report(stamp=STAMP + 30))
+    download = AsyncMock(side_effect=[blank, reports, blank, daytime, reports])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
     assert feed.outage("N64")
@@ -931,31 +964,32 @@ async def test_empty_city_is_an_outage_but_a_quiet_line_is_a_valid_snapshot(runt
     clock[0] = 30
     await feed.poll()
     assert not feed.outage("N64")
-    assert feed.has_polled("N64")
+    assert not feed.failed
+    assert not feed.has_polled("N64")  # no confirmed night inventory
     assert not feed.vehicles_of("N64")
-    assert download.await_count == 4
+    assert download.await_count == 5
 
 
 async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime, monkeypatch):
     hass, feed, clock = runtime
     hass.async_add_executor_job = asyncio.to_thread
     feed._wants[lambda: "151"] = MagicMock()
-    primary = _header(STAMP - 3406)
+    backup = _header(STAMP - 3406)
     updates = _fleet(_report(stamp=STAMP - 197))
     frozen = _header(STAMP - 2) + _assignment(stamp=STAMP - 198)
     frozen += _assignment(stamp=STAMP - 197)
-    restored = _header(STAMP + 60) + _event(stamp=STAMP + 60)
-    download = AsyncMock(side_effect=[primary, frozen, updates, primary, restored])
+    restored = _header(STAMP + 90) + _event(stamp=STAMP + 90)
+    download = AsyncMock(side_effect=[frozen, updates, backup, frozen, updates, frozen, updates, restored])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
     assert feed.outage("151")
     assert feed.vehicles_of("151") == []
     report = feed.diagnostics("151")
-    assert report["primary_error"] == "snapshot is 3406s old (limit 90s)"
-    assert report["backup_error"] == "newest position is 197s old (limit 90s)"
+    assert report["backup_error"] == "snapshot is 3406s old (limit 90s)"
+    assert report["primary_error"] == "newest position is 197s old (limit 90s)"
     clock[0] = 30
     await feed.poll()
-    assert download.await_count == 4
+    assert download.await_count == 5
     clock[0] = 90
     await feed.poll()
     assert feed.find("151", TRIP).number == "TEST"
@@ -982,8 +1016,8 @@ async def test_night_gps_shares_only_a_fresh_verified_board(runtime, monkeypatch
     assert not boards.night_boardings({"N32"})
     for elapsed in (0, board.LIVE_TTL):
         clock[0] = elapsed
-        snapshot = await gps.fetch(hass, {"N64"}, backup=True)
-        feed._accept(snapshot, {"N64"}, backup=True)
+        snapshot = await gps.fetch(hass, {"N64"})
+        feed._accept(snapshot, {"N64"})
         assert bool(feed.find("N64", NIGHT)) == (elapsed == 0)
         assert len(feed.vehicles_of("N64")) == 1
     assert request.await_count == 4
@@ -1005,11 +1039,11 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     expired = _header(STAMP - 2700) + _event()
     updates = _fleet(_report(stamp=STAMP - 10))
     positions = _header() + _assignment()
-    primary = _header(STAMP + 90) + _event(stamp=STAMP + 90)
-    download = AsyncMock(side_effect=[expired, positions, updates, expired, positions, updates, positions, updates, primary])
+    backup = _header(STAMP + 90) + _event(stamp=STAMP + 90)
+    download = AsyncMock(side_effect=[positions, updates, positions, updates, positions, updates, expired, updates, backup])
     monkeypatch.setattr(gps, "_download", download)
     await feed.poll()
-    assert [call.args[1:] for call in download.await_args_list] == [(), (POSITIONS, gps.COMBINED_LIMIT), (DUTIES, gps.DUTY_LIMIT)]
+    assert [call.args[1:] for call in download.await_args_list] == [(POSITIONS, gps.COMBINED_LIMIT), (DUTIES, gps.DUTY_LIMIT)]
     assert not feed.failed
     assert feed.has_polled("151")
     assert not feed.outage("151")
@@ -1027,7 +1061,7 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
         clock[0] = elapsed
         await feed.poll()
         assert feed.find("151", TRIP).number == "TEST"
-    assert download.await_count == 8
+    assert download.await_count == 6
     clock[0] = 80
     feed._publish()
     pins._update()
@@ -1044,6 +1078,23 @@ async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recover
     assert "mkuran.pl" in sensor.attribution
     assert 110 <= sensor.native_value <= 112
     assert download.await_count == 9
+    for elapsed in (120, 150):
+        clock[0] = elapsed
+        stamp = STAMP + elapsed
+        download.side_effect = [
+            _header(stamp) + _assignment(stamp=stamp), _fleet(_report(stamp=stamp)),
+            _header(stamp) + _event(stamp=stamp),
+        ]
+        await feed.poll()
+        pins._update()
+        assert download.await_count == (12 if elapsed == 120 else 14)
+        assert feed.backup_active("151") == (elapsed == 120)
+        assert pins._pins["TEST"] is pin
+        assert feed.find("151", TRIP).number == "TEST"
+        assert 110 <= sensor.native_value <= 112
+    assert "zbiorkom.live" in sensor.attribution
+    assert pin.extra_state_attributes["Trip match"] == "schedule"
+    assert feed.diagnostics("151")["primary_error"] is None
 
 
 async def test_city_notice_only_during_shared_failure_and_cleared_on_backup_recovery(runtime, portal, monkeypatch):
@@ -1208,11 +1259,11 @@ async def test_partial_gap_is_confirmed_per_line_and_recovery_must_persist(runti
         if elapsed < 60:
             assert not feed.vehicles_of("N64")
         elif elapsed < 180:
-            assert feed.diagnostics("n64")["provider"] == "zbiorkom.live"
+            assert feed.diagnostics("n64")["provider"] == "mkuran.pl"
             assert feed.find("N64", NIGHT).number == backup.number
             assert not feed.has_polled("N64")
     assert feed.find("N64", NIGHT).number == night.number
-    assert feed.diagnostics("N64")["provider"] == "mkuran.pl"
+    assert feed.diagnostics("N64")["provider"] == "zbiorkom.live"
     assert probes == [(i, {"N64"}) for i in (60, 90, 120, 150)]
 
 

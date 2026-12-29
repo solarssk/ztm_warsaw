@@ -10,7 +10,7 @@ from tests.compat.gps_fixture import STAMP, _assignment, _field, _fleet, _header
 
 # Service clocks and duty mismatches observed on 28/29 December. The date,
 # boarding place, destination, coordinates and vehicle in each replay are synthetic.
-# Line, timetable start, timetable duty, backup start, independently confirmed duty.
+# Line, timetable start, timetable duty, Zbiorkom start, independently confirmed duty.
 CASES = [
     ("N02", "23:02", "4", "23:16", "4"),
     ("N03", "23:55", "3", "24:02", "3"),
@@ -108,12 +108,12 @@ def test_current_and_explicit_later_assignments_at_verified_pole(line, origin, d
     route = line.lower().encode()
     fleet = _fleet(_report(routeName=line, brigade="0" + confirmed))
     raw = _header() + _assignment(line=route, start=start)
-    unverified, = gps_backup.parse_backup(raw, fleet, {line}, STAMP, schedule).positions
+    unverified, = gps_backup.parse_zbiorkom(raw, fleet, {line}, STAMP, schedule).positions
     assert unverified.trip_id is None
-    current, = gps_backup.parse_backup(raw, fleet, {line}, STAMP, schedule, boardings).positions
+    current, = gps_backup.parse_zbiorkom(raw, fleet, {line}, STAMP, schedule, boardings).positions
     assert (current.trip_id, current.assignment_time) == (key, STAMP)
     earlier = _header() + _assignment(line=route, start=b"21:00:00")
-    future, = gps_backup.parse_backup(earlier + _upcoming(route, start), fleet, {line}, STAMP, schedule, boardings).positions
+    future, = gps_backup.parse_zbiorkom(earlier + _upcoming(route, start), fleet, {line}, STAMP, schedule, boardings).positions
     assert future.trip_id is None
     assert future.upcoming_trips == (key,)
 
@@ -156,7 +156,7 @@ def test_conflicting_duties_and_nearby_runs_do_not_pick_the_nearest_vehicle():
         ({("N64", key, "Centre", "134", at - timedelta(hours=1))}, schedule),
         ({("N64", key, "Centre", "137", at)}, schedule),
     ]:
-        bus, = gps_backup.parse_backup(position, fleet, {"N64"}, STAMP, trips, boardings).positions
+        bus, = gps_backup.parse_zbiorkom(position, fleet, {"N64"}, STAMP, trips, boardings).positions
         assert bus.trip_id is None
         assert bus.number == "TEST"
 
@@ -173,6 +173,6 @@ def test_reject_out_of_window_and_multiple_starts_for_one_departure():
         (b"22:00:00", first + second), (b"23:36:10", b""),
     ]:
         raw = _header() + _assignment(line=b"n64", start=start) + updates
-        bus, = gps_backup.parse_backup(raw, fleet, {"N64"}, STAMP, {(key, "Centre")}, boardings).positions
+        bus, = gps_backup.parse_zbiorkom(raw, fleet, {"N64"}, STAMP, {(key, "Centre")}, boardings).positions
         assert bus.trip_id is None
         assert not bus.upcoming_trips

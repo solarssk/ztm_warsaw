@@ -65,7 +65,7 @@ def _boarding_minute(day: str, scheduled: datetime) -> int | None:
     return None
 
 
-class BackupRuns:
+class ZbiorkomRuns:
     """Resolve both position and first-stop reports against one immutable poll's evidence."""
 
     def __init__(self, schedule: Schedule, boardings: Boardings) -> None:
@@ -135,7 +135,7 @@ class BackupRuns:
         return self.exact[key]
 
 
-def parse_primary(data: bytes, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
+def parse_mkuran(data: bytes, lines: set[str], now: float, schedule: Schedule) -> Snapshot:
     """Use the exact published prefix only when the complete dated trip ID agrees."""
     snapshot = parse(data, lines, now)
     aliases: dict[str, str | None] = {}
