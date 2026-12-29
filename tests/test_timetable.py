@@ -185,7 +185,7 @@ async def test_provider_failure_never_becomes_an_empty_schedule(scheduled, monke
     scheduled._retry_soon = MagicMock()
     for started in (False, True):
         scheduled._started = started
-        with pytest.raises(coordinator.UpdateFailed):
+        with pytest.raises(coordinator.UpdateFailed, match="line 151, stop 1234/01: invalid.*retry"):
             await scheduled._fetch()
         assert scheduled.api_error
         assert scheduled._retry_soon.call_count == int(started)
@@ -787,5 +787,5 @@ async def test_invalid_rail_response_and_invalid_signs(monkeypatch):
     assert not search.choices
     rail = dict(PLACE, stopId="pl-Polish-Trains_station", name="Test")
     monkeypatch.setattr(api, "_request", AsyncMock(side_effect=[[PLACE, rail], {}]))
-    with pytest.raises(api.TransitousError, match="Invalid stop search"):
+    with pytest.raises(api.TransitousError, match="Transitous returned malformed stop search results"):
         await search.search(MagicMock(data={}), "Test")

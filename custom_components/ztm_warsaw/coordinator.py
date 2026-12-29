@@ -72,11 +72,17 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
                 await super().async_config_entry_first_refresh()
         except TimeoutError as err:
             raise ConfigEntryNotReady(
-                "Transitous timetable timed out", translation_domain=DOMAIN, translation_key="timetable_timeout",
+                f"Transitous timetable timed out for line {self.line}, stop {self.stop_id}/{self.stop_nr} after {SETUP_DEADLINE} s. Home Assistant will retry",
+                translation_domain=DOMAIN, translation_key="timetable_timeout",
             ) from err
         except ConfigEntryNotReady as err:
             # Early 2026 Core wraps UpdateFailed without copying its translation metadata.
             cause = err.__cause__
+            if isinstance(cause, UpdateFailed) and err.translation_domain == DOMAIN and err.translation_key == "timetable_unavailable":
+                # Core regenerates the generic translated message, losing the provider failure in the log.
+                raise ConfigEntryNotReady(
+                    str(cause), translation_domain=DOMAIN, translation_key=err.translation_key,
+                ) from cause
             if err.translation_key is None and isinstance(cause, UpdateFailed) and cause.translation_domain == DOMAIN:
                 err.translation_domain = DOMAIN
                 err.translation_key = cause.translation_key
@@ -141,7 +147,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             if self._started:
                 self._retry_soon()
             raise UpdateFailed(
-                f"Transitous timetable unavailable: {err}",
+                f"Transitous timetable unavailable for line {self.line}, stop {self.stop_id}/{self.stop_nr}: {err}. Home Assistant will retry automatically",
                 translation_domain=DOMAIN,
                 translation_key="timetable_unavailable",
             ) from err

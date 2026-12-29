@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from math import ceil
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -20,6 +21,9 @@ from .providers import catalog, predictions
 from .providers.transport import retry_seconds as _retry_seconds
 from . import transitous as api
 from .providers.vehicles import distance_m
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 # Per cache, independent of the number of lines or dashboards sharing a stop.
@@ -82,7 +86,7 @@ class Stop:
                 station = pole[0].isalpha() or pole == "00" or (line.startswith("S") and line[1:].isdigit())
             return cls(lat, lon, name, pole.zfill(2), station)
         except (ValueError, KeyError, TypeError):
-            raise api.TransitousError("Stop metadata unavailable") from None
+            raise api.TransitousError("Saved stop details are incomplete or invalid. Find this stop again in Transitous") from None
 
     def for_platform(self, page: api.BoardPage) -> api.BoardPage:
         """Keep both directions of the selected metro sign at interchange stations."""
@@ -108,7 +112,7 @@ class Stop:
             except (TypeError, ValueError, KeyError):
                 continue
         if len(ids) != 1:
-            raise api.TransitousError("No unique boarding place")
+            raise api.TransitousError("No unique boarding place matched the saved stop. Find this stop again in Transitous")
         return ids.pop()
 
 
@@ -209,8 +213,9 @@ class Boards:
 
     def _check_limit(self) -> None:
         """Reject new requests while any Transitous endpoint is cooling down."""
-        if monotonic() < max(self._blocked_until, self._live_blocked_until):
-            raise api.TransitousError("Provider cooling down")
+        remaining = max(self._blocked_until, self._live_blocked_until) - monotonic()
+        if remaining > 0:
+            raise api.TransitousError(f"Requests cooling down for {ceil(remaining)} s after HTTP 429 (rate limit)")
 
     @contextmanager
     def request(self, *, live: bool = False) -> Iterator[None]:
@@ -328,8 +333,9 @@ class Boards:
                 if cached := self._cached(stop, now, window):
                     return cached
                 retries = self._live_retry if window is None else self._schedule_retry
-                if now < retries.get(stop, (0.0,))[0]:
-                    raise api.TransitousError("Stop request cooling down")
+                remaining = retries.get(stop, (0.0,))[0] - now
+                if remaining > 0:
+                    raise api.TransitousError(f"Stop requests cooling down for {ceil(remaining)} s after HTTP 503")
                 with self.request(live=window is None):
                     try:
                         return await self._fetch(hass, stop, now, window)
@@ -364,16 +370,21 @@ class Boards:
                 merged = await predictions.enrich(partial(api._request, hass), code, page)
                 return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
         except api.RateLimited as err:
+            _LOGGER.debug("Zbiorkom forecast rate limit reached (HTTP 429). Keeping Transitous departures")
             self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
             return page, "rate_limited"
         except api.ServiceUnavailable as err:
+            _LOGGER.debug("Zbiorkom forecasts unavailable (HTTP 503). Keeping Transitous departures")
             self._forecast_retry[stop] = (_retry_deadline(err.retry_after),)
         except api.StopNotFound:
+            _LOGGER.debug("Zbiorkom stop not found (HTTP 404). The next forecast request will check the stop again")
             self._poles.pop(stop, None)
             return page, "unconfirmed_pole"
         except TimeoutError:
+            _LOGGER.debug("Zbiorkom forecast timed out after 3 s. Keeping Transitous departures")
             return page, "timeout"
-        except api.TransitousError:
+        except api.TransitousError as err:
+            _LOGGER.debug("Zbiorkom forecast failed (%s). Keeping Transitous departures", err)
             return page, "unavailable"
         return page, "unavailable"
 
