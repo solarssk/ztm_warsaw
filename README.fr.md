@@ -45,7 +45,7 @@ Lorsque les prévisions sont activées, la carte visible envoie à Zbiorkom la z
 
 La **petite tuile** occupe une ligne et la **grande**, deux. Le **tableau des départs** permet de comparer jusqu’à 20 départs, de filtrer par destination, de fixer la hauteur et d’inclure les départs du lendemain.
 
-Le tableau, les deux tuiles et le détail du trajet privilégient les prévisions de Transitous. En l’absence de prévision pour un bus ou un tramway, la carte tient compte du retard ou de l’annulation signalés par Zbiorkom pour ce trajet et affiche un lien vers la source.
+Le tableau, les deux tuiles et le détail du trajet privilégient les prévisions de Transitous. En l’absence de prévision pour un bus ou un tramway, la carte tient compte du retard ou de l’annulation signalés par Zbiorkom pour ce trajet. Le lien vers la source figure sur le tableau et dans le détail du trajet. Les tuiles restent sans pied de page.
 
 ## 🕘 Détails du départ
 

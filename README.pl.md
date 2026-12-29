@@ -45,7 +45,7 @@ Przy włączonych prognozach widoczna karta wysyła do Zbiorkomu współrzędne 
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
 
-Na tablicy, na obu kafelkach i w szczegółach kursu pierwszeństwo mają prognozy z Transitous. Gdy brakuje prognozy dla autobusu lub tramwaju, karta uwzględnia potwierdzone opóźnienie lub odwołanie kursu ze Zbiorkomu i wyświetla link do źródła.
+Na tablicy, na obu kafelkach i w szczegółach kursu pierwszeństwo mają prognozy z Transitous. Gdy brakuje prognozy dla autobusu lub tramwaju, karta uwzględnia potwierdzone opóźnienie lub odwołanie kursu ze Zbiorkomu. Link do źródła jest na tablicy i w szczegółach kursu. Na kafelkach nie ma stopki.
 
 ## 🕘 Szczegóły odjazdu
 

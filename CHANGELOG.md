@@ -15,6 +15,8 @@
 
 #### 🔧 Naprawiono
 
+- **Kafelki odjazdów.** Opóźnienie jest widoczne na obu rozmiarach kafelka bez dodatkowego wiersza pod godziną.
+
 - **GPS autobusów nocnych.** Przypisanie autobusu do kursu jest sprawdzane także przy zamkniętym panelu.
 - **Prognozy odjazdów.** Na tablicy i kafelkach mogą pozostać także kursy opóźnione o ponad 10 minut.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
@@ -44,6 +46,8 @@
 - **Departure overview.** The list, both tiles and trip details now use delays and cancellations from Zbiorkom when Transitous has no forecast.
 
 #### 🔧 Fixed
+
+- **Departure tiles.** Both tile sizes show delays without adding a row below the departure time.
 
 - **Night bus GPS.** Night buses can now be matched to departures even with the dashboard closed.
 - **Departure forecasts.** Trips delayed by more than ten minutes can now stay on the board and tiles.

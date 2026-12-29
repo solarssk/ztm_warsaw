@@ -41,6 +41,6 @@ flowchart LR
   G --> D["Map and distance"]
 ```
 
-The board, both tiles and trip details use Transitous forecasts first. When a bus or tram forecast is missing, a matching delay or cancellation from Zbiorkom can change the departure shown. A link identifies the source. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
+The board, both tiles and trip details use Transitous forecasts first. When a bus or tram forecast is missing, a matching delay or cancellation from Zbiorkom can change the departure shown. The board and trip details link to the source. Neither tile adds a footer. Calendar reminders keep their scheduled times. [How departures work](04-Concepts.md)
 
 [Release plans](07-Roadmap.md), [Contributing](08-Contributing.md), [Source code](https://github.com/solarssk/ztm_warsaw/)

@@ -696,12 +696,9 @@ const styles = `
     }
     ha-card .card-content.tile { padding:0; }
     .board-source { font-size:12px; margin-inline-start:10px; }
-    .tile:has(.board-source) .tile-button { height:calc(var(--tile-row) - 18px); }
-    .tile:has(.board-source) .tile-button.large { height:calc(2 * var(--tile-row) + var(--row-gap,8px) - 18px); padding-block:4px; }
     .fixed:has(+ .board-source) { height:max(48px, calc(var(--ztm-row) * var(--ztm-slots) - 16px)); }
     ha-card .card-content.single-credit { padding-block:0; }
     .card-content .board-source { display:flex; width:fit-content; font-size:11px; min-height:16px; line-height:16px; }
-    .tile .board-source ha-icon { --mdc-icon-size:12px; }
     .tile-button {
       --tile-row:var(--row-height,var(--ha-section-grid-row-height,56px));
       box-sizing:border-box; width:100%; height:calc(var(--tile-row) - 2px);
@@ -1603,7 +1600,7 @@ class ZtmWarsawCard extends HTMLElement {
     if (this.config.tile) {
       this.frame.className = "card-content tile";
       this.content.className = "departures";
-      reconcile(this.frame, [this.content, credit].filter(Boolean));
+      reconcile(this.frame, [this.content]);
       return;
     }
     const single = compact && fixed && limit === 1 && credit;
@@ -1639,7 +1636,7 @@ class ZtmWarsawCard extends HTMLElement {
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
-    const credit = this.previewSource || Array.from(this.views.values()).some(view => view.row?.zbiorkom);
+    const credit = !this.config.tile && (this.previewSource || Array.from(this.views.values()).some(view => view.row?.zbiorkom));
     const label = sourceLabel(this._hass.language);
     if (credit && this.sourceText !== label) {
       this.sourceText = label;
@@ -1964,7 +1961,6 @@ class ZtmWarsawCard extends HTMLElement {
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
-        this.previewSource = Boolean(state.time && next?.zbiorkom);
         emptyTile(state, view, attrs, this.config, large);
       }
       return [button];
