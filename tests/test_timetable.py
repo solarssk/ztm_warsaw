@@ -787,5 +787,5 @@ async def test_invalid_rail_response_and_invalid_signs(monkeypatch):
     assert not search.choices
     rail = dict(PLACE, stopId="pl-Polish-Trains_station", name="Test")
     monkeypatch.setattr(api, "_request", AsyncMock(side_effect=[[PLACE, rail], {}]))
-    with pytest.raises(api.TransitousError, match="Invalid stop search"):
+    with pytest.raises(api.TransitousError, match="Transitous returned malformed stop search results"):
         await search.search(MagicMock(data={}), "Test")

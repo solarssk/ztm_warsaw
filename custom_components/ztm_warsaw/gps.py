@@ -330,6 +330,7 @@ class GPSFeed:
             page = await fetch(self.hass, targets, backup=True, assignments=self._assignments)
         except FeedError as err:
             self._backup_next = now + max(60, err.delay)
+            _LOGGER.debug("Zbiorkom could not fill GPS gaps (%s). Keeping mkuran.pl positions and retrying in at least %.0f s", err, max(60, err.delay))
             return
         found = targets.intersection(v.line for v in page.positions)
         self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
