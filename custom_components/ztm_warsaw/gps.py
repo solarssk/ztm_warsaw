@@ -254,14 +254,7 @@ class GPSFeed:
                 snapshot = await fetch(self.hass, lines)
         except FeedError as err:
             if backup:
-                if self._backup_error is None:
-                    _LOGGER.warning(
-                        "Backup GPS from zbiorkom.live also failed (%s). Neither source returned new positions. "
-                        "Next backup attempt in at least %.0f s. Timetables continue",
-                        err, max(60, err.delay),
-                    )
-                self._backup_error = str(err)
-                self._backup_next = monotonic() + max(60, err.delay)
+                self._backup_failure(err)
             else:
                 self._failure(err)
             return
@@ -276,6 +269,18 @@ class GPSFeed:
             snapshot = await self._fill_lines(snapshot, pending)
         if pending:
             self._accept(snapshot, pending, backup=backup)
+
+    def _backup_failure(self, err: FeedError) -> None:
+        """Warn once per backup outage and respect the provider's retry delay on every failure."""
+        delay = max(60, err.delay)
+        if self._backup_error is None:
+            _LOGGER.warning(
+                "Backup GPS from zbiorkom.live also failed (%s). Neither source returned new positions. "
+                "Next backup attempt in at least %.0f s. Timetables continue",
+                err, delay,
+            )
+        self._backup_error = str(err)
+        self._backup_next = monotonic() + delay
 
     def _wait_for_recovery(self, snapshot: Snapshot, lines: set[str]) -> bool:
         """Keep a working backup through one isolated primary success."""

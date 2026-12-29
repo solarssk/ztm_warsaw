@@ -33,6 +33,8 @@ from .gps import gps_feed
 from .models import ZTMDepartureDataReading, WARSAW, next_warsaw_midnight
 
 
+from .log_errors import safe_traceback
+
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0  # the entities only read what their coordinator fetched: nothing to limit
@@ -188,9 +190,10 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
             self._scheduled_unsub = async_track_point_in_time(self.hass, self._scheduled_update, wake)
             _LOGGER.debug("Scheduled update for %s at %s", self.entity_id, as_local(wake))
         except Exception as err:
-            _LOGGER.error(
+            _LOGGER.exception(
                 "Failed to schedule update for %s at %s (%s). The displayed departure may be stale until the next timetable refresh",
                 self.entity_id, wake.isoformat(), type(err).__name__,
+                exc_info=safe_traceback(err),
             )
 
     def _update_from_coordinator(self) -> None:
@@ -613,8 +616,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ZtmConfigEntry, a
             _LOGGER.info("Successfully set up ZTM sensors for line %s at stop %s/%s", line, stop_id, stop_number)
 
     except Exception as err:
-        _LOGGER.error(
+        _LOGGER.exception(
             "Failed to set up ZTM sensors for entry %s (%s). Some sensors may be missing. Reload the entry and report repeated failures",
             config_entry.entry_id, type(err).__name__,
+            exc_info=safe_traceback(err),
         )
         raise

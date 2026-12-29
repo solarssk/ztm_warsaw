@@ -370,7 +370,8 @@ async def test_outage_and_recovery_only_logged_once(runtime, monkeypatch, caplog
     clock[0] = 180
     await feed.poll()
     assert not feed.failed
-    assert "HTTP 429" in caplog.text and "120 s" in caplog.text
+    assert "HTTP 429" in caplog.text
+    assert "120 s" in caplog.text
     assert caplog.text.count("Backup GPS from zbiorkom.live also failed (HTTP 503)") == 1
     assert "180 s" in caplog.text
     assert caplog.text.count("GPS unavailable") == caplog.text.count("GPS recovered") == 1

@@ -28,8 +28,11 @@ def test_sensor_logs_scheduler_and_bad_following_departure_without_losing_first(
     entity._update_departure_info([first, bad], now)
     assert entity.native_value == first.moment
     assert "Failed to process departure Next 1" in caplog.text
-    assert "RuntimeError" in caplog.text and "ValueError" in caplog.text
-    assert "bad time" not in caplog.text and "scheduler" not in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert "ValueError" in caplog.text
+    assert "bad time" not in caplog.text
+    assert "scheduler" not in caplog.text
+    assert "_schedule_wakeup" in caplog.text
 
 
 def test_diagnostic_sensor_without_coordinator_has_no_value():
