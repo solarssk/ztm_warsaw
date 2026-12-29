@@ -118,6 +118,29 @@ def _area(row: dict[str, Any], level: int) -> str:
     return ""
 
 
+def _name_matches(name: str, query: str) -> bool:
+    """Match a name fragment, also when the passenger includes a pole number."""
+    name, query = (" ".join(value.casefold().split()) for value in (name, query))
+    if query in name:
+        return True
+    match = re.fullmatch(r"(.+) [a-z]?\d{1,2}", query, re.ASCII)
+    return bool(match and match[1] in name)
+
+
+def _needs_city_map(rows: list[dict[str, Any]], query: str) -> bool:
+    """Geocoding can collapse identical names across transport networks."""
+    matches = [
+        row for row in rows
+        if row.get("type") == "STOP" and isinstance(row.get("name"), str)
+        and _name_matches(row["name"], query)
+    ]
+    return not any(_city_group(row) or _candidate(row) for row in matches) or any(
+        "_" in str(row.get("id"))
+        and not str(row.get("id")).startswith(("pl-Warszawa_", WKD_PREFIX, "pl-Polish-Trains_"))
+        for row in matches
+    )
+
+
 class Picker:
     """Offer only lines with scheduled departures at the exact selected place."""
 
@@ -144,9 +167,27 @@ class Picker:
                     if place:
                         self._group([_sign(place)], signs=True)
                     return
-                self._group(await api.async_search(hass, query))
+                rows = await api.async_search(hass, query)
+                self._group(rows)
+                if _needs_city_map(rows, query):
+                    self._supplement(await api.async_city_stops(hass), query)
         if len(self.groups) == 1 and not self.choices:
             await self.expand(hass, next(iter(self.groups)))
+
+    def _supplement(self, rows: list[dict[str, Any]], query: str) -> None:
+        """Prefer genuine WTP groups from the map, never a foreign operator's stop ID."""
+        city: dict[str, tuple[str, float, float]] = {}
+        for row in rows:
+            stop = _candidate(_sign(row))
+            if stop is None or stop.prefix != "pl-Warszawa_" or not _name_matches(stop.name, query):
+                continue
+            ident = str(row.get("stopId")).split(":", 1)[0]
+            group = _city_group({"id": ident, "type": "STOP", "name": stop.name, "lat": stop.lat, "lon": stop.lon})
+            if group:
+                city.setdefault(f"{stop.name} ({group[0][-4:]})", group)
+        # A map hit is more relevant than the similar names returned by the geocoder.
+        prefixes = {group[0] for group in city.values()}
+        self.groups = {**city, **{label: group for label, group in self.groups.items() if group[0] not in prefixes}}
 
     async def expand(self, hass: HomeAssistant, label: str) -> None:
         """Fetch signs only for the chosen group, not for each autocomplete hit."""

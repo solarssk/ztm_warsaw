@@ -4,10 +4,13 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-29
+
 ### Polski
 
 #### 🔧 Naprawiono
 
+- **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
 - **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
 - **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
 - **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
@@ -24,6 +27,7 @@
 
 #### 🔧 Fixed
 
+- **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
 - **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.
 - **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.
 - **Departure details.** When GPS is unavailable, the card no longer shows the time at the first stop alongside the departure time at your stop.

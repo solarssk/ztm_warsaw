@@ -311,7 +311,9 @@ async def test_cooldown_shared_with_setup_and_other_stops(monkeypatch, source):
     fetch.side_effect = None
     fetch.return_value = []
     await calls["lookup"]()
-    assert fetch.await_count == 2
+    # An empty geocoder response now also checks the regional WTP map.
+    assert fetch.await_count == 3
+    assert fetch.await_args_list[-1].args[2] == {"min": "51.85,20.35", "max": "52.65,21.65", "grouped": "false"}
 
 
 async def test_parallel_setup_rechecks_limit_after_waiting(monkeypatch):

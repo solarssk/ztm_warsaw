@@ -720,3 +720,66 @@ def test_changed_city_operator_is_not_a_confirmed_empty_timetable():
     assert timetable.readings(page, "N01", "id:old") == []
     page = parse_board({"stopTimes": [cancelled, running]}, "pl-Warszawa_01")
     assert timetable.readings(page, "N00", "id:old") == []
+
+
+@pytest.mark.parametrize(("name", "group", "query"), [
+    ("Stare Babice Rynek", "6115", "Stare Babice Rynek 01"),
+    ("Stare Babice Wołodyjowskiego", "6147", "WOŁODYJOWSKIEGO"),
+    ("Stare Babice Wołodyjowskiego", "6147", "  Wołodyjowskiego   01  "),
+])
+async def test_geocoder_collision_recovers_warsaw_poles(monkeypatch, name, group, query):
+    """The geocoder can hide WTP behind a local operator, even if it returns other WTP hits."""
+    hass = MagicMock(data={})
+    search = picker.Picker()
+    foreign = dict(HINT, id="pl-Grodziskie-Przewozy-Autobusowe_123", name=name)
+    unrelated = dict(HINT, id="pl-Warszawa_620001", name="Stare Babice Thomme")
+    first = dict(PLACE, stopId=f"pl-Warszawa_{group}01", name=name, stopCode="01")
+    second = dict(first, stopId=f"pl-Warszawa_{group}02", stopCode="02")
+    wrong = dict(first, stopId="pl-Grodziskie-Przewozy-Autobusowe_123")
+    catalog = [wrong, first, second, first, dict(first, lat=0), dict(first, stopId="pl-Warszawa_invalid"),
+               dict(first, stopId="pl-Warszawska-Kolej-Dojazdowa_test")]
+    fetch = AsyncMock(side_effect=[[foreign, unrelated, foreign], catalog, [first, second, wrong], [first, wrong]])
+    monkeypatch.setattr(api, "_request", fetch)
+    monkeypatch.setattr(picker, "schedule", AsyncMock(return_value=api.BoardPage((
+        api.Departure(first["stopId"], "trip", "714", "Test", NOW, None, False),
+    ), None)))
+    await search.search(hass, query)
+    assert list(search.groups) == [f"{name} ({group})", "Stare Babice Thomme (6200)"]
+    assert fetch.await_args_list[1].args[2] == {"min": "51.85,20.35", "max": "52.65,21.65", "grouped": "false"}
+    await search.expand(hass, f"{name} ({group})")
+    assert set(search.choices) == {f"{name} 01", f"{name} 02"}
+    await search.select(hass, f"{name} 01")
+    assert search.stop == board.Stop(first["lat"], first["lon"], name, "01", False)
+    assert search.lines == {"714": "714 → Test"}
+
+
+async def test_city_map_recovers_missing_geocode_and_keeps_distinct_groups(monkeypatch):
+    """A missing autocomplete result does not imply a missing numbered WTP pole."""
+    search = picker.Picker()
+    hass = MagicMock(data={})
+    sign = dict(PLACE, name="Test", stopCode="01", stopId="pl-Warszawa_114601:1")
+    other = dict(sign, stopId="pl-Warszawa_224601", lat=52.4)
+    unrelated = dict(sign, name="Other", stopId="pl-Warszawa_334601")
+    metro = dict(sign, name="Test", stopCode="C20", stopId="pl-Warszawa_1146M:P1")
+    fetch = AsyncMock(side_effect=[[], [sign, other, unrelated, metro], [sign, metro]])
+    monkeypatch.setattr(api, "_request", fetch)
+    await search.search(hass, "Test")
+    assert set(search.groups) == {"Test (1146)", "Test (2246)"}
+    await search.expand(hass, "Test (1146)")
+    assert set(search.choices) == {"Test 01", "Test C20"}
+
+
+async def test_city_map_deduplicates_an_existing_group_and_reports_errors(monkeypatch):
+    hass = MagicMock(data={})
+    search = picker.Picker()
+    hint = dict(HINT, id="pl-Warszawa_114601", name="Test 01")
+    foreign = dict(hint, id="pl-Other_01")
+    sign = dict(PLACE, name="Test", stopCode="01", stopId=hint["id"])
+    fetch = AsyncMock(side_effect=[[hint, foreign], [sign], [sign], [], [], [], {"bad": True}])
+    monkeypatch.setattr(api, "_request", fetch)
+    await search.search(hass, "Test 01")
+    assert list(search.choices) == ["Test 01"]
+    await search.search(hass, "Unknown")
+    assert not search.groups and not search.choices
+    with pytest.raises(api.TransitousError, match="Invalid stop list"):
+        await search.search(hass, "Unknown")
