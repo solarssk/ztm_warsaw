@@ -119,7 +119,7 @@ class TransitousSteps:
         try:
             label = user_input[CONF_STOP]
             if label in self._selection.groups:
-                await self._selection.expand(flow.hass, label)
+                self._selection.expand(label)
                 if not self._selection.choices:
                     return self._search_form("no_stop_found")
                 return self._boarding_form()

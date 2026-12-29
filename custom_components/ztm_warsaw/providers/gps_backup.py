@@ -144,8 +144,16 @@ def _resolve(
     return line, current, report.stamp if current or upcoming else None, upcoming
 
 
+def _day_service(city: set[tuple[str, str]], reports: Reports) -> bool:
+    """Require two different daytime bus routes in both feeds and no night service in either."""
+    listed = {(r.line, r.number) for r in reports.values() if r}
+    if any(line.startswith("N") for line, _ in city | listed):
+        return False
+    return len({line for line, _ in city & listed if re.fullmatch(r"[0-9]{3}", line)}) >= 2
+
+
 def _inventory(
-    snapshot: Snapshot, reports: Reports, lines: set[str],
+    snapshot: Snapshot, reports: Reports, lines: set[str], city: set[tuple[str, str]], idle: set[str],
 ) -> tuple[frozenset[str], frozenset[tuple[str, str]]]:
     """Require every GPS pin in the duty list and protect buses between trips as well."""
     if None in reports.values():
@@ -156,6 +164,8 @@ def _inventory(
     for key, count in (observed | listed).items():
         if count != 1 or key not in listed:
             verified.discard(key[0])
+    if idle and _day_service(city, reports):
+        verified.update(lines & idle)
     return frozenset(verified), frozenset(listed)
 
 
@@ -174,10 +184,16 @@ def parse_backup(
     timestamp, entities = _envelope(data, now, COMBINED_LIMIT, 32000)
     positions, updates = _split(entities, reports, runs)
 
+    idle = runs.idle_nights(now) & lines
+    city: set[tuple[str, str]] = set()
+
     def resolve(trip: Fields, vehicle: Fields, stamp: int) -> Match:
         """Resolve only against the two reports of this poll."""
-        return _resolve(trip, vehicle, stamp, reports, runs, updates)
+        match = _resolve(trip, vehicle, stamp, reports, runs, updates)
+        if idle:
+            city.add((match[0], _text(vehicle, 2)))
+        return match
 
     snapshot = parse_positions(timestamp, positions, lines, now, resolve, SOURCE)
-    verified, members = _inventory(snapshot, reports, lines)
+    verified, members = _inventory(snapshot, reports, lines, city, idle)
     return replace(snapshot, assignment_error=problem, verified_lines=verified, reported_members=members)

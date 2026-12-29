@@ -159,8 +159,8 @@ async function live({size}) {
   card.pages.set(sensor, before);
   card.render();
   await settle();
-  check(!card.frame.querySelector(".provider-link,footer,.late,.early,.on-time"),
-    "A detail-only update was shown on the dashboard");
+  check(card.frame.querySelector(".overview-source")?.offsetWidth && card.frame.querySelector(".on-time")?.offsetWidth,
+    "Missing live forecast or source on the dashboard");
 }
 
 async function expire() {
@@ -170,8 +170,8 @@ async function expire() {
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(card.frame.querySelector(".gps")?.offsetWidth && !card.frame.querySelector(".provider-link,footer"),
-    "Switching GPS feeds hid the pin or added a dashboard credit");
+  check(card.frame.querySelector(".gps")?.offsetWidth && card.frame.querySelector(".overview-source")?.offsetWidth,
+    "Switching GPS feeds hid the pin or the forecast credit");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
   const source = card.dialog.querySelector(".provider-link");

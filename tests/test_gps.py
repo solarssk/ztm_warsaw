@@ -783,6 +783,64 @@ def test_vehicle_between_trips_protects_only_its_own_registration(runtime):
     cleanup.assert_called_once_with({"vehicle_151_TEST", "vehicle_151_PAUSED"})
 
 
+def _day_fleet(stamp, *, extra=b"", reports=()):
+    """Two independent routes identify an operating daytime network outside the user's lines."""
+    raw = _header(stamp) + _assignment(stamp=stamp)
+    raw += _assignment(stamp=stamp, line=b"152", vehicle=b"3:SECOND", number=b"SECOND")
+    duties = _fleet(_report(stamp=stamp), _report("SECOND", stamp=stamp, routeName="152"), *reports)
+    return raw + extra, duties
+
+
+def test_retire_restored_night_pins_after_two_verified_daytime_polls(runtime):
+    hass, feed, clock = runtime
+    cleanup = MagicMock()
+    layer = geo_location.LineVehicles(hass, "N64", feed, MagicMock(), reconcile=cleanup)
+    for elapsed in (0, 0, 30, 60, 90):
+        clock[0] = elapsed
+        stamp = STAMP + elapsed
+        raw, duties = _day_fleet(stamp)
+        if elapsed == 30:
+            duties = None
+        snapshot = parse_backup(raw, duties, {"N64"}, stamp, {(NIGHT, "Centre")})
+        assert not snapshot.positions
+        feed._accept(snapshot, {"N64"}, backup=True)
+        layer._update()
+        if elapsed < 90:
+            cleanup.assert_not_called()
+    cleanup.assert_called_once_with(set())
+
+
+def test_quiet_night_cleanup_requires_agreement_across_the_city():
+    night = _assignment(stamp=STAMP, line=b"n02", number=b"N", vehicle=b"3:N")
+    for raw, duties in [
+        _day_fleet(STAMP, extra=night),
+        _day_fleet(STAMP, reports=[_report("N", routeName="N02")]),
+        _day_fleet(STAMP, reports=[_report("PAUSED", routeName="N64")]),
+        _day_fleet(STAMP, reports=[_report("SECOND")]),
+        (_header() + _assignment(), _fleet(_report(), _report("OTHER", routeName="152"))),
+        (_day_fleet(STAMP)[0], _fleet(_report())),
+    ]:
+        page = parse_backup(raw, duties, {"N64"}, STAMP, {(NIGHT, "Centre")})
+        assert "N64" not in page.verified_lines
+
+
+def test_daytime_housekeeping_requires_a_known_gap_in_night_service():
+    raw, duties = _day_fleet(STAMP)
+    future = NIGHT.replace("20261223", "20261224").replace("2026-12-23", "2026-12-24")
+    near = NIGHT.replace("23:55", "12:55").replace("2355", "1255")
+    early = NIGHT.replace("23:55", "04:55").replace("2355", "0455")
+    for schedule in (set(), {(TRIP, "Other")}, {(future, "Centre")}, {(NIGHT, "Centre"), (near, "Centre")}):
+        page = parse_backup(raw, duties, {"N64"}, STAMP, schedule)
+        assert not page.verified_lines
+    schedule = {(NIGHT, "Centre"), (early, "Centre")}
+    page = parse_backup(raw, duties, {"N64", "176", "N02"}, STAMP, schedule)
+    assert page.verified_lines == {"N64"}
+    for hour in (7, 17, 22):
+        stamp = int(NOW.replace(hour=hour).timestamp())
+        raw, duties = _day_fleet(stamp)
+        assert not parse_backup(raw, duties, {"N64"}, stamp, schedule).verified_lines
+
+
 def test_cleanup_needs_two_agreeing_backup_inventories(runtime):
     hass, feed, clock = runtime
     cleanup = MagicMock()
@@ -1107,3 +1165,90 @@ async def test_portal_failure_does_not_replace_provider_errors_or_block_recovery
     assert feed.find("151", TRIP).number == "TEST"
     assert not feed.outage("151")
     assert feed.city_notice.status == "not_checked"
+
+
+async def test_partial_gap_is_confirmed_per_line_and_recovery_must_persist(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    feed._wants[lambda: "151"] = MagicMock()
+    feed._wants[lambda: "N64"] = MagicMock()
+    main = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = main.positions
+    night = replace(bus, line="N64", number="NIGHT", trip_id=NIGHT)
+    backup = replace(night, number="BACKUP")
+    probes = []
+    route = MagicMock(line="N64")
+    route.known.return_value = [ZTMDepartureDataReading(dt=NOW + timedelta(minutes=5))]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": route})]
+
+    async def download(_hass, lines, *, backup=False, **kwargs):
+        """Simulate a repeating snapshot, an intermittent recovery and a stable one."""
+        now = gps.dt_util.utcnow()
+        elapsed = clock[0]
+        vehicles = [bus]
+        if backup:
+            probes.append((elapsed, lines.copy()))
+            vehicles = [replace(night, number="BACKUP")]
+        elif elapsed in (90, 150, 180):
+            vehicles.append(night)
+        return replace(main, timestamp=STAMP + (0 if elapsed == 30 else elapsed),
+                       positions=tuple(replace(v, moment=now) for v in vehicles))
+
+    monkeypatch.setattr(gps, "fetch", download)
+    for elapsed in range(0, 181, 30):
+        clock[0] = elapsed
+        await feed.poll()
+        assert feed.find("151", TRIP).number == bus.number
+        assert feed.has_polled("151")
+        if elapsed < 60:
+            assert not feed.vehicles_of("N64")
+        elif elapsed < 180:
+            assert feed.diagnostics("n64")["provider"] == "zbiorkom.live"
+            assert feed.find("N64", NIGHT).number == backup.number
+            assert not feed.has_polled("N64")
+    assert feed.find("N64", NIGHT).number == night.number
+    assert feed.diagnostics("N64")["provider"] == "mkuran.pl"
+    assert probes == [(i, {"N64"}) for i in (60, 90, 120, 150)]
+
+
+async def test_quiet_line_probe_respects_retry_and_unload(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    main = wire.parse(_header() + _event(), {"151"}, STAMP)
+    clock[0] = 1
+    feed._next = 2
+    remove = feed.subscribe(lambda: "N64", MagicMock())
+    route = MagicMock(line="N64")
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": route})]
+    route.known.return_value = [ZTMDepartureDataReading(dt=NOW + timedelta(hours=5))]
+    assert not feed._expected({"N64"})
+    route.known.return_value = [ZTMDepartureDataReading(dt=NOW)]
+    failed = gps.FeedError("HTTP 429", 120)
+    fetch = AsyncMock(side_effect=[main, replace(main, timestamp=STAMP + 32), failed,
+                                   replace(main, timestamp=STAMP + 62)])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    for elapsed in (2, 32, 62):
+        clock[0] = elapsed
+        await feed.poll()
+    assert fetch.await_count == 4
+    assert not feed.failed
+    assert feed._backup_next == 152
+    remove()
+    assert not feed._gaps
+
+
+async def test_primary_recovery_needs_two_fresh_updates_while_backup_works(runtime, monkeypatch):
+    _, feed, clock = runtime
+    feed._wants[lambda: "151"] = MagicMock()
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    first = replace(page, timestamp=STAMP + 30)
+    second = replace(page, timestamp=STAMP + 60)
+    fetch = AsyncMock(side_effect=[gps.FeedError("timeout"), page, first, first, second])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    await feed.poll()
+    clock[0] = 30
+    await feed.poll()
+    assert feed.backup_active("151")
+    assert feed.find("151", TRIP)
+    clock[0] = 60
+    await feed.poll()
+    assert not feed.backup_active("151")
+    assert feed.find("151", TRIP)

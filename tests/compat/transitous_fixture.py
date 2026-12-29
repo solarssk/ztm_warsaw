@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from tests.compat.gps_fixture import TRIP, _assignment, _event, _fleet, _header, _report
 
-PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_example"}
+PLACE = {"name": "Test 01", "lat": 52.23, "lon": 21.01, "stopId": "pl-Warszawa_123401"}
 
 
 async def respond(_hass, url, params):
@@ -110,8 +110,14 @@ async def _exercise_outage(hass, entry, entity_id, pin_id, feed):
     assert card._pin(hass, connection, trip) == {}
     assert hass.states.get(entity_id + "_vehicle_distance").state == "unknown"
     assert not feed.has_polled("151")
-    with patch.object(gps, "monotonic", return_value=feed._next + 1):
-        await feed.poll()
+    first = _header(stamp + 1) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp)
+    second = _header(stamp + 2) + _event(number=b"TEST01", lat=PLACE["lat"] + 0.001, stamp=stamp + 1)
+    with patch.object(gps, "_download", side_effect=[first, newer, second]):
+        with patch.object(gps, "monotonic", return_value=max(feed._next, feed._backup_next) + 1):
+            await feed.poll()
+        assert feed.backup_active("151")
+        with patch.object(gps, "monotonic", return_value=feed._next + 1):
+            await feed.poll()
     await hass.async_block_till_done()
     assert "Trip match" not in hass.states.get(pin_id).attributes
     assert "mkuran.pl" in hass.states.get(pin_id).attributes["attribution"]

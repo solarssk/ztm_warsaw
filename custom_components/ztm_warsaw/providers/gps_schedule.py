@@ -90,6 +90,28 @@ class BackupRuns:
             if scheduled_run[:2] in self._groups:
                 self._groups[scheduled_run[:2]].append(scheduled_run)
 
+    def idle_nights(self, now: float) -> set[str]:
+        """Only consider daytime housekeeping for night routes with a known later run."""
+        local = datetime.fromtimestamp(now, _WARSAW)
+        if not 9 <= local.hour < 18:
+            return set()
+        # Leave a three-hour margin on both sides of any scheduled start, including
+        # service clocks beyond midnight. A missing timetable cannot confirm a break.
+        later: set[str] = set()
+        near: set[str] = set()
+        for line, day, start, _ in self.exact:
+            if not re.fullmatch(r"N[0-9]{2}", line):
+                continue
+            minute = _boarding_minute(day, local)
+            if minute is None:
+                continue
+            gap = _minutes(start) - minute
+            if abs(gap) <= 180:
+                near.add(line)
+            elif gap > 0:
+                later.add(line)
+        return later - near
+
     def get(self, run: Run) -> Entry | None:
         """Keep exact and ambiguous keys authoritative. Never repair two conflicting fields."""
         if run in self.exact:

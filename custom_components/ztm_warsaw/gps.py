@@ -23,7 +23,7 @@ from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS,
 from .providers.gps_schedule import Schedule, parse_primary
 from .gps_notice import CityNotice
 from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed
-from .providers.vehicles import POLL_EVERY, Vehicle, Wanted
+from .providers.vehicles import POLL_EVERY, WANTED_WITHIN, Vehicle, Wanted
 
 _LOGGER = logging.getLogger(__name__)
 URL = "https://mkuran.pl/gtfs/warsaw/vehicles.pb"
@@ -139,6 +139,10 @@ class GPSFeed:
         self._backup_next = 0.0
         self._assignments = _DutyReports()
         self.city_notice = CityNotice()
+        self._gaps: dict[str, int] = {}
+        self._returning: dict[str, int] = {}
+        self._local: dict[str, Snapshot] = {}
+        self._recovery: int | None = None
         self._backup = False
         self._backup_error: str | None = None
         self._polled: set[str] = set()
@@ -173,6 +177,9 @@ class GPSFeed:
             self._wants.pop(wanted, None)
             active = self._active_lines()
             self._polled.intersection_update(active)
+            for history in (self._gaps, self._returning, self._local):
+                for route in history.keys() - active:
+                    del history[route]
             self._members = {pair for pair in self._members if pair[0] in active}
             if self._pending_lines is not None:
                 self._pending_lines.intersection_update(active)
@@ -250,11 +257,78 @@ class GPSFeed:
                 self._failure(err)
             return
         pending.intersection_update(self._active_lines())
+        if backup:
+            self._gaps.clear()
+            self._returning.clear()
+            self._local.clear()
+        elif pending:
+            if self._wait_for_recovery(snapshot, pending):
+                return
+            snapshot = await self._fill_lines(snapshot, pending)
         if pending:
             self._accept(snapshot, pending, backup=backup)
 
+    def _wait_for_recovery(self, snapshot: Snapshot, lines: set[str]) -> bool:
+        """Keep a working backup through one isolated primary success."""
+        if self._backup and not self._backup_error and any(self._fresh(line) for line in lines):
+            if self._recovery is None or snapshot.timestamp <= self._recovery:
+                self._recovery = snapshot.timestamp
+                return True
+        self._recovery = None
+        return False
+
+    def _expected(self, candidates: set[str]) -> set[str]:
+        """Do not poll a second provider for lines outside their service hours."""
+        now = dt_util.utcnow()
+        return {
+            route.line.upper()
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            for unit in runtimes(entry).values()
+            if (route := unit["coordinator"]).line.upper() in candidates and route.is_usable(now)
+            and any(d.dt and abs(d.dt - now) <= WANTED_WITHIN for d in route.known())
+        }
+
+    def _missing(self, primary: Snapshot, lines: set[str]) -> set[str]:
+        """Require distinct snapshots for a local gap and for a stable return."""
+        present = {v.line for v in primary.positions}
+        missing = self._expected(lines - present) if lines - present else set()
+        targets = {line for line in missing if self._gaps.get(line, primary.timestamp) < primary.timestamp}
+        self._gaps = {line: self._gaps.get(line, primary.timestamp) for line in missing}
+        recovering = present.intersection(self._local)
+        self._returning = {line: primary.timestamp for line in recovering
+                           if self._returning.get(line, primary.timestamp) >= primary.timestamp}
+        return targets | set(self._returning) | missing.intersection(self._local)
+
+    async def _fill_lines(self, primary: Snapshot, lines: set[str]) -> Snapshot:
+        """Supplement only missing lines, without downgrading a healthy primary feed."""
+        targets = self._missing(primary, lines)
+        if targets and monotonic() >= self._backup_next:
+            await self._probe(targets)
+        lines.intersection_update(self._active_lines())
+        now = dt_util.utcnow().timestamp()
+        self._local = {line: page for line, page in self._local.items()
+                       if line in targets and line in lines and 0 <= now - page.timestamp < MAX_AGE_SECONDS}
+        main = tuple(v for v in primary.positions if v.line not in self._local)
+        used = {v.number for v in main}
+        extra = tuple(v for line, page in self._local.items() for v in page.positions
+                      if v.line == line and v.number not in used)
+        return replace(primary, positions=main + extra)
+
+    async def _probe(self, targets: set[str]) -> None:
+        """Share one backup request and respect backoff even during partial outages."""
+        now = monotonic()
+        try:
+            page = await fetch(self.hass, targets, backup=True, assignments=self._assignments)
+        except FeedError as err:
+            self._backup_next = now + max(60, err.delay)
+            return
+        found = targets.intersection(v.line for v in page.positions)
+        self._backup_next = now + (POLL_EVERY.total_seconds() - 0.5 if found else 60)
+        self._local = dict.fromkeys(found, page)
+
     def _failure(self, err: FeedError) -> None:
         """Log one outage, not a warning per line or poll. Never log locations or credentials."""
+        self._recovery = None
         self._failures += 1
         self._reason = str(err)
         ceiling = 60 if isinstance(err, ExpiredSnapshot) else 600
@@ -284,15 +358,14 @@ class GPSFeed:
         _LOGGER.debug("GPS received %d positions, %d usable, %d on requested lines",
                       self._received, self._usable, len(self._positions))
 
-    @property
-    def backup_active(self) -> bool:
+    def backup_active(self, line: str) -> bool:
         """Separate primary and backup inventories across provider switches."""
-        return self._backup
+        return self._backup or line.upper() in self._local
 
     def has_polled(self, line: str) -> bool:
         """Only reconcile old map registrations after a successful snapshot."""
         return (
-            not self.failed and self._last is not None
+            line.upper() not in self._local and not self.failed and self._last is not None
             and 0 <= dt_util.utcnow().timestamp() - self._last < MAX_AGE_SECONDS
             and line.upper() in self._polled
         )
@@ -325,8 +398,10 @@ class GPSFeed:
 
     def diagnostics(self, line: str) -> dict[str, Any]:
         """Return aggregate health only. No raw trips, vehicle positions or network payloads."""
+        local = self._local.get(line.upper())
         return {
-            "provider": "zbiorkom.live" if self._backup else "mkuran.pl", "last_feed_timestamp": self._last,
+            "provider": "zbiorkom.live" if self.backup_active(line) else "mkuran.pl",
+            "last_feed_timestamp": local.timestamp if local else self._last,
             "city_notice": self.city_notice.status, "city_checked_at": self.city_notice.checked_at,
             "backup_error": self._backup_error, "primary_error": self._reason,
             "assignment_error": self._assignments.error if self._reason else None,
@@ -334,7 +409,7 @@ class GPSFeed:
                 any(self.find(line, key) for key in (v.trip_id, *v.upcoming_trips) if key)
                 for v in self.vehicles_of(line)
             ),
-            "received": self._received, "usable": self._usable,
+            "received": local.received if local else self._received, "usable": local.usable if local else self._usable,
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
             "last_error": self._reason, "retry_in_seconds": max(0, round(self._next - monotonic())) if self._reason else 0,
         }

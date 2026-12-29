@@ -45,7 +45,7 @@ Si Transitous no ofrece una previsión para un autobús o tranvía, la tarjeta e
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
 
-El panel y las tarjetas de ambos tamaños muestran las horas de salida y la puntualidad según Transitous. Abre los detalles de una salida para ver si Zbiorkom aporta una previsión, un aviso de cancelación o una posición GPS de respaldo. Junto a esos datos aparece un enlace a la fuente.
+El panel, las dos tarjetas y los detalles usan la misma previsión. Transitous tiene prioridad. Zbiorkom aporta previsiones de autobús y tranvía cuando faltan, con un enlace junto a los datos.
 
 ## 🕘 Detalles de la salida
 

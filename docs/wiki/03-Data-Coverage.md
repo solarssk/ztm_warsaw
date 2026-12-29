@@ -10,7 +10,7 @@ ZTM Warsaw is designed for Warsaw public transport and the surrounding metropoli
 
 | Network | Transport | Timetable connector | Predictions | GPS connector |
 | --- | --- | --- | --- | --- |
-| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous on the board and tiles. Additional Zbiorkom forecasts in bus and tram details | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
+| Warszawski Transport Publiczny (WTP) | Buses, trams, metro | [Transitous](https://transitous.org/), Warsaw feed | Transitous first, then matched Zbiorkom forecasts for buses and trams | [mkuran.pl](https://mkuran.pl/gtfs/) with [Zbiorkom](https://zbiorkom.live/) as backup, Warsaw buses and trams only |
 | Szybka Kolej Miejska (SKM Warszawa) | Suburban rail | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Koleje Mazowieckie (KM) | Regional rail, including R and RE services | Transitous, Polish railway feed | When published | No confirmed coverage |
 | Warszawska Kolej Dojazdowa (WKD) | Regional rail | Transitous, dedicated WKD feed | When published | No confirmed coverage |
@@ -23,11 +23,11 @@ Choose the WTP stop for city services or the dedicated WKD station for WKD train
 
 ```mermaid
 flowchart TD
-  A["Public stop name"] --> B["Transitous geocode: Warsaw-area bounding box"]
+  A["Public stop name"] --> B["Local Transitous map catalog"]
   B --> C["Allowlisted Warsaw, Polish railway and WKD feed IDs"]
   C --> D["Verify coordinates, exact name and boarding pole"]
   D --> E["Require a unique provider stop or station parent"]
-  E --> F["Check county and operator for mainline trains"]
+  E --> F["Validate mainline operator and county via Transitous"]
   F --> G["List lines and destinations"]
 ```
 
@@ -37,9 +37,9 @@ Street poles are distinguished by number (`01`, `52`, or an alphanumeric metro i
 
 ## Which time does the card show?
 
-The board, both tiles and the calendar use Transitous times. With predictions on, only Transitous estimates and cancellations affect the overview, including the countdown, the order of trips and the walking time filter. A scheduled time alone gives no information about punctuality.
+The board, both tiles and trip details use the same departure time. Transitous estimates and cancellations take priority. Sensors and calendars keep their scheduled times.
 
-Open a Warsaw bus or tram departure to see any extra forecast or cancellation from the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs). This works with GPS off. For example, a tile can show 14:37 while the details show an expected departure at 14:41. A trip delayed only according to Zbiorkom drops off the overview at its scheduled time.
+For buses and trams, a matching forecast or cancellation from the [Zbiorkom stop board](https://api.zbiorkom.live/api6-open/docs) fills a gap before sorting and filtering, even with GPS off. A 14:37 bus expected at 14:41 stays visible after 14:37 while the forecast remains current and the walking filter allows it.
 
 The public stop name and number must match at a single location within 35 metres. A forecast needs one departure with the same line, destination, mode and scheduled instant on both boards. The duty must agree when supplied. If a match is ambiguous, the service fails or the provider reports only a scheduled time, the timetable remains available without a green dot. A green dot means the reported time differs from the schedule by less than a minute. Only the displayed time is rounded. An open dialog follows the exact departure time and can wait up to one minute for a fresh reading if a delay grows.
 
@@ -50,13 +50,14 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 - A green dot is a punctuality forecast, not proof of GPS or accessibility.
 - A wheelchair symbol confirms access for that departure only. The timetable supplies the initial status. For a live, readable vehicle on that exact trip, an explicit GTFS-RT accessibility value takes precedence. An unknown or negative override hides the icon. An omitted value leaves the timetable status unchanged. Cancelled trips never show the icon. Check with the operator if you need assistance boarding.
 - Vehicle positions come from [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/) via mkuran.pl or Zbiorkom. Vehicle pins include the UTC feed timestamp in their attribution. The distance sensor includes it only when a fresh vehicle position matches the departure.
-- With GPS enabled, one shared request fetches vehicle positions from mkuran.pl. A unique dated trip ID links a vehicle to a departure. When the request fails or the data expires, the integration requests Warsaw vehicle positions with trip updates and current duty information from Zbiorkom. It switches the entire fleet back on the next successful primary update.
+- With GPS enabled, one shared request fetches vehicle positions from mkuran.pl. A unique dated trip ID links a vehicle to a departure. When the request fails or the data expires, the integration requests Warsaw vehicle positions with trip updates and current duty information from Zbiorkom. If one line is absent from two distinct primary snapshots near a departure, a shared backup request can supply just that line. Two distinct primary readings with positions on that line restore it while the backup is available. A missing individual vehicle never triggers a fleet change.
 - The backup reports identify the same bus or tram by mode, fleet number and line. The service day, start time, duty and destination must identify one trip in the loaded timetable. This works even on the last trip or when vehicles start in opposite directions at the same time. A time such as 24:45 belongs to the previous service day.
 - Some night bus runs start at the depot in one timetable and at the first passenger stop in the other. When the exact match fails, the backup can use a recent board from the same verified stop. Both boards must agree on one scheduled departure, line and destination. The vehicle duty must match the second board. Only one of the original start time and duty may differ, with a maximum start difference of 20 minutes. Both starts must precede or coincide with boarding. Conflicting matches are rejected. This extra check uses the card’s existing one-minute cache, so it requires a recent prediction lookup and can take another GPS poll. It never turns a timetable into a live forecast.
 - Before departure, a pin can show the assigned vehicle finishing an earlier trip on the same line. The later assignment must explicitly identify the same vehicle and GPS timestamp, with a matching service day, start time and duty. The earlier destination can differ. The optional `Upcoming trip IDs` attribute lists confirmed later trips separately from the current `Trip ID`. A withdrawn assignment disappears on the next update.
 - If the reports differ by more than 30 seconds, the current destination differs for that trip or the trip is ambiguous, a fresh position can still appear on the line map. The trip and distance stay unconfirmed. Position and duty evidence expire after 90 seconds.
 - The board and both tile sizes show a pin when a position less than 90 seconds old matches that trip and line, regardless of the feed. A vehicle on the same line alone is insufficient. Trip details label backup matches and keep the timetable’s accessibility information. The map pin carries `Trip match: schedule` while the match is valid. Reading a position on the departure card requires permission to read the map entity.
-- During backup operation, cleanup of old map entries requires two distinct snapshots. Each time, the line must have at least one GPS position and the duty report must include every vehicle with a position. A vehicle listed in either report keeps its registration. User customizations are preserved.
+- During backup operation, cleanup of old map entries requires two distinct verified snapshots. A vehicle seen in either snapshot keeps its registration. An active line needs at least one GPS position and a duty report covering every vehicle with a position. User customizations are preserved.
+- After night service ends, an unused night bus entry can also be removed between 09:00 and 18:00 Warsaw time. Both feeds must show no night buses across the city and agree on vehicles on at least two daytime bus lines. The timetable must include a later run and show no starts within three hours of the check. A partial backup for a single missing line cannot trigger this cleanup.
 
 ## Security and privacy
 

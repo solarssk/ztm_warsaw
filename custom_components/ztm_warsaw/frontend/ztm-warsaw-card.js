@@ -398,7 +398,7 @@ function predictedRows(entity, attrs, page, options, now) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
   for (const raw of page.rows) {
-    const row = predictionRow(entity, attrs, raw);
+    const row = effectiveDeparture(predictionRow(entity, attrs, raw));
     if (!Number.isFinite(row.at) || !Number.isFinite(row.planned)) continue;
     if (row.at < now) {
       if (walk || !waitingForReading(row, page, now)) continue;
@@ -691,6 +691,11 @@ const styles = `
       .map-slot[data-loading]::before { animation:none; }
       .map-slot > * { transition:none; }
     }
+    .overview-source { font-size:11px; line-height:13px; min-height:14px; }
+    .tile .departures { position:relative; }
+    .tile .overview-source { position:absolute; bottom:0; right:8px; }
+    .tile-button:has(+ .overview-source) { padding-bottom:14px; }
+    .tile-button:not(.large):has(+ .overview-source) { line-height:16px; }
     ha-card .card-content.tile { padding:0; }
     .tile-button {
       --tile-row:var(--row-height,var(--ha-section-grid-row-height,56px));
@@ -1085,9 +1090,8 @@ function detailTiming(row, now, language, t, config) {
   return panel;
 }
 
-// Apply the supplement only after selecting the original boarding event. A delay
-// must never reorder the dashboard, change its walking filter or replace the trip.
-function detailDeparture(row) {
+// Use the same boarding time before filtering, sorting and displaying an event.
+function effectiveDeparture(row) {
   const update = row.supplement;
   if (!update || row.live || row.cancelled) return row;
   if (update.cancelled === true) return {...row, cancelled:true, zbiorkom:true};
@@ -1106,7 +1110,6 @@ function followingDepartures(row, rows, config, now) {
   if (!Number.isInteger(count) || count < 1 || count > 5) return [];
   return rows.filter(next => next.entity === row.entity &&
       (!config.detail_direction || next.headsign === row.headsign))
-    .map(detailDeparture)
     .filter(next => !next.cancelled && next.at > row.at && next.at >= now &&
       (config.show_tomorrow || localDate(next.at) === localDate(now)))
     .sort((a, b) => a.at - b.at).slice(0, count);
@@ -1561,10 +1564,20 @@ class ZtmWarsawCard extends HTMLElement {
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
+    this.previewSource = false;
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
     this.#applyLayout();
+    const shown = this.config.tile ? [visible.find(r => !r.cancelled)] : rows;
+    if (shown.some(r => r?.zbiorkom) || this.previewSource) {
+      const label = sourceLabel(this._hass.language);
+      if (label !== this.creditLabel) {
+        this.creditLabel = label;
+        this.credit = externalLink(label, "https://zbiorkom.live/", "provider-link overview-source");
+      }
+      nodes.push(this.credit);
+    }
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1696,6 +1709,7 @@ class ZtmWarsawCard extends HTMLElement {
         this.nextDestination.title = next.headsign || "";
       }
       setText(this.nextClock, tomorrowLabel(this._hass.language) + " · " + warsaw.format(displayTime(next)).slice(-5));
+      this.previewSource = next.zbiorkom;
       nodes.push(this.nextDay);
     }
     reconcile(this.finished, nodes);
@@ -1745,34 +1759,22 @@ class ZtmWarsawCard extends HTMLElement {
     }
   }
 
-  selectedDeparture(now) {
+  selectedDeparture() {
     const {view, row} = this.selected;
     if (sameSlot(view.row, row) && Array.from(this.views.values()).includes(view)) {
       // A replacement in the same slot must never inherit an open map.
-      return view.row.trip === row.trip ? detailDeparture(view.row) : undefined;
+      return view.row.trip === row.trip ? view.row : undefined;
     }
     // A faster service can overtake a delayed one on a single-row tile.
     // Once the overview advances, only fresh evidence for this exact
     // boarding event can keep its details open.
-    return this.delayedDeparture(row, now);
-  }
-
-  delayedDeparture(row, now) {
-    const page = this.pages.get(row.entity);
-    if (!page || page.expires <= now) return;
-    const attrs = this._hass.states[row.entity].attributes;
-    for (const raw of page.rows) {
-      const current = predictionRow(row.entity, attrs, raw);
-      if (current.trip !== row.trip || !sameSlot(current, row)) continue;
-      const detail = detailDeparture(current);
-      if (detail.live && detail.at > detail.planned && detail.at >= now) return detail;
-      if (waitingForReading(detail, page, now)) return {...detail, pendingUntil:detail.at + refreshInterval};
-    }
+    return this.detailRows.find(candidate => candidate.trip === row.trip && sameSlot(candidate, row) &&
+      candidate.live && candidate.at > candidate.planned);
   }
 
   refreshTrip(now, t) {
     if (!this.selected) return;
-    const row = this.selectedDeparture(now);
+    const row = this.selectedDeparture();
     if (!row) {
       this.clearTrip();
       return;
@@ -1813,7 +1815,7 @@ class ZtmWarsawCard extends HTMLElement {
   updateToggle(pins, row, t) {
     const now = Date.now();
     const start = scheduledStart(row);
-    const wake = Math.min(row.pendingUntil ?? (row.at >= now ? row.at : Infinity), start > now ? start : Infinity,
+    const wake = Math.min(row.pendingUntil ?? row.at, start > now ? start : Infinity,
       ...pins.map(p => p.seen + 90000));
     this.selected.wake = wake;
     if (!pins.length) {
@@ -1881,6 +1883,7 @@ class ZtmWarsawCard extends HTMLElement {
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
+        this.previewSource = state.time && next.zbiorkom;
         emptyTile(state, view, attrs, this.config, large);
       }
       return [button];
