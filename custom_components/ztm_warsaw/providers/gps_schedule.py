@@ -86,9 +86,9 @@ class BackupRuns:
                 self._confirmed[run] = duty, min(previous[1], minute)
             else:
                 self._confirmed[run] = None
-        for run in self.exact:
-            if run[:2] in self._groups:
-                self._groups[run[:2]].append(run)
+        for scheduled_run in self.exact:
+            if scheduled_run[:2] in self._groups:
+                self._groups[scheduled_run[:2]].append(scheduled_run)
 
     def get(self, run: Run) -> Entry | None:
         """Keep exact and ambiguous keys authoritative. Never repair two conflicting fields."""

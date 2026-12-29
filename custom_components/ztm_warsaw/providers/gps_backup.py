@@ -135,7 +135,11 @@ def _resolve(
     later = updates.get((ident, line, stamp, day), set())
     # At most the current trip and five following runs belong to one observation.
     upcoming = tuple(key for time, key in sorted(later) if time > start)
-    if len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
+    # Different starts must never claim a single boarding, even on the same bus.
+    if current in upcoming:
+        current = None
+        upcoming = ()
+    if len(set(upcoming)) != len(upcoming) or len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
         upcoming = ()
     return line, current, report.stamp if current or upcoming else None, upcoming
 

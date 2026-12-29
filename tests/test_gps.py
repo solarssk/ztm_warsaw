@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
-from custom_components.ztm_warsaw import client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
-from custom_components.ztm_warsaw.providers import gps_wire as wire
+from custom_components.ztm_warsaw import board, client, diagnostics, geo_location, gps, gps_notice, vehicle_sensor
+from custom_components.ztm_warsaw.providers import gps_wire as wire, transitous
 from custom_components.ztm_warsaw.models import ZTMDepartureDataReading
 
 from custom_components.ztm_warsaw.providers.gps_backup import DUTIES, POSITIONS, parse_backup
@@ -896,6 +896,33 @@ async def test_fresh_file_with_frozen_measurements_cannot_mask_an_outage(runtime
     await feed.poll()
     assert feed.find("151", TRIP).number == "TEST"
     assert feed.diagnostics("151")["backup_error"] is None
+
+
+async def test_night_gps_shares_only_a_fresh_verified_board(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    hass.async_add_executor_job = asyncio.to_thread
+    monkeypatch.setattr(board, "monotonic", lambda: clock[0])
+    stop = board.Stop(52.23, 21.01, "Test", "01", False)
+    boards = hass.data[board.BOARDS_KEY] = board.Boards()
+    when = NOW + timedelta(hours=11, minutes=8)
+    item = transitous.Departure("pl-Warszawa_test", NIGHT, "N64", "Centre", when, None, False, boarding_duty="135")
+    boards._pages[stop] = (0, transitous.BoardPage((item,), None), "no_match")
+    reading = ZTMDepartureDataReading(dt=when, trip_id=NIGHT, kierunek="Centre")
+    coordinator = MagicMock(line="N64")
+    coordinator.known.return_value = [reading]
+    hass.config_entries.async_entries.return_value = [SimpleNamespace(runtime_data={"coordinator": coordinator})]
+    positions = _header() + _assignment(line=b"n64", start=b"23:53:00")
+    duties = _fleet(_report(routeName="N64", brigade="135"))
+    request = AsyncMock(side_effect=[positions, duties, positions, duties])
+    monkeypatch.setattr(gps, "_download", request)
+    assert not boards.night_boardings({"N32"})
+    for elapsed in (0, board.LIVE_TTL):
+        clock[0] = elapsed
+        snapshot = await gps.fetch(hass, {"N64"}, backup=True)
+        feed._accept(snapshot, {"N64"}, backup=True)
+        assert bool(feed.find("N64", NIGHT)) == (elapsed == 0)
+        assert len(feed.vehicles_of("N64")) == 1
+    assert request.await_count == 4
 
 
 async def test_stalled_primary_uses_one_fleet_for_pin_board_distance_and_recovers(runtime, monkeypatch):

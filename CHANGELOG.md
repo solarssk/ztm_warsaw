@@ -8,6 +8,7 @@
 
 #### 🔧 Naprawiono
 
+- **GPS nocnych autobusów.** Pozycję autobusu można teraz zobaczyć także wtedy, gdy rozkłady podają różne godziny rozpoczęcia kursu, a potwierdzają ten sam odjazd z przystanku.
 - **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
 - **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
 - **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
@@ -24,6 +25,7 @@
 
 #### 🔧 Fixed
 
+- **Night bus GPS.** You can now see the bus when the timetables disagree on the trip’s start time but confirm the same departure at your stop.
 - **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.
 - **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.
 - **Departure details.** When GPS is unavailable, the card no longer shows the time at the first stop alongside the departure time at your stop.
