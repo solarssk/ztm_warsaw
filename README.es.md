@@ -39,13 +39,13 @@
 
 **Cobertura:** autobuses, tranvías y metro de WTP, además de SKM, Koleje Mazowieckie y WKD. [Transitous](https://transitous.org/) proporciona horarios y previsiones disponibles. Con el GPS activado, [Zbiorkom](https://zbiorkom.live/) proporciona las posiciones de los vehículos y los servicios que tienen asignados. Si faltan posiciones, la integración puede usar datos recientes de [mkuran.pl](https://mkuran.pl/gtfs/). Si fallan las dos fuentes de GPS, la integración comprueba si hay un aviso de mantenimiento en el [portal de datos de Varsovia](https://dane.um.warszawa.pl/). [Redes, restricciones de búsqueda y disponibilidad de datos](docs/wiki/03-Data-Coverage.md) (en inglés).
 
-Si Transitous no ofrece una previsión para un autobús o tranvía, la tarjeta envía a Zbiorkom la zona de la parada pública y su identificador, incluso con el GPS desactivado. Desactiva las previsiones en la tarjeta para evitar estas consultas.
+Si Transitous no ofrece una previsión para un autobús o tranvía, la tarjeta envía a Zbiorkom la zona de la parada pública y su identificador, incluso con el GPS desactivado. Con el GPS activado, la integración envía a Zbiorkom la zona y el identificador de la parada en torno a la hora de salida de los autobuses nocturnos, incluso con el panel cerrado.
 
 ## 📱 En tu panel
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
 
-El panel y las dos tarjetas muestran los horarios de Transitous. Si falta una previsión de autobús o tranvía, en los detalles del viaje puede aparecer una previsión adicional o un aviso de cancelación con un enlace a Zbiorkom.
+El panel, las dos tarjetas y los detalles del viaje dan prioridad a las previsiones de Transitous. Si falta la previsión de un autobús o tranvía, se tienen en cuenta los retrasos o las cancelaciones que Zbiorkom confirme para ese viaje y se muestra un enlace a la fuente.
 
 ## 🕘 Detalles de la salida
 

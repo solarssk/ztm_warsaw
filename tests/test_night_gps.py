@@ -1,9 +1,13 @@
 """Replay overnight origin and duty discrepancies without contacting a transport service."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.ztm_warsaw import board, gps
 from custom_components.ztm_warsaw.providers import gps_backup, predictions, transitous
 from tests.compat.gps_fixture import STAMP, _assignment, _field, _fleet, _header, _report
 
@@ -176,3 +180,88 @@ def test_reject_out_of_window_and_multiple_starts_for_one_departure():
         bus, = gps_backup.parse_zbiorkom(raw, fleet, {"N64"}, STAMP, {(key, "Centre")}, boardings).positions
         assert bus.trip_id is None
         assert not bus.upcoming_trips
+
+
+@pytest.mark.parametrize("line,origin,duty,reported,confirmed", CASES)
+async def test_cold_start_and_board_expiry_without_dashboard(monkeypatch, line, origin, duty, reported, confirmed):
+    key = _key(line, origin, duty)
+    latest = max(origin, reported)
+    when = MIDNIGHT + timedelta(hours=int(latest[:2]), minutes=int(latest[3:]) + 3)
+    page, row = _pole(line, key, confirmed, when)
+    stop = board.Stop(52.23, 21.01, "Test", "01", False)
+    boards = board.Boards()
+    hass = MagicMock(data={board.BOARDS_KEY: boards})
+    hass.async_add_executor_job = asyncio.to_thread
+    coordinator = MagicMock(line=line, walking_minutes=0)
+    coordinator.known.return_value = [SimpleNamespace(dt=when, trip_id=key, kierunek="Centre")]
+    unit = {"coordinator": coordinator, "client": SimpleNamespace(stop=stop)}
+    entry = SimpleNamespace(runtime_data=unit, options={"gps_map": True})
+    hass.config_entries.async_entries.return_value = [entry]
+    elapsed = 0
+    monkeypatch.setattr(board, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: when - timedelta(minutes=5) + timedelta(seconds=elapsed))
+    monkeypatch.setattr(boards, "_resolve", AsyncMock(return_value="pl-Warszawa_test"))
+    monkeypatch.setattr(boards, "_forecast_pole", AsyncMock(return_value="test-01"))
+    live = AsyncMock(return_value=page)
+    monkeypatch.setattr(board.api, "async_board", live)
+    forecast = AsyncMock(return_value={"departures": [row]})
+    monkeypatch.setattr(board.api, "_request", forecast)
+
+    async def download(_hass, url, _limit):
+        """Keep position and duty evidence fresh across the live board boundary."""
+        stamp = int(gps.dt_util.utcnow().timestamp())
+        if url == gps.POSITIONS:
+            return _header(stamp) + _assignment(line=line.encode(), start=(reported + ":00").encode(), stamp=stamp)
+        return _fleet(_report(routeName=line, brigade=confirmed, stamp=stamp))
+
+    monkeypatch.setattr(gps, "_download", download)
+    for elapsed in (0, 59, 60, 61):
+        bus, = (await gps.fetch(hass, {line})).positions
+        assert bus.trip_id == key
+    assert live.await_count == forecast.await_count == 2
+    elapsed = 120
+    live.side_effect = board.api.TransitousError("offline")
+    bus, = (await gps.fetch(hass, {line})).positions
+    assert bus.trip_id is None
+
+
+async def test_six_hours_without_cards_restart_and_timeout(monkeypatch):
+    stop = board.Stop(52.23, 21.01, "Test", "01", False)
+    hass = MagicMock(data={})
+    coordinator = MagicMock(line="N64", walking_minutes=5)
+    unit = {"coordinator": coordinator, "client": SimpleNamespace(stop=stop)}
+    entry = SimpleNamespace(runtime_data={"units": {"a": unit, "b": unit}}, options={"gps_distance": True})
+    hass.config_entries.async_entries.return_value = [entry]
+    elapsed = 0
+    monkeypatch.setattr(board, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(gps.dt_util, "utcnow", lambda: MIDNIGHT + timedelta(days=1, seconds=elapsed))
+    monkeypatch.setattr(board.Boards, "_resolve", AsyncMock(return_value="pl-Warszawa_test"))
+    monkeypatch.setattr(board.Boards, "_forecast_pole", AsyncMock(return_value="test-01"))
+    live, forecast = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(board.api, "async_board", live)
+    monkeypatch.setattr(board.api, "_request", forecast)
+    boards = board.Boards()
+    for elapsed in range(0, 6 * 3600, 30):
+        if elapsed == 10830:
+            boards = board.Boards()
+        hour, minute = divmod(1440 + (elapsed // 1200) * 20, 60)
+        key = _key("N64", f"{hour}:{minute:02}", "135")
+        when = MIDNIGHT + timedelta(days=1, seconds=(elapsed // 1200 + 1) * 1200)
+        coordinator.known.return_value = [SimpleNamespace(dt=when, trip_id=key, kierunek="Centre")]
+        page, row = _pole("N64", key, "135", when)
+        next_hour, next_minute = divmod(hour * 60 + minute + 20, 60)
+        following = _key("N64", f"{next_hour}:{next_minute:02}", "135")
+        later, next_row = _pole("N64", following, "135", when + timedelta(minutes=20))
+        live.return_value = transitous.BoardPage(page.departures + later.departures, None)
+        forecast.return_value = {"departures": [row, next_row]}
+        await gps._refresh_night_stops(hass, boards, {"N64"})
+        assert ("N64", key, "Centre", "135", when) in boards.night_boardings({"N64"})
+        assert not boards._locks and len(boards._pages) == 1
+    assert live.await_count == forecast.await_count == 361
+    elapsed += 60
+    live.side_effect = TimeoutError
+    await gps._refresh_night_stops(hass, boards, {"N64"})
+    assert not boards.night_boardings({"N64"}) and not boards._locks
+    entry.options.clear()
+    await gps._refresh_night_stops(hass, boards, {"N64"})
+    assert live.await_count == 362

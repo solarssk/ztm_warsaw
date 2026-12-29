@@ -39,13 +39,13 @@
 
 **Zasięg:** autobusy, tramwaje i metro WTP oraz SKM, Koleje Mazowieckie i WKD. [Transitous](https://transitous.org/) dostarcza rozkłady i dostępne prognozy. Po włączeniu GPS integracja pobiera pozycje i przydziały pojazdów ze [Zbiorkomu](https://zbiorkom.live/). Braki może uzupełnić aktualnymi pozycjami z [mkuran.pl](https://mkuran.pl/gtfs/). Gdy zawiodą oba źródła GPS, integracja sprawdzi, czy [miejski portal danych](https://dane.um.warszawa.pl/) informuje o pracach serwisowych. [Sprawdź obsługiwane sieci, ograniczenia wyszukiwania i dostępność danych](docs/wiki/03-Data-Coverage.md) (po angielsku).
 
-Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi prognozami wysyła do Zbiorkomu współrzędne okolicy publicznego przystanku i identyfikator słupka, także przy wyłączonym GPS. Wyłączenie prognoz na karcie zatrzymuje te zapytania.
+Gdy Transitous nie podaje prognozy autobusu lub tramwaju, karta z włączonymi prognozami wysyła do Zbiorkomu współrzędne okolicy publicznego przystanku i identyfikator słupka, także przy wyłączonym GPS. Przy włączonym GPS integracja przed odjazdem autobusu nocnego i krótko po nim wysyła do Zbiorkomu współrzędne okolicy przystanku i identyfikator słupka, nawet gdy panel jest zamknięty.
 
 ## 📱 Widok na pulpicie
 
 **Mały kafelek** zajmuje jeden wiersz, a **duży** dwa. Na **tablicy** porównasz do 20 odjazdów. W edytorze możesz wybrać kierunek, ustawić stałą wysokość i włączyć kursy na jutro.
 
-Tablica i oba kafelki pokazują godziny z Transitous. Gdy brakuje prognozy dla autobusu lub tramwaju, w szczegółach kursu może pojawić się dodatkowa prognoza lub informacja o odwołaniu z linkiem do Zbiorkomu.
+Na tablicy, na obu kafelkach i w szczegółach kursu pierwszeństwo mają prognozy z Transitous. Gdy brakuje prognozy dla autobusu lub tramwaju, karta uwzględnia potwierdzone opóźnienie lub odwołanie kursu ze Zbiorkomu i wyświetla link do źródła.
 
 ## 🕘 Szczegóły odjazdu
 

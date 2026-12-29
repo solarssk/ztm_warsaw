@@ -39,13 +39,13 @@
 
 **Coverage:** WTP buses, trams and metro, plus SKM, Koleje Mazowieckie and WKD. [Transitous](https://transitous.org/) supplies the timetable and available predictions. With GPS enabled, [Zbiorkom](https://zbiorkom.live/) supplies positions and trip assignments. [mkuran.pl](https://mkuran.pl/gtfs/) can fill gaps with fresh positions. If both GPS feeds fail, the integration checks [Warsaw’s open data portal](https://dane.um.warszawa.pl/) for a maintenance notice. [See the supported networks, search restrictions and limitations](docs/wiki/03-Data-Coverage.md).
 
-When Transitous lacks a bus or tram forecast, a card with predictions enabled sends the public stop area and stop ID to Zbiorkom, even with GPS off. Turn off predictions on the card to stop these requests.
+When Transitous lacks a bus or tram forecast, a card with predictions enabled sends the public stop area and stop ID to Zbiorkom, even with GPS off. With GPS enabled, the integration checks the stop area and stop ID with Zbiorkom near night bus departures, even when the dashboard is closed.
 
 ## 📱 On your dashboard
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.
 
-The board and both tiles use Transitous times. When a bus or tram forecast is missing, open trip details to see any additional forecast or cancellation from Zbiorkom alongside its source link.
+The board, both tiles and trip details use Transitous forecasts first. When a bus or tram forecast is missing, a matching delay or cancellation from Zbiorkom can change the departure shown. A link identifies the source.
 
 ## 🕘 Trip details
 

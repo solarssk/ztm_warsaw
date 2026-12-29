@@ -1288,6 +1288,9 @@ async def test_quiet_line_probe_respects_retry_and_unload(runtime, monkeypatch):
     assert fetch.await_count == 4
     assert not feed.failed
     assert feed._backup_next == 152
+    assert feed.diagnostics("N64")["backup_error"] == "HTTP 429"
+    assert feed.diagnostics("N64")["retry_in_seconds"] == 90
+    assert feed.outage("N64")
     remove()
     assert not feed._gaps
 
@@ -1309,3 +1312,123 @@ async def test_primary_recovery_needs_two_fresh_updates_while_backup_works(runti
     await feed.poll()
     assert not feed.backup_active("151")
     assert feed.find("151", TRIP)
+
+
+async def test_one_missing_report_preserves_only_uncontested_fresh_positions(runtime):
+    _, feed, clock = runtime
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = page.positions
+    other = replace(bus, number="OTHER", trip_id=LATER, brigade="2")
+    feed._accept(replace(page, positions=(bus, other)), {"151"})
+    clock[0] = 30
+    feed._accept(replace(page, timestamp=STAMP + 30), {"151"})
+    assert feed.find("151", LATER) == other
+    assert feed.registry_snapshot("151")[1] == {bus.number}
+    clock[0] = 60
+    feed._accept(replace(page, timestamp=STAMP + 60), {"151"})
+    assert not feed.find("151", LATER)
+    feed._accept(page, {"151"})
+    replacement = replace(bus, number="NEW")
+    feed._accept(replace(page, positions=(replacement,)), {"151"})
+    assert feed.vehicles_of("151") == [replacement]
+    feed._accept(replace(page, positions=(replace(replacement, trip_id=LATER),)), {"151"})
+    assert not feed.find("151", TRIP)
+
+
+async def test_partial_primary_return_keeps_other_line_on_backup(runtime, monkeypatch):
+    _, feed, clock = runtime
+    for line in ("151", "N64"):
+        feed._wants[lambda line=line: line] = MagicMock()
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = page.positions
+    night = replace(bus, number="NIGHT", line="N64", trip_id=NIGHT)
+    backup = replace(page, positions=(bus, night))
+    monkeypatch.setattr(feed, "_expected", lambda lines: lines)
+    fetch = AsyncMock(side_effect=[gps.FeedError("timeout"), backup, page, backup,
+                                   replace(page, timestamp=STAMP + 60), backup])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    for clock[0] in (0, 30, 60):
+        await feed.poll()
+        assert feed.find("N64", NIGHT)
+        assert feed.backup_active("N64")
+    assert not feed.backup_active("151")
+    assert fetch.call_args.args[1] == {"N64"}
+
+
+async def test_full_day_of_turnarounds_retires_markers_and_registrations(runtime, monkeypatch):
+    hass, feed, clock = runtime
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = page.positions
+    registered = set()
+    added = []
+    feed._next = 1
+
+    def add(entities):
+        """Track the simulated registry independently of the live map."""
+        for entity in entities:
+            registered.add(entity.unique_id)
+            added.append(entity.unique_id)
+
+    async def positions(*_args, **_kwargs):
+        """Rotate vehicles every half hour and change direction on each return."""
+        shift = clock[0] // 1800
+        current = replace(bus, moment=gps.dt_util.utcnow(), number=str(shift), brigade="01" if shift % 2 else "1",
+                          trip_id=TRIP if shift % 2 else LATER)
+        return replace(page, timestamp=STAMP + clock[0], positions=(current,))
+
+    monkeypatch.setattr(gps, "fetch", positions)
+    pins = geo_location.LineVehicles(hass, "151", feed, add, reconcile=registered.intersection_update)
+    pins.start()
+    for clock[0] in range(1, 86401, 30):
+        await feed.poll()
+        shift = clock[0] // 1800
+        assert feed.find("151", TRIP if shift % 2 else LATER).number == str(shift)
+        assert not feed.find("151", LATER if shift % 2 else TRIP)
+        assert len(pins._pins) <= 2
+        assert len(registered) <= 2
+        if clock[0] % 1800 == 31:
+            await asyncio.sleep(0)
+            assert registered == {f"vehicle_151_{shift}"}
+            assert set(pins._pins) == {str(shift)}
+    assert len(added) == 48
+    pins.stop()
+    assert not feed._positions and not feed._wants and not feed._held
+    assert feed._expiry is feed._unsub is None
+
+
+def test_an_omission_cannot_resolve_a_disputed_trip(runtime):
+    _, feed, clock = runtime
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = page.positions
+    disputed = replace(bus, brigade="2", number="SECOND")
+    feed._accept(replace(page, positions=(bus, disputed)), {"151"})
+    assert feed.find("151", TRIP) is None
+    clock[0] = 30
+    turned = replace(bus, brigade="3", trip_id=LATER)
+    feed._accept(replace(page, positions=(turned,), timestamp=STAMP + 30), {"151"})
+    assert feed.find("151", TRIP) is None
+    assert feed.find("151", LATER) == turned
+
+
+async def test_partial_recovery_respects_backup_cooldown_and_original_expiry(runtime, monkeypatch):
+    _, feed, clock = runtime
+    feed._wants[lambda: "151"] = MagicMock()
+    feed._wants[lambda: "N64"] = MagicMock()
+    page = wire.parse(_header() + _event(), {"151"}, STAMP)
+    bus, = page.positions
+    night = replace(bus, number="NIGHT", line="N64", trip_id=NIGHT)
+    backup = replace(page, positions=(night,))
+    monkeypatch.setattr(feed, "_expected", lambda lines: lines)
+    fetch = AsyncMock(side_effect=[gps.FeedError("timeout"), backup, page, gps.FeedError("HTTP 429", 120),
+                                   replace(page, timestamp=STAMP + 60), replace(page, timestamp=STAMP + 90)])
+    monkeypatch.setattr(gps, "fetch", fetch)
+    for clock[0] in (0, 30, 60):
+        await feed.poll()
+        assert feed.find("N64", NIGHT) == night
+    assert feed.diagnostics("N64")["backup_error"] == "HTTP 429"
+    assert feed.diagnostics("151")["backup_error"] is None
+    clock[0] = 90
+    await feed.poll()
+    assert feed.outage("N64")
+    assert feed.find("N64", NIGHT) is None
+    assert fetch.await_count == 6

@@ -156,6 +156,12 @@ async function live({size}) {
   const delay = layout(size, "primary delay").querySelector(".late");
   check(delay?.offsetWidth && delay.textContent === "+1 min" && !card.frame.querySelector(".provider-link"),
     "Delay does not match the clocks or has extra text");
+  card.pages.set(sensor, {...before, rows:[{...before.rows[0], zbiorkom:{estimated:stamp(14)}}]});
+  card.render();
+  await settle();
+  const credited = layout(size, "supplemental delay");
+  check(credited.textContent.includes("23:54") && card.frame.querySelector(".board-source")?.offsetWidth,
+    "Supplemental delay or source missing");
   card.pages.set(sensor, before);
   card.render();
   await settle();

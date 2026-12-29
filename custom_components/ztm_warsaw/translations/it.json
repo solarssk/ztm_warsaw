@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Posizione dei veicoli",
-        "description": "Le posizioni dei veicoli provengono da zbiorkom.live. In assenza di dati recenti viene usato mkuran.pl. La distanza in linea d’aria dalla fermata viene mostrata solo se è possibile associare una posizione recente alla prossima corsa.",
+        "description": "Le posizioni dei veicoli provengono da zbiorkom.live. In assenza di dati recenti viene usato mkuran.pl. La distanza in linea d’aria dalla fermata viene mostrata solo se è possibile associare una posizione recente alla prossima corsa. Con il GPS attivo, poco prima e dopo la partenza degli autobus notturni l’integrazione invia a Zbiorkom la zona e l’identificativo della fermata anche se la plancia è chiusa.",
         "data": {
           "gps_map": "Mostra i veicoli di questa linea sulla mappa",
           "gps_distance": "Mostra la distanza del veicolo dalla fermata"

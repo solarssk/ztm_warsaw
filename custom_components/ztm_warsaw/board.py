@@ -254,7 +254,7 @@ class Boards:
         return catalog.find(self.catalog, query)
 
     async def get(self, hass: HomeAssistant, stop: Stop) -> tuple[api.BoardPage, float]:
-        """Fetch current estimates for visible cards only."""
+        """Share current estimates between visible cards and active night GPS consumers."""
         return await self._load(hass, stop, None)
 
     async def timetable(self, hass: HomeAssistant, stop: Stop, start: datetime, end: datetime) -> api.BoardPage:

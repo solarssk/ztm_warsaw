@@ -39,13 +39,13 @@
 
 **Abdeckung:** Busse, Straßenbahnen und U-Bahn des WTP sowie SKM, Koleje Mazowieckie und WKD. [Transitous](https://transitous.org/) liefert Fahrpläne und verfügbare Prognosen. Bei aktiviertem GPS liefert [Zbiorkom](https://zbiorkom.live/) Fahrzeugpositionen und Fahrtzuordnungen. Bei Lücken ruft die Integration aktuelle Positionen von [mkuran.pl](https://mkuran.pl/gtfs/) ab. Fallen beide GPS-Quellen aus, prüft die Integration, ob das [Datenportal der Stadt Warschau](https://dane.um.warszawa.pl/) Wartungsarbeiten meldet. [Netze, Einschränkungen der Suche und Datenverfügbarkeit](docs/wiki/03-Data-Coverage.md) (auf Englisch).
 
-Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die Karte bei eingeschalteten Prognosen den Bereich um die öffentliche Haltestelle und die Haltestellenkennung an Zbiorkom, auch ohne GPS. Schalte die Prognosen auf der Karte aus, um diese Anfragen zu unterbinden.
+Fehlt bei Transitous eine Prognose für Bus oder Straßenbahn, übermittelt die Karte bei eingeschalteten Prognosen den Bereich um die öffentliche Haltestelle und die Haltestellenkennung an Zbiorkom, auch ohne GPS. Ist GPS aktiviert, fragt die Integration rund um die Abfahrtszeit von Nachtbussen bei Zbiorkom nach. Dabei übermittelt sie die Umgebung und die Kennung der Haltestelle auch bei geschlossenem Dashboard.
 
 ## 📱 Auf dem Dashboard
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
 
-Die Tafel und beide Kacheln zeigen die Zeiten von Transitous. Fehlt eine Prognose für Bus oder Straßenbahn, können die Fahrtdetails eine zusätzliche Prognose oder einen Ausfall mit einem Link zu Zbiorkom anzeigen.
+Auf der Tafel, auf beiden Kacheln und in den Fahrtdetails haben Prognosen von Transitous Vorrang. Fehlt eine Prognose für Bus oder Straßenbahn, berücksichtigt die Karte eine von Zbiorkom gemeldete Verspätung oder einen Ausfall für diese Fahrt und verlinkt die Quelle.
 
 ## 🕘 Abfahrtsdetails
 

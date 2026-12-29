@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Pozycje pojazdów",
-        "description": "Pozycje pojazdów pochodzą ze zbiorkom.live. Gdy brakuje aktualnych danych, integracja korzysta z mkuran.pl. Odległość w linii prostej od przystanku jest dostępna tylko wtedy, gdy można przypisać aktualną pozycję do najbliższego kursu.",
+        "description": "Pozycje pojazdów pochodzą ze zbiorkom.live. Gdy brakuje aktualnych danych, integracja korzysta z mkuran.pl. Odległość w linii prostej od przystanku jest dostępna tylko wtedy, gdy można przypisać aktualną pozycję do najbliższego kursu. Przy włączonym GPS integracja przed odjazdem autobusu nocnego i krótko po nim wysyła do Zbiorkomu współrzędne okolicy przystanku i identyfikator słupka, nawet gdy panel jest zamknięty.",
         "data": {
           "gps_map": "Pokaż pojazdy tej linii na mapie",
           "gps_distance": "Pokaż odległość pojazdu od przystanku"

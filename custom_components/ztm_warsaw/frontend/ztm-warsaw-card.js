@@ -398,9 +398,10 @@ function predictedRows(entity, attrs, page, options, now, details) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
   for (const raw of page.rows) {
-    // Only the dialog displays supplemental data with a visible source link.
+    // A matching clock adds no information to the overview. Keep its source in details.
     const base = predictionRow(entity, attrs, raw);
-    const row = details ? effectiveDeparture(base) : base;
+    const update = effectiveDeparture(base);
+    const row = details || update.cancelled || update.at !== base.at ? update : base;
     if (!Number.isFinite(row.at) || !Number.isFinite(row.planned)) continue;
     if (row.at < now) {
       if (walk || !waitingForReading(row, page, now)) continue;
@@ -694,6 +695,12 @@ const styles = `
       .map-slot > * { transition:none; }
     }
     ha-card .card-content.tile { padding:0; }
+    .board-source { font-size:12px; margin-inline-start:10px; }
+    .tile:has(.board-source) .tile-button { height:calc(var(--tile-row) - 18px); }
+    .tile:has(.board-source) .tile-button.large { height:calc(2 * var(--tile-row) + var(--row-gap,8px) - 18px); padding-block:4px; }
+    .fixed:has(+ .board-source) { height:calc(var(--ztm-row) * var(--ztm-slots) - 16px); }
+    .card-content .board-source { display:flex; width:fit-content; font-size:11px; min-height:16px; line-height:16px; }
+    .tile .board-source ha-icon { --mdc-icon-size:12px; }
     .tile-button {
       --tile-row:var(--row-height,var(--ha-section-grid-row-height,56px));
       box-sizing:border-box; width:100%; height:calc(var(--tile-row) - 2px);
@@ -992,16 +999,36 @@ function zbiorkomPosition(attrs) {
   return attrs["Trip match"] === "schedule" || String(attrs.attribution).includes("zbiorkom.live");
 }
 
+// A single HA update can reach many cards. Index readable vehicle IDs once
+// for that state object, but check observation age on every render.
+const fleetIndexes = new WeakMap();
+
 function linePins(hass, line, now) {
+  let index = fleetIndexes.get(hass.states);
+  if (!index) {
+    index = new Map();
+    for (const id of Object.keys(hass.states)) {
+      if (!id.startsWith("geo_location.")) continue;
+      const attrs = hass.states[id]?.attributes;
+      if (attrs?.source !== "ztm_warsaw" || !attrs["Vehicle number"]) continue;
+      if (!index.has(attrs.Line)) index.set(attrs.Line, []);
+      index.get(attrs.Line).push(id);
+    }
+    fleetIndexes.set(hass.states, index);
+  }
   const pins = [];
-  for (const id of Object.keys(hass.states)) {
-    if (!id.startsWith("geo_location.")) continue;
-    const {state, attributes:a} = hass.states[id] ?? {};
-    if (a?.source !== "ztm_warsaw" || a.Line !== line || !a["Vehicle number"] || state === "unavailable") continue;
+  for (const id of index.get(line) ?? []) {
+    const {state, attributes:a} = hass.states[id];
+    if (state === "unavailable") continue;
     const seen = Date.parse(a["Position time"]);
     if (seen <= now && now - seen < 90000) pins.push({id, seen, zbiorkom:zbiorkomPosition(a)});
   }
   return pins;
+}
+
+function assigned(attrs, trip) {
+  const upcoming = attrs?.["Upcoming trip IDs"];
+  return attrs?.["Trip ID"] === trip || (Array.isArray(upcoming) && upcoming.includes(trip));
 }
 
 function mapPin(hass, row, now) {
@@ -1010,8 +1037,7 @@ function mapPin(hass, row, now) {
   const pin = hass.states[link.entity];
   const attrs = pin?.attributes;
   if (!attrs || pin.state === "unavailable" || attrs.Line !== row.line) return null;
-  const upcoming = attrs["Upcoming trip IDs"];
-  if (attrs["Trip ID"] !== link.trip && !(Array.isArray(upcoming) && upcoming.includes(link.trip))) return null;
+  if (!assigned(attrs, link.trip)) return null;
   const seen = Date.parse(attrs["Position time"]);
   return seen <= now && now - seen < 90000 ? { id:link.entity, seen, number:attrs["Vehicle number"], zbiorkom:zbiorkomPosition(attrs), bySchedule:attrs["Trip match"] === "schedule" } : null;
 }
@@ -1378,6 +1404,8 @@ class ZtmWarsawCard extends HTMLElement {
   async refresh() {
     if (this.busy) return;
     this.busy = true;
+    this.checkPins = false;
+    const started = this._hass;
     const request = ++this.request;
     const pages = new Map();
     let failed = false;
@@ -1399,6 +1427,7 @@ class ZtmWarsawCard extends HTMLElement {
     this.pages = pages;
     this.render();
     this.schedule();
+    if (this.checkPins && this.newAssignments(started)) void this.refresh();
   }
 
   constructor() {
@@ -1438,6 +1467,10 @@ class ZtmWarsawCard extends HTMLElement {
       return;
     }
     if (!this.inView || document.hidden) return;
+    if (old.states !== value.states && this.config?.realtime) {
+      if (this.busy) this.checkPins = true;
+      else if (this.newAssignments(old)) void this.refresh();
+    }
     if (this.lineChanged(old, value) ||
         starting(old) !== starting(value) || old.language !== value.language ||
         this.config?.entities.some(id => old.states[id] !== value.states[id]) ||
@@ -1445,6 +1478,21 @@ class ZtmWarsawCard extends HTMLElement {
           const id = v.row?.gps?.entity;
           return id && old.states[id] !== value.states[id];
         })) this.render();
+  }
+
+  newAssignments(old) {
+    // A readable marker can trigger a lookup. Only the server can authorize
+    // the link and exclude conflicting vehicles hidden from this account.
+    const now = Date.now();
+    const entities = new Set();
+    for (const {row} of this.views.values()) {
+      if (!row || row.cancelled || typeof row.trip !== "string" || mapPin(this._hass, row, now)) continue;
+      const found = linePins(this._hass, row.line, now).some(({id}) =>
+        old?.states[id] !== this._hass.states[id] && assigned(this._hass.states[id].attributes, row.trip));
+      if (found) entities.add(row.entity);
+    }
+    for (const entity of entities) snapshot(this._hass, entity).page = undefined;
+    return entities.size > 0;
   }
 
   lineChanged(old, value) {
@@ -1504,7 +1552,10 @@ class ZtmWarsawCard extends HTMLElement {
       }
     }
     this.render();
-    if (this.inView && !document.hidden && this.config.realtime && this.config.entities.length) void this.refresh();
+    if (this.inView && !document.hidden && this.config.realtime && this.config.entities.length) {
+      this.newAssignments();
+      void this.refresh();
+    }
   }
 
   schedule() {
@@ -1524,12 +1575,12 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   // Lovelace assigns the public layout property before it connects the card.
-  #applyLayout() {
+  #applyLayout(credit) {
     const { compact, fixed_height: fixed, entities, limit, title } = this.config;
     if (this.config.tile) {
       this.frame.className = "card-content tile";
       this.content.className = "departures";
-      reconcile(this.frame, [this.content]);
+      reconcile(this.frame, [this.content, credit].filter(Boolean));
       return;
     }
     const frame = compact ? "card-content compact" : "card-content";
@@ -1542,7 +1593,7 @@ class ZtmWarsawCard extends HTMLElement {
       this.content.style.setProperty("--ztm-slots", slots);
     }
     if (title) setText(this.heading, title);
-    reconcile(this.frame, [title && this.heading, this.content].filter(Boolean));
+    reconcile(this.frame, [title && this.heading, this.content, credit].filter(Boolean));
   }
 
   render() {
@@ -1560,10 +1611,17 @@ class ZtmWarsawCard extends HTMLElement {
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
+    this.previewSource = false;
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
-    this.#applyLayout();
+    const credit = this.previewSource || Array.from(this.views.values()).some(view => view.row?.zbiorkom);
+    const label = sourceLabel(this._hass.language);
+    if (credit && this.sourceText !== label) {
+      this.sourceText = label;
+      this.sourceLink = externalLink(label, "https://zbiorkom.live/", "provider-link board-source");
+    }
+    this.#applyLayout(credit && this.sourceLink);
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1667,6 +1725,7 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   endOfDay(next, message, occupied) {
+    this.previewSource = Boolean(next?.zbiorkom);
     if (!this.finished) {
       this.finished = element("div", "day-end");
       this.moon = element("ha-icon", "");
@@ -1881,6 +1940,7 @@ class ZtmWarsawCard extends HTMLElement {
       if (loading) reconcile(button, [skeleton(1, t.loading)]);
       else {
         const state = this.emptyState(next, unavailable, now, t);
+        this.previewSource = Boolean(state.time && next?.zbiorkom);
         emptyTile(state, view, attrs, this.config, large);
       }
       return [button];

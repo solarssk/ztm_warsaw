@@ -37,7 +37,7 @@
     "step": {
       "gps": {
         "title": "Fahrzeugpositionen",
-        "description": "Die Fahrzeugpositionen stammen von zbiorkom.live. Fehlen aktuelle Daten, wird mkuran.pl verwendet. Die Entfernung von der Haltestelle in Luftlinie wird nur angezeigt, wenn sich eine aktuelle Position der nächsten Fahrt zuordnen lässt.",
+        "description": "Die Fahrzeugpositionen stammen von zbiorkom.live. Fehlen aktuelle Daten, wird mkuran.pl verwendet. Die Entfernung von der Haltestelle in Luftlinie wird nur angezeigt, wenn sich eine aktuelle Position der nächsten Fahrt zuordnen lässt. Ist GPS aktiviert, fragt die Integration rund um die Abfahrtszeit von Nachtbussen bei Zbiorkom nach. Dabei übermittelt sie die Umgebung und die Kennung der Haltestelle auch bei geschlossenem Dashboard.",
         "data": {
           "gps_map": "Fahrzeuge dieser Linie auf der Karte anzeigen",
           "gps_distance": "Entfernung des Fahrzeugs zur Haltestelle anzeigen"
