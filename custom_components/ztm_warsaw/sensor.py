@@ -159,6 +159,8 @@ class ZTMSensor(ZtmStopEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return attributes, excluding any None values to satisfy recorder."""
         attributes = {**(self._attributes or {}), **self._timetable_span()}
+        if self.coordinator and self.coordinator.last_update_success is False and self.available:
+            attributes["Timetable, Stale"] = True
         return {k: v for k, v in attributes.items() if v is not None}
 
     def _timetable_span(self) -> dict[str, str]:

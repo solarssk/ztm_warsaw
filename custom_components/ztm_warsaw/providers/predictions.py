@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from copy import replace
 from datetime import timedelta
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 from . import transitous as api
 from .transport import Fetch, TransitousError
 from .vehicles import distance_m
+from .trip_proof import Journey
 
 _STOPS = "https://api.zbiorkom.live/api6-open/warsaw/stops"
 _TYPES = {"BUS": 3, "TRAM": 0}
@@ -76,7 +78,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     kind = trip["route"].get("type")
     if not item.stop_id.startswith("pl-Warszawa_") or type(kind) is not int or kind != _TYPES.get(item.mode or ""):
         return item
-    if row.get("isRealtime") is not True:
+    if not isinstance(row.get("isRealtime"), bool):
         return item
     parts = item.trip_id.split(":")
     if "brigade" in trip and (
@@ -86,7 +88,7 @@ def _apply(item: api.Departure, row: dict[str, Any]) -> api.Departure:
     if row.get("isCancelled") is True:
         return replace(item, detail_cancelled=True)
     delay = row.get("delay")
-    if row.get("isCancelled") is not False or type(delay) is not int or abs(delay) >= 86400000:
+    if not row["isRealtime"] or row.get("isCancelled") is not False or type(delay) is not int or abs(delay) >= 86400000:
         return item
     try:
         estimate = item.scheduled + timedelta(milliseconds=delay)
@@ -128,9 +130,49 @@ def merge(page: api.BoardPage, payload: object) -> api.BoardPage:
     return replace(page, departures=tuple(result))
 
 
-async def enrich(fetch: Fetch, code: str, page: api.BoardPage) -> api.BoardPage:
+type Lookup = Callable[[str], Awaitable[Journey | None]]
+
+
+def _loop_candidate(item: api.Departure, row: dict[str, Any]) -> tuple[str, int] | None:
+    """Never use a different direction without an exact duty and a timed destination."""
+    trip = row["trip"]
+    target = trip.get("destination")
+    if not isinstance(target, dict) or target.get("name") != trip["headsign"]:
+        return None
+    arrival = target.get("scheduledArrival")
+    if type(arrival) is not int or "brigade" not in trip or trip["headsign"] == item.headsign:
+        return None
+    if item.mode != "BUS" or "_pl-Warszawa_" not in item.trip_id or not _apply(item, row).from_zbiorkom:
+        return None
+    return trip["headsign"], arrival
+
+
+async def _loops(page: api.BoardPage, rows: list[Any], lookup: Lookup) -> api.BoardPage:
+    """Only allow a verified loop to explain a unique line/time pair with different labels."""
+    slots = Counter((d.line, d.scheduled.timestamp() * 1000) for d in page.departures)
+    candidates: dict[tuple[str, float], list[dict[str, Any] | None]] = {}
+    for (line, _, at), row in _index(rows).items():
+        candidates.setdefault((line, at), []).append(row)
+    result = list(page.departures)
+    for index, item in enumerate(result):
+        slot = item.line, item.scheduled.timestamp() * 1000
+        if item.cancelled or item.estimated or item.from_zbiorkom or slots[slot] != 1:
+            continue
+        choices = candidates.get(slot, [])
+        if len(choices) != 1 or not (row := choices[0]):
+            continue
+        evidence = _loop_candidate(item, row)
+        if evidence:
+            leg = await lookup(item.trip_id)
+            if leg and leg.loop(item, *evidence):
+                result[index] = _apply(item, row)
+    return replace(page, departures=tuple(result))
+
+
+async def enrich(fetch: Fetch, code: str, page: api.BoardPage, lookup: Lookup | None = None) -> api.BoardPage:
     """One response covers all lines at the verified stop. Never send a user's line selection."""
     payload = await fetch(f"{_STOPS}/{code}", {"limit": "50"})
     if not isinstance(payload, dict) or not isinstance(payload.get("departures"), list):
         raise TransitousError("Invalid prediction response")
-    return merge(page, payload)
+    merged = merge(page, payload)
+    return await _loops(merged, payload["departures"], lookup) if lookup else merged

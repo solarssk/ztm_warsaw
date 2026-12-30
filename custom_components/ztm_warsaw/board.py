@@ -17,7 +17,7 @@ from typing import Any, Mapping
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
-from .providers import catalog, predictions
+from .providers import catalog, predictions, trip_proof
 from .providers.transport import retry_seconds as _retry_seconds
 from . import transitous as api
 from .providers.vehicles import distance_m
@@ -140,6 +140,8 @@ class Boards:
         self._forecast_retry: dict[Stop, tuple[float]] = {}
         self._live_retry: dict[Stop, tuple[float]] = {}
         self._schedule_retry: dict[Stop, tuple[float]] = {}
+        self._journeys: dict[str, tuple[float, trip_proof.Journey]] = {}
+        self._journey_after = 0.0
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage | None, str]] = {}
         self._locks: dict[Stop, _Gate] = {}
@@ -165,8 +167,8 @@ class Boards:
                 del self._locks[stop]
                 self._expire()
 
-    def _trim[*Fields](
-        self, cache: dict[Stop, tuple[float, *Fields]], ttl: int, now: float, keep_until: float = 0,
+    def _trim[Key, *Fields](
+        self, cache: dict[Key, tuple[float, *Fields]], ttl: int, now: float, keep_until: float = 0,
     ) -> float:
         """Drop expired idle entries and evict the oldest excess entries before scheduling cleanup."""
         deadline = float("inf")
@@ -203,6 +205,7 @@ class Boards:
             self._trim(self._pages, LIVE_TTL, now),
             self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
             self._trim(self._poles, LOCATION_TTL, now),
+            self._trim(self._journeys, SCHEDULE_TTL, now),
             self._trim(self._locations, LOCATION_TTL, now),
             self._trim(self._live_retry, 0, now),
             self._trim(self._schedule_retry, 0, now),
@@ -354,6 +357,33 @@ class Boards:
             self._poles[stop] = now, code
         return code
 
+    async def journey(self, hass: HomeAssistant, key: str) -> trip_proof.Journey | None:
+        """Share optional route evidence. One slow lookup cannot hold up the whole board."""
+        now = monotonic()
+        cached = self._journeys.get(key)
+        if cached and now - cached[0] < SCHEDULE_TTL:
+            return cached[1]
+        if now < self._journey_after:
+            return None
+        self._journey_after = now + 5
+        try:
+            async with asyncio.timeout(1.5):
+                with self.request(live=True):
+                    data = await api._request(hass, "https://api.transitous.org/api/v6/trip", {
+                        "tripId": key, "joinInterlinedLegs": "false",
+                    })
+                trips = await asyncio.to_thread(trip_proof.journeys, data)
+        except api.ServiceUnavailable as err:
+            self._journey_after = _retry_deadline(err.retry_after)
+            return None
+        except (TimeoutError, api.TransitousError):
+            return None
+        if key not in trips:
+            return None
+        self._journeys.update({ident: (now, leg) for ident, leg in trips.items()})
+        self._expire()
+        return trips[key]
+
     async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> tuple[api.BoardPage, str]:
         """Return the usable board and a bounded diagnostic outcome for optional street forecasts."""
         if stop.station or stop.wkd or not predictions.needed(page):
@@ -367,7 +397,9 @@ class Boards:
                     return page, "unconfirmed_pole"
                 if monotonic() < self._predictions_after:
                     return page, "cooldown"
-                merged = await predictions.enrich(partial(api._request, hass), code, page)
+                merged = await predictions.enrich(
+                    partial(api._request, hass), code, page, partial(self.journey, hass),
+                )
                 return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
         except api.RateLimited as err:
             _LOGGER.debug("Zbiorkom forecast rate limit reached (HTTP 429). Keeping Transitous departures")

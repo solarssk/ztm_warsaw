@@ -234,3 +234,8 @@ def test_literal_alphanumeric_duties_and_independent_night_confirmation():
     event["trip"]["brigade"] = "003"
     confirmed, = predictions.merge(page, {"departures": [event]}).departures
     assert confirmed == replace(predicted, boarding_duty="3")
+
+
+def test_explicit_cancellation_does_not_require_a_live_delay():
+    page = predictions.merge(PAGE, {"departures": [_event(isRealtime=False, isCancelled=True)]})
+    assert page.departures == (replace(TRIP, detail_cancelled=True),)

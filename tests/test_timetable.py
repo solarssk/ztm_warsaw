@@ -141,6 +141,7 @@ def scheduled():
     instance.client = timetable.TransitousSource(None, STOP, "151")
     instance.stop_id, instance.stop_nr, instance.line = "1234", "01", "151"
     instance.walking_minutes = 2
+    instance._plan_unsub = None
     instance._previous = None
     instance._started = False
     instance._api_error = False
@@ -789,3 +790,40 @@ async def test_invalid_rail_response_and_invalid_signs(monkeypatch):
     monkeypatch.setattr(api, "_request", AsyncMock(side_effect=[[PLACE, rail], {}]))
     with pytest.raises(api.TransitousError, match="Transitous returned malformed stop search results"):
         await search.search(MagicMock(data={}), "Test")
+
+
+def test_timetable_survives_only_a_bounded_failure_with_a_future_departure(scheduled, monkeypatch):
+    scheduled.last_update_success = False
+    scheduled._api_error = True
+    scheduled.last_update_success_time = NOW - timedelta(minutes=65)
+    scheduled.data.departures = [timetable.ZTMDepartureDataReading(dt=NOW + timedelta(hours=4))]
+    monkeypatch.setattr(sensor.dt_util, "utcnow", lambda: NOW)
+    entry = sensor.ZTMSensor(scheduled, "original", "1234", "01", "151", 3)
+    assert entry.available
+    assert entry.extra_state_attributes["Timetable, Stale"]
+    assert not scheduled.is_fresh(NOW)
+    assert not scheduled.is_usable(NOW + timedelta(minutes=55))
+    scheduled.data.departures.clear()
+    assert not entry.available
+    scheduled.last_update_success = True
+    assert "Timetable, Stale" not in entry.extra_state_attributes
+
+
+def test_plan_expiry_is_not_extended_by_retry(scheduled, monkeypatch):
+    scheduled.hass = MagicMock()
+    scheduled.async_update_listeners = MagicMock()
+    scheduled.last_update_success_time = NOW - timedelta(minutes=80)
+    later = MagicMock()
+    monkeypatch.setattr(coordinator, "async_call_later", later)
+    monkeypatch.setattr(coordinator.dt_util, "utcnow", lambda: NOW)
+    scheduled._limit_plan()
+    scheduled._limit_plan()
+    later.assert_called_once_with(scheduled.hass, 2400, scheduled._expire_plan)
+    scheduled._expire_plan(NOW)
+    scheduled.async_update_listeners.assert_called_once()
+    scheduled._limit_plan()
+    scheduled._cancel_plan_expiry()
+    later.return_value.assert_called_once()
+    scheduled.last_update_success_time = NOW - timedelta(hours=3)
+    scheduled._limit_plan()
+    assert later.call_count == 2

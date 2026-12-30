@@ -2503,3 +2503,76 @@ test("schedule pins show the last observation, recover and expire on every surfa
     assert.equal(icon(), undefined);
   }
 });
+
+test("failed refresh and missing forecasts preserve warnings until their original deadline", async t => {
+  let stamp = now;
+  t.mock.method(Date,"now",()=>stamp);
+  for (const config of surfaces) {
+    for (const failure of ["offline","missing"]) {
+      for (const cancelled of [true,false]) {
+        stamp = now;
+        const row = {trip:"run",headsign:"Test A",scheduled:at(10)};
+        const card = await tripCard(t,config,{demo:sensor("176",at(10))},[
+          {...row,zbiorkom:cancelled ? {cancelled:true} : {estimated:at(20)}},
+        ]);
+        card._hass.callWS = async () => {
+          if (failure === "offline") throw new Error("offline");
+          return {age:0,rows:[row]};
+        };
+        stamp += 61000;
+        await card.refresh();
+        assert.doesNotMatch(card.content.text(),/\b9 min/);
+        if (!cancelled) assert.match(card.content.text(),/08:35/);
+        if (cancelled && config.tile) assert.doesNotMatch(card.content.text(),/08:25/);
+        if (cancelled && !config.tile) assert.match(card.content.text(),/Cancelled/);
+        assert.equal(card.failed, true);
+        stamp = now + 120001;
+        card.render();
+        assert.doesNotMatch(card.content.text(),/08:35|Cancelled/);
+        card._hass.callWS = async () => ({age:0,rows:[{...row,estimated:at(12)}]});
+        await card.refresh();
+        assert.match(card.content.text(),/08:27/);
+      }
+    }
+  }
+});
+
+test("a fresh correction immediately replaces a retained cancellation", async t => {
+  let stamp = now;
+  t.mock.method(Date,"now",()=>stamp);
+  const row = {trip:"run",headsign:"Test A",scheduled:at(10)};
+  const card = await tripCard(t,{tile:true},{demo:sensor("176",at(10))},[{...row,cancelled:true}]);
+  stamp += 61000;
+  card._hass.callWS = async () => ({age:0,rows:[row]});
+  await card.refresh();
+  assert.doesNotMatch(card.content.text(),/08:25/);
+  card._hass.callWS = async () => ({age:0,rows:[{...row,estimated:at(10)}]});
+  await card.refresh();
+  assert.ok(hasMarker(card.frame,"on-time"));
+});
+
+test("the list shares the exact punctuality dot and a stale plan warns on tiles", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const card = await tripCard(t,{},states,[{...gpsRow,zbiorkom:{estimated:gpsRow.scheduled}}]);
+  assert.ok(hasMarker(card.frame,"on-time"));
+  tapFirst(card);
+  assert.match(card.dialog.text(),/On time/);
+  const demo = sensor("176",at(10));
+  demo.attributes["Timetable, Stale"] = true;
+  const tile = await tripCard(t,{tile:true},{demo});
+  assert.ok(tile.frame.all().some(n=>n.icon==="mdi:alert-circle-outline"));
+  assert.match(tile.frame.text(),/08:25/);
+});
+
+test("a future supplementary forecast is distinguishable from a running trip", async t => {
+  let stamp = now;
+  t.mock.method(Date,"now",()=>stamp);
+  const row = {trip:"20260103_08:20_pl-Warszawa_run",headsign:"Test A",scheduled:at(10),zbiorkom:{estimated:at(10)}};
+  const card = await tripCard(t,{tile:true},states,[row]);
+  tapFirst(card);
+  assert.match(card.dialog.text(),/Expected · On time/);
+  assert.equal(card.frame.all().find(n=>n.className==="on-time").title,"Expected · On time");
+  stamp += 301000;
+  await card.refresh();
+  assert.equal(card.frame.all().find(n=>n.className==="on-time").title,"On time");
+});
