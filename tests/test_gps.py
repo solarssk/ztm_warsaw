@@ -1267,6 +1267,85 @@ async def test_partial_gap_is_confirmed_per_line_and_recovery_must_persist(runti
     assert probes == [(i, {"N64"}) for i in (60, 90, 120, 150)]
 
 
+async def test_mkuran_outage_backs_off_until_a_fresh_response(runtime, monkeypatch, caplog):
+    _, feed, clock = runtime
+    feed._wants[lambda: "151"] = MagicMock()
+    attempts = []
+    caplog.set_level(logging.DEBUG, logger=gps.__name__)
+
+    async def download(_hass, lines, *, backup=False, **kwargs):
+        """Keep the primary offline long enough to observe two capped retry intervals."""
+        if not backup:
+            raise gps.FeedError("HTTP 429", 3600)
+        attempts.append(clock[0])
+        if clock[0] == 2100:
+            stamp = STAMP + clock[0]
+            return wire.parse(_header(stamp) + _event(stamp=stamp), lines, stamp)
+        raise gps.ExpiredSnapshot("stale")
+
+    monkeypatch.setattr(gps, "fetch", download)
+    for elapsed in range(0, 2101, 30):
+        clock[0] = elapsed
+        await feed.poll()
+    assert attempts == [0, 60, 180, 420, 900, 1500, 2100]
+    assert feed.find("151", TRIP)
+    assert feed.diagnostics("151")["backup_error"] is None
+    assert caplog.text.count("Backup GPS from mkuran.pl also failed") == 1
+    assert caplog.text.count("mkuran.pl GPS recovered") == 1
+    assert caplog.text.count("mkuran.pl retry failed") == 5
+    for elapsed in (2130, 2160, 2190):
+        clock[0] = elapsed
+        await feed.poll()
+    assert attempts[-2:] == [2130, 2190]
+    assert caplog.text.count("Backup GPS from mkuran.pl also failed") == 2
+
+
+async def test_mkuran_backoff_follows_the_provider_across_partial_and_full_gaps(runtime, monkeypatch, caplog):
+    _, feed, clock = runtime
+    feed._wants = {lambda: "151": MagicMock(), lambda: "N64": MagicMock()}
+    monkeypatch.setattr(feed, "_expected", lambda lines: lines)
+    caplog.set_level(logging.INFO, logger=gps.__name__)
+    attempts = []
+    primary = []
+
+    async def download(_hass, lines, *, backup=False, **kwargs):
+        """Lose the whole primary once, then restore everything except the night line."""
+        elapsed = clock[0]
+        if backup:
+            attempts.append(elapsed)
+            if elapsed == 210:
+                clock[0] += 5  # Retry-After starts when the response arrives.
+                raise gps.FeedError("HTTP 503", 900)
+            if elapsed != 1140:
+                raise gps.FeedError("timeout")
+        else:
+            primary.append(elapsed)
+            if elapsed == 90:
+                raise gps.FeedError("timeout")
+        stamp = STAMP + elapsed
+        return wire.parse(_header(stamp) + _event(stamp=stamp), lines, stamp)
+
+    monkeypatch.setattr(gps, "fetch", download)
+    for elapsed in range(0, 1201, 30):
+        clock[0] = elapsed
+        await feed.poll()
+        if elapsed != 90:
+            assert feed.find("151", TRIP)
+            assert not feed.outage("151")
+        if elapsed == 60:
+            assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+        if elapsed == 240:
+            assert feed.diagnostics("N64")["retry_in_seconds"] == 875
+        if elapsed == 1140:
+            assert not feed.outage("N64")
+    assert attempts == [30, 90, 210, 1140, 1200]
+    assert primary == list(range(0, 1201, 30))
+    assert feed.diagnostics("N64")["retry_in_seconds"] == 60
+    assert caplog.text.count("mkuran.pl could not fill GPS gaps") == 2
+    assert caplog.text.count("mkuran.pl GPS recovered") == 1
+    assert caplog.text.count("Backup GPS from mkuran.pl also failed") == 1
+
+
 async def test_quiet_line_probe_respects_retry_and_unload(runtime, monkeypatch):
     hass, feed, clock = runtime
     main = wire.parse(_header() + _event(), {"151"}, STAMP)

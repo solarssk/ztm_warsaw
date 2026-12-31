@@ -31,6 +31,7 @@ from .providers.vehicles import POLL_EVERY, WANTED_WITHIN, Vehicle, Wanted
 _LOGGER = logging.getLogger(__name__)
 URL = "https://mkuran.pl/gtfs/warsaw/vehicles.pb"
 KEY = f"{DOMAIN}_gps"
+_BACKUP_RETRY_SECONDS = (60, 120, 240, 480, 600)
 
 
 class ExpiredSnapshot(FeedError):
@@ -233,6 +234,7 @@ class GPSFeed:
         self._pending_lines: set[str] | None = None
         self._next = 0.0
         self._backup_next = 0.0
+        self._backup_failures = 0
         self._assignments = _DutyReports()
         self.city_notice = CityNotice()
         self._partial_errors: dict[str, str] = {}
@@ -346,7 +348,7 @@ class GPSFeed:
             self._next = due
         try:
             if backup:
-                snapshot = await fetch(self.hass, lines, backup=True)
+                snapshot = await self._fetch_backup(lines)
             else:
                 snapshot = await fetch(self.hass, lines, assignments=self._assignments)
         except FeedError as err:
@@ -368,17 +370,32 @@ class GPSFeed:
         if pending:
             self._accept(snapshot, pending, backup=backup)
 
-    def _backup_failure(self, err: FeedError) -> None:
-        """Warn once per backup outage and respect the provider's retry delay on every failure."""
-        delay = max(60, err.delay)
-        if self._backup_error is None:
+    async def _fetch_backup(self, lines: set[str]) -> Snapshot:
+        """Only a valid mkuran snapshot ends its outage, even if a requested line is quiet."""
+        page = await fetch(self.hass, lines, backup=True)
+        if self._backup_failures:
+            _LOGGER.info("mkuran.pl GPS recovered after %d failed requests", self._backup_failures)
+            self._backup_failures = 0
+        return page
+
+    def _backup_failure(self, err: FeedError, *, partial: bool = False) -> None:
+        """Share a retry deadline across line gaps and citywide failures, starting at response time."""
+        index = min(self._backup_failures, len(_BACKUP_RETRY_SECONDS) - 1)
+        delay = max(_BACKUP_RETRY_SECONDS[index], err.delay)
+        self._backup_failures += 1
+        self._backup_next = monotonic() + delay
+        if not partial and self._backup_error is None:
             _LOGGER.warning(
                 "Backup GPS from mkuran.pl also failed (%s). Neither source returned new positions. "
                 "Next backup attempt in at least %.0f s. Timetables continue",
                 err, delay,
             )
-        self._backup_error = str(err)
-        self._backup_next = monotonic() + delay
+        elif self._backup_failures == 1:
+            _LOGGER.info("mkuran.pl could not fill GPS gaps (%s). Keeping zbiorkom.live positions. Retrying in at least %.0f s", err, delay)
+        else:
+            _LOGGER.debug("mkuran.pl retry failed (%s). Retrying in at least %.0f s", err, delay)
+        if not partial:
+            self._backup_error = str(err)
 
     def _wait_for_recovery(self, snapshot: Snapshot, lines: set[str]) -> bool:
         """Keep a working backup through one isolated primary success."""
@@ -443,11 +460,10 @@ class GPSFeed:
         """Share one backup request and respect backoff even during partial outages."""
         now = monotonic()
         try:
-            page = await fetch(self.hass, targets, backup=True)
+            page = await self._fetch_backup(targets)
         except FeedError as err:
-            self._backup_next = now + max(60, err.delay)
+            self._backup_failure(err, partial=True)
             self._partial_errors.update(dict.fromkeys(targets, str(err)))
-            _LOGGER.debug("mkuran.pl could not fill GPS gaps (%s). Keeping zbiorkom.live positions and retrying in at least %.0f s", err, max(60, err.delay))
             return None
         self._partial_errors.clear()
         found = targets.intersection(v.line for v in page.positions)
