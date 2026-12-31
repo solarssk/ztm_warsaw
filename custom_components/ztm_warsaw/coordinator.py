@@ -14,7 +14,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .models import ZTMDepartureData, ZTMDepartureDataReading
+from .models import WARSAW, ZTMDepartureData, ZTMDepartureDataReading
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ def store_key(entry_id: str) -> str:
 
 
 _EPOCH = datetime.min.replace(tzinfo=timezone.utc)
+MAX_PLAN_AGE = timedelta(hours=2)
 RETRY_AFTER = 300  # seconds to wait before asking again after a failed request
 MAX_RETRY_AFTER = 3600  # the wait doubles with every failure in a row, up to the hourly refresh
 
@@ -56,6 +57,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
         self.last_update_success_time: datetime | None = None
         self._api_error = False
         self._retry_unsub: CALLBACK_TYPE | None = None
+        self._plan_unsub: CALLBACK_TYPE | None = None
         self._ref = entry_id
         self._failures = 0  # consecutive retry attempts
         self._refreshing = asyncio.Lock()
@@ -125,8 +127,38 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
         return [d for d in self.known() if d.dt and d.dt >= now]
 
     def is_usable(self, now: datetime) -> bool:
-        """Hide data after an unsuccessful refresh."""
-        return self.is_fresh(now)
+        """Allow one missed hourly refresh only within the original calendar window."""
+        if self.is_fresh(now):
+            return True
+        stamp = getattr(self, "last_update_success_time", None)
+        if not self._api_error or stamp is None or not self.data or not self.data.service_date:
+            return False
+        days = (now.astimezone(WARSAW).date() - self.data.service_date).days
+        return (
+            days in (0, 1) and timedelta() <= now - stamp < MAX_PLAN_AGE
+            and any(row.dt and row.dt >= now + timedelta(minutes=self.walking_minutes) for row in self.data.departures)
+        )
+
+    def _cancel_plan_expiry(self) -> None:
+        """A new schedule replaces the deadline, including on entry unload."""
+        if self._plan_unsub:
+            self._plan_unsub()
+            self._plan_unsub = None
+
+    @callback
+    def _expire_plan(self, _now: datetime) -> None:
+        """Repeated failures need not trigger Home Assistant listeners, so wake them once."""
+        self._plan_unsub = None
+        self.async_update_listeners()
+
+    def _limit_plan(self) -> None:
+        """Never renew the grace period on retries."""
+        stamp = getattr(self, "last_update_success_time", None)
+        if stamp is None or self._plan_unsub:
+            return
+        remaining = (stamp + MAX_PLAN_AGE - dt_util.utcnow()).total_seconds()
+        if remaining > 0:
+            self._plan_unsub = async_call_later(self.hass, remaining, self._expire_plan)
 
     async def _async_update_data(self) -> ZTMDepartureData:
         """Share a successful refresh with concurrent callers."""
@@ -146,11 +178,13 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
             self._api_error = True
             if self._started:
                 self._retry_soon()
+                self._limit_plan()
             raise UpdateFailed(
                 f"Transitous timetable unavailable for line {self.line}, stop {self.stop_id}/{self.stop_nr}: {err}. Home Assistant will retry automatically",
                 translation_domain=DOMAIN,
                 translation_key="timetable_unavailable",
             ) from err
+        self._cancel_plan_expiry()
         self.last_update_success_time = dt_util.utcnow()
         self._api_error = False
         self._failures = 0
@@ -162,6 +196,7 @@ class ZTMStopCoordinator(DataUpdateCoordinator[ZTMDepartureData | None]):
         if self._ztm_shutdown_done:
             return
         self._ztm_shutdown_done = True
+        self._cancel_plan_expiry()
         self.data = None
         if self._retry_unsub:
             self._retry_unsub()

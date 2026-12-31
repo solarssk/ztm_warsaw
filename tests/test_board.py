@@ -497,3 +497,12 @@ async def test_service_retry_is_bounded_and_scoped_to_stop_and_operation(monkeyp
     assert await fetch(POLE, live) == page
     assert affected.await_count == 3
     independent.assert_awaited_once()
+
+
+async def test_timetable_only_response_marks_forecast_outage(client):
+    hass, connection, _ = client
+    boards = hass.data[card._CACHE]
+    boards.get.return_value = api.BoardPage((), None), 0
+    boards.diagnostics.return_value = {"zbiorkom": "timeout"}
+    await card.websocket_board.__wrapped__(hass, connection, MSG)
+    assert connection.send_result.call_args.args[1] == {"age": 0, "rows": [], "forecast_unavailable": True}

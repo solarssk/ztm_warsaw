@@ -186,19 +186,19 @@ async function live({size}) {
   card.pages.set(sensor, before);
   card.render();
   await settle();
-  check(!card.frame.querySelector("a,.early,.late") &&
-    Boolean(box.querySelector(".on-time")?.offsetWidth) === (size !== "board") && box.textContent.includes("23:50"),
+  check(!card.frame.querySelector(".early,.late") && Boolean(card.frame.querySelector("a")) === (size === "board") &&
+    box.querySelector(".on-time")?.offsetWidth && box.textContent.includes("23:50"),
     "Incorrect punctuality indicator or unexpected credit");
 }
 
 async function expire() {
-  // Switch GPS providers without losing the marker or adding a dashboard link.
+  // Switch GPS providers without changing the forecast attribution.
   const backup = position();
   backup.attributes["Trip match"] = "schedule";
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(card.frame.querySelector(".gps")?.offsetWidth && !card.frame.querySelector("a"),
+  check(card.frame.querySelector(".gps")?.offsetWidth && card.frame.querySelectorAll("a").length === Number(!card.config.tile),
     "Switching GPS feeds hid the pin or added a dashboard link");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");
