@@ -57,6 +57,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       skip: ${{ steps.tag.outputs.skip }}
+      refresh: ${{ steps.tag.outputs.refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -83,6 +84,13 @@ jobs:
           # that run must find the Release and stop too.
           if [[ "$REF_TYPE" != "tag" ]] && git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
+          # One-time exception for the original, untagged draft. A replacement has a different ID.
+          elif [[ "$GITHUB_REPOSITORY" == solarssk/ztm_warsaw && "$REF_TYPE" == branch &&
+                  "$REF_NAME" == main && "$tag" == v2.1.1 ]] &&
+               gh api repos/solarssk/ztm_warsaw/releases/502196017 |
+                 jq -e '.draft and .tag_name == "v2.1.1" and .target_commitish == "9433762d993721e58999b9e7094621ecccf095d2"' >/dev/null; then
+            echo "refresh=true" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
           elif gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qxF "$tag"; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -150,6 +158,25 @@ jobs:
 
       - name: Sign the zip (keyless)
         run: cosign sign-blob --yes --bundle "${RUNNER_TEMP}/ztm_warsaw.zip.sigstore.json" "${RUNNER_TEMP}/ztm_warsaw.zip"
+
+      - name: Preserve the superseded 2.1.1 draft after signing
+        if: needs.plan.outputs.refresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/solarssk/ztm_warsaw
+          old="$repo/releases/502196017"
+          archive=archive-2.1.1-9433762
+          # Refuse a concurrent push, tag, edit or publication. Never delete either asset.
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "$repo/git/matching-refs/tags/v2.1.1" --jq '[.[] | select(.ref == "refs/tags/v2.1.1")] | length')" = 0
+          gh api "$old" | jq -e '
+            .draft and .tag_name == "v2.1.1" and .updated_at == "2026-12-29T10:09:38Z" and
+            .target_commitish == "9433762d993721e58999b9e7094621ecccf095d2" and
+            ([.assets[].id] | sort) == [964311333,964311334]' >/dev/null
+          gh api --method PATCH "$old" -f tag_name="$archive" -f name="Archived draft 2.1.1 (9433762) - do not publish" |
+            jq -e --arg archive "$archive" '.draft and .tag_name == $archive' >/dev/null
 
       - name: Create the draft Release
         env:
