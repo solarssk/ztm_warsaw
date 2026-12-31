@@ -167,7 +167,7 @@ jobs:
           set -euo pipefail
           repo=repos/solarssk/ztm_warsaw
           old="$repo/releases/502196017"
-          archive=archive-2.1.1-9433762
+          archive="archive-2.1.1-9433762"
           # Refuse a concurrent push, tag, edit or publication. Never delete either asset.
           test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api "$repo/git/matching-refs/tags/v2.1.1" --jq '[.[] | select(.ref == "refs/tags/v2.1.1")] | length')" = 0
@@ -175,7 +175,7 @@ jobs:
             .draft and .tag_name == "v2.1.1" and .updated_at == "2026-12-29T10:09:38Z" and
             .target_commitish == "9433762d993721e58999b9e7094621ecccf095d2" and
             ([.assets[].id] | sort) == [964311333,964311334]' >/dev/null
-          gh api --method PATCH "$old" -f tag_name="$archive" -f name="Archived draft 2.1.1 (9433762) - do not publish" |
+          gh api --method PATCH "$old" -F draft=true -f tag_name="$archive" -f name="Archived draft 2.1.1 (9433762) - do not publish" |
             jq -e --arg archive "$archive" '.draft and .tag_name == $archive' >/dev/null
 
       - name: Create the draft Release

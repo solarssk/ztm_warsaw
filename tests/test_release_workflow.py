@@ -108,4 +108,5 @@ def test_only_the_original_draft_can_be_archived_after_signing():
     assert "releases/502196017" in plan and "releases/502196017" in script
     assert script.index('.draft and .tag_name == "v2.1.1"') < script.index("api --method PATCH")
     assert ".updated_at ==" in script and ".target_commitish ==" in script
+    assert "-F draft=true" in script
     assert ".draft and .tag_name == $archive" in script
