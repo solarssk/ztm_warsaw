@@ -4,18 +4,6 @@
 
 ## [Unreleased]
 
-### Polski
-
-#### 🔧 Naprawiono
-
-- **Przerwy w działaniu GPS.** Przy dłuższej awarii zapasowego źródła integracja rzadziej ponawia połączenia, a pozycje ze Zbiorkomu nadal odświeżają się jak zwykle.
-
-### English
-
-#### 🔧 Fixed
-
-- **GPS outages.** During a prolonged backup outage, the integration retries less often while positions from Zbiorkom continue to update as usual.
-
 ## [2.1.1] - 2026-12-29
 
 ### Polski
@@ -27,6 +15,7 @@
 
 #### 🔧 Naprawiono
 
+- **Przerwy w działaniu GPS.** Przy dłuższej awarii zapasowego źródła integracja rzadziej ponawia połączenia, a pozycje ze Zbiorkomu nadal odświeżają się jak zwykle.
 - **Rozkład podczas awarii.** Po nieudanym odświeżeniu nadal widać nadchodzące kursy z ostrzeżeniem, jeśli rozkład ma mniej niż dwie godziny.
 - **Opóźnienia i odwołania.** Krótka przerwa w prognozach nie usuwa od razu ostatniej informacji o opóźnieniu lub odwołaniu.
 - **Punktualność na liście.** Lista i kafelki pokazują ten sam status, a pusta kropka oznacza prognozę przed rozpoczęciem kursu.
@@ -66,6 +55,7 @@
 
 #### 🔧 Fixed
 
+- **GPS outages.** During a prolonged backup outage, the integration retries less often while positions from Zbiorkom continue to update as usual.
 - **Timetables during outages.** After a failed refresh, upcoming departures remain visible with a warning if the timetable is less than two hours old.
 - **Delays and cancellations.** A brief gap in predictions no longer immediately clears the last reported delay or cancellation.
 - **On-time departures on the list.** The list and tiles now agree, with a hollow dot for forecasts before the trip starts.
