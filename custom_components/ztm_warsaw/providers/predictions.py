@@ -147,7 +147,7 @@ def _loop_candidate(item: api.Departure, row: dict[str, Any]) -> tuple[str, int]
     return trip["headsign"], arrival
 
 
-async def _loops(page: api.BoardPage, rows: list[Any], lookup: Lookup) -> api.BoardPage:
+async def verify_loops(page: api.BoardPage, rows: list[Any], lookup: Lookup) -> api.BoardPage:
     """Only allow a verified loop to explain a unique line/time pair with different labels."""
     slots = Counter((d.line, d.scheduled.timestamp() * 1000) for d in page.departures)
     candidates: dict[tuple[str, float], list[dict[str, Any] | None]] = {}
@@ -169,10 +169,9 @@ async def _loops(page: api.BoardPage, rows: list[Any], lookup: Lookup) -> api.Bo
     return replace(page, departures=tuple(result))
 
 
-async def enrich(fetch: Fetch, code: str, page: api.BoardPage, lookup: Lookup | None = None) -> api.BoardPage:
+async def enrich(fetch: Fetch, code: str, page: api.BoardPage) -> tuple[api.BoardPage, list[Any]]:
     """One response covers all lines at the verified stop. Never send a user's line selection."""
     payload = await fetch(f"{_STOPS}/{code}", {"limit": "50"})
     if not isinstance(payload, dict) or not isinstance(payload.get("departures"), list):
         raise TransitousError("Invalid prediction response")
-    merged = merge(page, payload)
-    return await _loops(merged, payload["departures"], lookup) if lookup else merged
+    return merge(page, payload), payload["departures"]

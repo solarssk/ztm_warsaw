@@ -104,14 +104,15 @@ async def test_loop_requires_matching_duty_pole_order_and_terminal_time():
     row = dict(trip=trip, scheduledDeparture=(STAMP - 300) * 1000, delay=80000, isCancelled=False, isRealtime=True)
     fetch = AsyncMock(return_value={"departures": [row]})
     lookup = AsyncMock(return_value=trip_proof.journeys({"legs": [_leg()]})[TRIP])
-    merged = await predictions.enrich(fetch, "test", page, lookup)
+    exact, rows = await predictions.enrich(fetch, "test", page)
+    merged = await predictions.verify_loops(exact, rows, lookup)
     assert merged.departures == (replace(dep, detail_estimated=dep.scheduled + timedelta(seconds=80)),)
     for altered in [dict(trip, destination={"name": "Loop"}), dict(trip, brigade="2"), dict(trip, destination=None), dict(trip, destination=dict(destination, scheduledArrival=1))]:
-        assert await predictions._loops(page, [dict(row, trip=altered)], lookup) == page
+        assert await predictions.verify_loops(page, [dict(row, trip=altered)], lookup) == page
     for other in (replace(dep, stop_id="pl-Warszawa_2"), replace(dep, headsign="Other"), replace(dep, estimated=NOW)):
         wrong = replace(page, departures=(other,))
-        assert await predictions._loops(wrong, [row], lookup) == wrong
-    assert await predictions._loops(page, [row, row], lookup) == page
+        assert await predictions.verify_loops(wrong, [row], lookup) == wrong
+    assert await predictions.verify_loops(page, [row, row], lookup) == page
 
 
 async def test_live_feed_keeps_the_position_when_route_proof_is_offline(monkeypatch):
@@ -145,3 +146,32 @@ def test_reject_invalid_legs_and_non_depot_variants():
     assert not _page([_hint(1, "Loop", 1), _hint(2, "Centre", 3)], {(exact, "Elsewhere")})[1]
     disputed = {(exact, "Centre"), (exact, "Other"), (TRIP, "Centre")}
     assert not _page([_hint(1, "Loop", 1), _hint(2, "Centre", 3)], disputed)[1]
+
+
+async def test_loop_timeout_preserves_other_exact_forecasts(monkeypatch):
+    import asyncio
+
+    dep = transitous.Departure("pl-Warszawa_1", TRIP, "151", "Centre", NOW - timedelta(minutes=5), None, False, mode="BUS")
+    exact = replace(dep, scheduled=NOW, trip_id=TRIP + "-other")
+    page = transitous.BoardPage((dep, exact), None)
+    destination = dict(name="Loop", scheduledArrival=(STAMP + 240) * 1000)
+    trip = dict(route=dict(name="151", type=3, agency="default"), headsign="Loop", brigade="001", destination=destination)
+    row = dict(trip=trip, scheduledDeparture=(STAMP - 300) * 1000, delay=80000, isCancelled=False, isRealtime=True)
+    other = dict(row, trip=dict(trip, headsign="Centre"), scheduledDeparture=STAMP * 1000)
+    boards = board.Boards()
+    monkeypatch.setattr(boards, "_forecast_pole", AsyncMock(return_value="test"))
+    monkeypatch.setattr(transitous, "_request", AsyncMock(return_value={"departures": [row, other]}))
+    deadline = asyncio.timeout(None)
+    monkeypatch.setattr(asyncio, "timeout", lambda seconds: deadline)
+
+    async def slow_route(hass, key):
+        """Expire the shared budget after receiving both forecasts."""
+        deadline.reschedule(asyncio.get_running_loop().time())
+        await asyncio.Event().wait()
+
+    lookup = AsyncMock(side_effect=slow_route)
+    monkeypatch.setattr(boards, "journey", lookup)
+    result, outcome = await boards._supplement(None, board.Stop(52, 21, "West", "01", False), page)
+    lookup.assert_awaited_once_with(None, TRIP)
+    assert result.departures == (dep, replace(exact, detail_estimated=NOW + timedelta(seconds=80)))
+    assert outcome == "applied"

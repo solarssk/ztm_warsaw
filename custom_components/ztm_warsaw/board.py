@@ -390,6 +390,7 @@ class Boards:
             return page, "not_needed"
         if monotonic() < max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0]):
             return page, "cooldown"
+        merged = None
         try:
             async with asyncio.timeout(3):
                 code = await self._forecast_pole(hass, stop)
@@ -397,10 +398,8 @@ class Boards:
                     return page, "unconfirmed_pole"
                 if monotonic() < self._predictions_after:
                     return page, "cooldown"
-                merged = await predictions.enrich(
-                    partial(api._request, hass), code, page, partial(self.journey, hass),
-                )
-                return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
+                merged, rows = await predictions.enrich(partial(api._request, hass), code, page)
+                merged = await predictions.verify_loops(merged, rows, partial(self.journey, hass))
         except api.RateLimited as err:
             _LOGGER.debug("Zbiorkom forecast rate limit reached (HTTP 429). Keeping Transitous departures")
             self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
@@ -408,17 +407,20 @@ class Boards:
         except api.ServiceUnavailable as err:
             _LOGGER.debug("Zbiorkom forecasts unavailable (HTTP 503). Keeping Transitous departures")
             self._forecast_retry[stop] = (_retry_deadline(err.retry_after),)
+            return page, "unavailable"
         except api.StopNotFound:
             _LOGGER.debug("Zbiorkom stop not found (HTTP 404). The next forecast request will check the stop again")
             self._poles.pop(stop, None)
             return page, "unconfirmed_pole"
         except TimeoutError:
-            _LOGGER.debug("Zbiorkom forecast timed out after 3 s. Keeping Transitous departures")
-            return page, "timeout"
+            if merged is None:
+                _LOGGER.debug("Zbiorkom forecast timed out after 3 s. Keeping Transitous departures")
+                return page, "timeout"
+            _LOGGER.debug("Route verification timed out. Keeping exact forecast matches")
         except api.TransitousError as err:
             _LOGGER.debug("Zbiorkom forecast failed (%s). Keeping Transitous departures", err)
             return page, "unavailable"
-        return page, "unavailable"
+        return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
 
     async def _fetch(
         self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,
