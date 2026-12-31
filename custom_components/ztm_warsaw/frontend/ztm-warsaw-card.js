@@ -1278,8 +1278,7 @@ function streetService(row, attrs) {
   return !rail.test(row.trip) && !rail.test(attrs["Stop, Transitous ID"]);
 }
 
-function tripSummary(row, attrs, pin, now, language, t, {config, following, showSource}) {
-  const box = element("div", "details");
+function appendStopHeading(box, row, attrs, config, t) {
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
   if (stop) {
     const heading = element("div", "stop");
@@ -1296,6 +1295,11 @@ function tripSummary(row, attrs, pin, now, language, t, {config, following, show
     }
     box.append(heading);
   }
+}
+
+function tripSummary(row, attrs, pin, now, language, t, {config, following, showSource}) {
+  const box = element("div", "details");
+  appendStopHeading(box, row, attrs, config, t);
   if (row.held) box.append(element("small", "", t.offline));
   if (attrs["Timetable, Stale"]) box.append(element("small", "", t.partial));
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(following, config, now, language, t));

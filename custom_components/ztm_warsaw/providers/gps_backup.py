@@ -171,6 +171,11 @@ def _resolve(
             checks.append(DepotCheck(key, report, start, stamp))
     current = entry[0] if entry and entry[1] == report.destination else None
     later = updates.get((ident, line, stamp, day), set())
+    return _assignments(report, current, start, later)
+
+
+def _assignments(report: Report, current: str | None, start: str, later: set[tuple[str, str]]) -> Match:
+    """Discard competing and oversized assignments before they reach map consumers."""
     # At most the current trip and five following runs belong to one observation.
     upcoming = tuple(key for time, key in sorted(later) if time > start)
     # Different starts must never claim a single boarding, even on the same bus.
@@ -179,7 +184,7 @@ def _resolve(
         upcoming = ()
     if len(set(upcoming)) != len(upcoming) or len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
         upcoming = ()
-    return line, current, report.stamp if current or upcoming else None, upcoming
+    return report.line, current, report.stamp if current or upcoming else None, upcoming
 
 
 def _day_service(city: set[tuple[str, str]], reports: Reports) -> bool:
