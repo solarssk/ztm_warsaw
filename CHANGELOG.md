@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### Polski
+
+#### 🔧 Naprawiono
+
+- **Przerwy w działaniu GPS.** Przy dłuższej awarii zapasowego źródła integracja rzadziej ponawia połączenia, a pozycje ze Zbiorkomu nadal odświeżają się jak zwykle.
+
+### English
+
+#### 🔧 Fixed
+
+- **GPS outages.** During a prolonged backup outage, the integration retries less often while positions from Zbiorkom continue to update as usual.
+
 ## [2.1.1] - 2026-12-29
 
 ### Polski
