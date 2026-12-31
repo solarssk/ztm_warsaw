@@ -394,14 +394,12 @@ function waitingForReading(row, page, now) {
     now < row.at + refreshInterval;
 }
 
-function predictedRows(entity, attrs, page, options, now, details) {
+function predictedRows(entity, attrs, page, options, now) {
   const rows = [];
   const walk = options.walking === false ? 0 : Number(attrs["Walking time, Minutes"] || 0);
   for (const raw of page.rows) {
-    // Tiles also need an exact match to show the punctuality dot.
-    const base = predictionRow(entity, attrs, raw);
-    const update = effectiveDeparture(base);
-    const row = details || options.tile || update.cancelled || update.at !== base.at ? update : base;
+    const row = effectiveDeparture(predictionRow(entity, attrs, raw));
+    if (raw.heldUntil) row.held = true;
     if (!Number.isFinite(row.at) || !Number.isFinite(row.planned)) continue;
     if (row.at < now) {
       if (walk || !waitingForReading(row, page, now)) continue;
@@ -460,12 +458,16 @@ function coversToday({state, attributes}, now, tomorrow) {
   return false;
 }
 
-function mergedRows(entity, sensor, scheduled, page, options, now, details = false) {
+function mergedRows(entity, sensor, scheduled, page, options, now) {
   if (options.realtime === false || !Number.isFinite(page?.expires) || page.expires <= now || !page.rows.length) return scheduled;
   // Match before filtering so an early or cancelled trip cannot reappear as scheduled.
-  const live = predictedRows(entity, sensor.attributes, page, options, now, details);
+  const rows = page.rows.flatMap(raw => {
+    if (!raw.heldUntil || now < raw.heldUntil) return [raw];
+    return raw.fallback ? [raw.fallback] : [];
+  });
+  const live = predictedRows(entity, sensor.attributes, {...page, rows}, options, now);
   const remaining = [...scheduled];
-  for (const dep of page.rows) {
+  for (const dep of rows) {
     const planned = Date.parse(dep.scheduled);
     const index = remaining.findIndex(row => row.at === planned && row.headsign === dep.headsign);
     if (index >= 0) remaining.splice(index, 1);
@@ -482,6 +484,7 @@ export function board(states, entities, limit, now, options = {}, pages = new Ma
       unavailable = true;
       continue;
     }
+    if (sensor.attributes?.["Timetable, Stale"]) unavailable = true;
     const scheduled = sensorRows(entity, sensor, now);
     if (!scheduled) unavailable = true;
     rows.push(...mergedRows(entity, sensor, scheduled ?? [], pages.get(entity), options, now));
@@ -568,13 +571,22 @@ function displayTime(row) {
   return row.live && Math.abs(row.at - row.planned) < 60000 ? row.planned : row.at;
 }
 
+function punctuality(row, t) {
+  const start = scheduledStart(row);
+  return row.zbiorkom && Number.isFinite(start) && start > Date.now() ? t.expected + " · " + t.onTime : t.onTime;
+}
+
 function deviation(row, language, t) {
   // Compare the same minutes as the two clocks, even across midnight.
   const minutes = Math.floor(displayTime(row) / 60000) - Math.floor(row.planned / 60000);
   if (minutes === 0) {
     const dot = element("span", "on-time");
     dot.role = "img";
-    dot.title = dot.ariaLabel = t.onTime;
+    dot.title = dot.ariaLabel = punctuality(row, t);
+    if (dot.title !== t.onTime) {
+      dot.style.background = "transparent";
+      dot.style.border = "1px solid currentColor";
+    }
     return dot;
   }
   const label = durationText(Math.abs(minutes), language);
@@ -936,26 +948,63 @@ function snapshot(hass, entity) {
   return slot;
 }
 
+function warningKey(row) {
+  return JSON.stringify([row.trip, row.headsign, Date.parse(row.scheduled)]);
+}
+
+function needsProtection(row) {
+  const update = row.estimated == null && !row.cancelled ? row.zbiorkom : row;
+  return update?.cancelled === true || Date.parse(update?.estimated) > Date.parse(row.scheduled);
+}
+
+// A timetable alone cannot retract a cancellation or shorten a confirmed delay.
+// Keep the original deadline even when multiple partial responses arrive.
+function protectWarnings(previous, current, now) {
+  if (!previous || previous.expires <= now) return current;
+  const prior = new Map();
+  for (const row of previous.rows) {
+    const heldUntil = row.heldUntil ?? previous.expires;
+    if (row.trip && heldUntil > now && needsProtection(row)) {
+      prior.set(warningKey(row), {...row, heldUntil, gps:undefined});
+    }
+  }
+  if (!prior.size) return current;
+  const rows = (current?.rows ?? []).map(row => {
+    const key = warningKey(row);
+    const old = prior.get(key);
+    prior.delete(key);
+    if (!old || row.cancelled || row.estimated != null || row.zbiorkom?.cancelled || row.zbiorkom?.estimated) return row;
+    return {...old, fallback:row, gps:row.gps};
+  });
+  rows.push(...prior.values());
+  if (!rows.some(row => row.heldUntil)) return current;
+  return {rows, expires:current?.expires ?? previous.expires, partial:true};
+}
+
 async function requestPage(hass, entity, slot) {
   const page = await hass.callWS({ type: "ztm_warsaw/board", entity_id: entity });
   if (!Array.isArray(page?.rows) || !Number.isFinite(page.age) || page.age < 0) {
     throw new TypeError("Invalid departure page");
   }
   const rows = page.rows.filter(validPrediction);
-  const result = { rows, expires: Date.now() + pageLifetime - page.age * 1000, partial: rows.length !== page.rows.length };
-  if (!result.partial) slot.page = result;
-  return result;
+  const result = {
+    rows, expires: Date.now() + pageLifetime - page.age * 1000,
+    partial: page.forecast_unavailable === true || rows.length !== page.rows.length,
+  };
+  const guarded = protectWarnings(slot.page, result, Date.now());
+  if (!result.partial || guarded !== result) slot.page = guarded;
+  return guarded;
 }
 
 function freshPage(slot) {
   return slot.page?.expires > Date.now() + refreshInterval ? slot.page : undefined;
 }
 
-function loadPage(hass, entity) {
+async function loadPage(hass, entity) {
   const slot = snapshot(hass, entity);
   const cached = freshPage(slot);
   if (cached) return cached;
-  slot.page = undefined;
+  if (slot.page?.expires <= Date.now()) slot.page = undefined;
   slot.pending ??= requestPage(hass, entity, slot).finally(() => { slot.pending = undefined; });
   return slot.pending;
 }
@@ -1130,7 +1179,7 @@ function detailTiming(row, now, language, t, config) {
     const icon = element("ha-icon", "");
     icon.icon = "mdi:check-circle";
     icon.ariaHidden = "true";
-    status.append(icon, element("span", "", t.onTime));
+    status.append(icon, element("span", "", punctuality(row, t)));
     panel.append(status);
   }
   if (changed) {
@@ -1229,8 +1278,7 @@ function streetService(row, attrs) {
   return !rail.test(row.trip) && !rail.test(attrs["Stop, Transitous ID"]);
 }
 
-function tripSummary(row, attrs, pin, now, language, t, {config, following, showSource}) {
-  const box = element("div", "details");
+function appendStopHeading(box, row, attrs, config, t) {
   const stop = [attrs["Stop, Name"], poleLabel(attrs)].filter(Boolean).join(" ");
   if (stop) {
     const heading = element("div", "stop");
@@ -1247,6 +1295,13 @@ function tripSummary(row, attrs, pin, now, language, t, {config, following, show
     }
     box.append(heading);
   }
+}
+
+function tripSummary(row, attrs, pin, now, language, t, {config, following, showSource}) {
+  const box = element("div", "details");
+  appendStopHeading(box, row, attrs, config, t);
+  if (row.held) box.append(element("small", "", t.offline));
+  if (attrs["Timetable, Stale"]) box.append(element("small", "", t.partial));
   box.append(detailTiming(row, now, language, t, config), ...laterTrips(following, config, now, language, t));
   const facts = pin ? vehicleDetails(pin, t, language) : null;
   if (facts) {
@@ -1448,13 +1503,13 @@ class ZtmWarsawCard extends HTMLElement {
       if (request !== this.request) return;
       const sensor = this._hass.states[entity];
       if (!sensor || sensor.state === "unavailable") continue;
-      try {
-        const page = await loadPage(this._hass, entity);
-        if (page.partial) failed = true;
-        pages.set(entity, page);
-      } catch {
-        failed = true;
-      }
+      const current = await loadPage(this._hass, entity).catch(error => {
+        if (error?.code === "unauthorized") this.pages.delete(entity);
+        return undefined;
+      });
+      const page = protectWarnings(this.pages.get(entity), current, Date.now());
+      if (!page || page.partial) failed = true;
+      if (page) pages.set(entity, page);
     }
     if (request !== this.request) return;
     this.busy = false;
@@ -1665,7 +1720,8 @@ class ZtmWarsawCard extends HTMLElement {
       view.row && mapPin(this._hass, view.row, now)?.wake).filter(Number.isFinite);
     const wake = Math.min(this.selected?.wake ?? Infinity, deadline, ...visible.map(row => row.pendingUntil ?? row.at),
       this.nextTick(now, rows.length || this.selected, upcoming.length), ...expiry,
-      ...Array.from(this.pages.values(), page => page.expires).filter(at => at > now));
+      ...Array.from(this.pages.values()).flatMap(page =>
+        [page.expires, ...page.rows.map(row => row.heldUntil)]).filter(at => at > now));
     if (this.inView && !document.hidden && Number.isFinite(wake)) this.timer = setTimeout(() => this.render(), wake - now + 1);
   }
 
@@ -1844,7 +1900,7 @@ class ZtmWarsawCard extends HTMLElement {
     const sensor = this._hass.states[entity];
     if (!sensor || sensor.state === "unavailable") return [];
     const scheduled = sensorRows(entity, sensor, now);
-    return mergedRows(entity, sensor, scheduled ?? [], this.pages.get(entity), this.config, now, true)
+    return mergedRows(entity, sensor, scheduled ?? [], this.pages.get(entity), this.config, now)
       .filter(r => !this.config.direction || r.headsign === this.config.direction);
   }
 
@@ -1989,7 +2045,14 @@ class ZtmWarsawCard extends HTMLElement {
       view.accessLabel = t.accessible;
       view.access = accessIcon(row, this.config, t);
     }
-    reconcile(heading, [direction, ...view.access]);
+    const alerts = [];
+    if (this.failed || unavailable) {
+      const alert = statusIcon("alert-circle-outline");
+      alert.ariaHidden = "false";
+      alert.title = alert.ariaLabel = unavailable ? t.partial : t.offline;
+      alerts.push(alert);
+    }
+    reconcile(heading, [direction, ...alerts, ...view.access]);
     const origin = large && this.config.tile_stop ? tileOrigin(attrs) : [];
     const timing = tileTiming(row, now, this._hass, this.config, t, large);
     reconcile(button, [badge, ...origin, heading, ...timing]);
@@ -2035,7 +2098,7 @@ class ZtmWarsawCard extends HTMLElement {
       view.colors = undefined;
     }
     const minutes = minutesUntil(displayTime(row), now);
-    const signature = JSON.stringify([row.at, row.live, row.cancelled, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
+    const signature = JSON.stringify([row.at, row.live, Boolean(row.zbiorkom), row.cancelled, scheduledStart(row) > now, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
     if (signature !== view.signature) {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t, this.config);

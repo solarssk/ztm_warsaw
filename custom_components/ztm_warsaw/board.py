@@ -17,7 +17,7 @@ from typing import Any, Mapping
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
-from .providers import catalog, predictions
+from .providers import catalog, predictions, trip_proof
 from .providers.transport import retry_seconds as _retry_seconds
 from . import transitous as api
 from .providers.vehicles import distance_m
@@ -140,6 +140,9 @@ class Boards:
         self._forecast_retry: dict[Stop, tuple[float]] = {}
         self._live_retry: dict[Stop, tuple[float]] = {}
         self._schedule_retry: dict[Stop, tuple[float]] = {}
+        self._journeys: dict[str, tuple[float, trip_proof.Journey]] = {}
+        self._journey_retry: dict[str, tuple[float]] = {}
+        self._journey_after = 0.0
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage | None, str]] = {}
         self._locks: dict[Stop, _Gate] = {}
@@ -165,8 +168,8 @@ class Boards:
                 del self._locks[stop]
                 self._expire()
 
-    def _trim[*Fields](
-        self, cache: dict[Stop, tuple[float, *Fields]], ttl: int, now: float, keep_until: float = 0,
+    def _trim[Key, *Fields](
+        self, cache: dict[Key, tuple[float, *Fields]], ttl: int, now: float, keep_until: float = 0,
     ) -> float:
         """Drop expired idle entries and evict the oldest excess entries before scheduling cleanup."""
         deadline = float("inf")
@@ -203,6 +206,8 @@ class Boards:
             self._trim(self._pages, LIVE_TTL, now),
             self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
             self._trim(self._poles, LOCATION_TTL, now),
+            self._trim(self._journey_retry, 0, now),
+            self._trim(self._journeys, SCHEDULE_TTL, now),
             self._trim(self._locations, LOCATION_TTL, now),
             self._trim(self._live_retry, 0, now),
             self._trim(self._schedule_retry, 0, now),
@@ -354,12 +359,43 @@ class Boards:
             self._poles[stop] = now, code
         return code
 
+    async def journey(self, hass: HomeAssistant, key: str) -> trip_proof.Journey | None:
+        """Share optional route evidence. One slow lookup cannot hold up the whole board."""
+        now = monotonic()
+        cached = self._journeys.get(key)
+        if cached and now - cached[0] < SCHEDULE_TTL:
+            return cached[1]
+        if now < max(self._journey_retry.get(key, (0.0,))[0], self._journey_after):
+            return None
+        self._journey_after = now + 5
+        try:
+            async with asyncio.timeout(1.5):
+                with self.request(live=True):
+                    data = await api._request(hass, "https://api.transitous.org/api/v6/trip", {
+                        "tripId": key, "joinInterlinedLegs": "false",
+                    })
+                trips = await asyncio.to_thread(trip_proof.journeys, data)
+        except api.ServiceUnavailable as err:
+            self._journey_after = _retry_deadline(err.retry_after)
+            return None
+        except (TimeoutError, api.TransitousError):
+            trips = {}
+        if key not in trips:
+            # Leave the shared request slot to other candidates on the next polls.
+            self._journey_retry[key] = (now + 120,)
+            self._expire()
+            return None
+        self._journeys.update({ident: (now, leg) for ident, leg in trips.items()})
+        self._expire()
+        return trips[key]
+
     async def _supplement(self, hass: HomeAssistant, stop: Stop, page: api.BoardPage) -> tuple[api.BoardPage, str]:
         """Return the usable board and a bounded diagnostic outcome for optional street forecasts."""
         if stop.station or stop.wkd or not predictions.needed(page):
             return page, "not_needed"
         if monotonic() < max(self._predictions_after, self._forecast_retry.get(stop, (0.0,))[0]):
             return page, "cooldown"
+        merged = None
         try:
             async with asyncio.timeout(3):
                 code = await self._forecast_pole(hass, stop)
@@ -367,8 +403,8 @@ class Boards:
                     return page, "unconfirmed_pole"
                 if monotonic() < self._predictions_after:
                     return page, "cooldown"
-                merged = await predictions.enrich(partial(api._request, hass), code, page)
-                return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
+                merged, rows = await predictions.enrich(partial(api._request, hass), code, page)
+                merged = await predictions.verify_loops(merged, rows, partial(self.journey, hass))
         except api.RateLimited as err:
             _LOGGER.debug("Zbiorkom forecast rate limit reached (HTTP 429). Keeping Transitous departures")
             self._predictions_after = max(self._predictions_after, _retry_deadline(err.retry_after))
@@ -376,17 +412,20 @@ class Boards:
         except api.ServiceUnavailable as err:
             _LOGGER.debug("Zbiorkom forecasts unavailable (HTTP 503). Keeping Transitous departures")
             self._forecast_retry[stop] = (_retry_deadline(err.retry_after),)
+            return page, "unavailable"
         except api.StopNotFound:
             _LOGGER.debug("Zbiorkom stop not found (HTTP 404). The next forecast request will check the stop again")
             self._poles.pop(stop, None)
             return page, "unconfirmed_pole"
         except TimeoutError:
-            _LOGGER.debug("Zbiorkom forecast timed out after 3 s. Keeping Transitous departures")
-            return page, "timeout"
+            if merged is None:
+                _LOGGER.debug("Zbiorkom forecast timed out after 3 s. Keeping Transitous departures")
+                return page, "timeout"
+            _LOGGER.debug("Route verification timed out. Keeping exact forecast matches")
         except api.TransitousError as err:
             _LOGGER.debug("Zbiorkom forecast failed (%s). Keeping Transitous departures", err)
             return page, "unavailable"
-        return page, "unavailable"
+        return merged, "applied" if any(d.from_zbiorkom for d in merged.departures) else "no_match"
 
     async def _fetch(
         self, hass: HomeAssistant, stop: Stop, now: float, window: tuple[datetime, datetime] | None,

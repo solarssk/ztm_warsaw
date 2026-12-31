@@ -27,6 +27,11 @@
 
 #### 🔧 Naprawiono
 
+- **Rozkład podczas awarii.** Po nieudanym odświeżeniu nadal widać nadchodzące kursy z ostrzeżeniem, jeśli rozkład ma mniej niż dwie godziny.
+- **Opóźnienia i odwołania.** Krótka przerwa w prognozach nie usuwa od razu ostatniej informacji o opóźnieniu lub odwołaniu.
+- **Punktualność na liście.** Lista i kafelki pokazują ten sam status, a pusta kropka oznacza prognozę przed rozpoczęciem kursu.
+- **Pętle autobusowe.** Prognoza może uwzględnić różne nazwy kierunku po potwierdzeniu przebiegu pętli.
+- **Wyjazdy z zajezdni.** Łatwiej zobaczyć autobus przy właściwym odjeździe, gdy rozkład i GPS inaczej określają początek kursu.
 - **Ostatnia pozycja GPS.** Przy krótkiej przerwie w śledzeniu kursu pinezka z zegarem pokazuje ostatnią znaną pozycję przez dodatkową minutę.
 - **Punktualne odjazdy.** Zielona kropka na obu rozmiarach kafelka pojawia się także wtedy, gdy dodatkowa prognoza dokładnie pokrywa się z rozkładem.
 - **Kafelki odjazdów.** Opóźnienie jest widoczne na obu rozmiarach kafelka bez dodatkowego wiersza pod godziną.
@@ -61,6 +66,11 @@
 
 #### 🔧 Fixed
 
+- **Timetables during outages.** After a failed refresh, upcoming departures remain visible with a warning if the timetable is less than two hours old.
+- **Delays and cancellations.** A brief gap in predictions no longer immediately clears the last reported delay or cancellation.
+- **On-time departures on the list.** The list and tiles now agree, with a hollow dot for forecasts before the trip starts.
+- **Bus loops.** A forecast can match different destination labels when the route through the loop is confirmed.
+- **Buses leaving the depot.** More departures show their assigned bus when the timetable and GPS use different starting points.
 - **Last known position.** During a brief gap in tracking a confirmed trip, a pin with a clock shows the last known position for one extra minute.
 - **On-time departures.** Both tile sizes now show a green dot when a supplemental forecast exactly matches the timetable.
 - **Departure tiles.** Both tile sizes show delays without adding a row below the departure time.

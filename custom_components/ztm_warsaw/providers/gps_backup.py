@@ -22,6 +22,27 @@ MAX_UPCOMING = 5
 MAX_SKEW = 30  # one GPS polling interval
 
 
+type StopTimes = tuple[tuple[int, str, int, int], ...]
+
+
+def _stops(raw: object) -> StopTimes:
+    """Require consecutive complete observations without rejecting the underlying fix."""
+    if not isinstance(raw, list) or len(raw) not in (2, 3):
+        return ()
+    result: list[tuple[int, str, int, int]] = []
+    for row in raw:
+        match row:
+            case {"sequence": seq, "name": str(name), "scheduledArrival": arrival, "scheduledDeparture": departure}:
+                if any(type(n) is not int for n in (seq, arrival, departure)):
+                    return ()
+                if result and seq != result[-1][0] + 1:
+                    return ()
+                result.append((seq, name, arrival, departure))
+            case _:
+                return ()
+    return tuple(result)
+
+
 class Report(NamedTuple):
     """Keep the live destination separate from the scheduled start in VehiclePositions."""
 
@@ -30,6 +51,16 @@ class Report(NamedTuple):
     duty: str
     destination: str
     stamp: int
+    stops: StopTimes
+
+
+class DepotCheck(NamedTuple):
+    """Carry a provisional match out of the parser for independent Transitous validation."""
+
+    key: str
+    report: Report
+    start: str
+    position_time: int
 
 
 type Reports = dict[str, Report | None]
@@ -47,6 +78,7 @@ def _report(row: object, now: float) -> tuple[str, Report] | None:
             return f"{mode}:{number}", Report(
                 line.upper(), number, duty if isinstance(duty, str) else "",
                 destination if isinstance(destination, str) else "", milliseconds // 1000,
+                _stops(metadata.get("upcomingStops")),
             )
     return None
 
@@ -85,7 +117,8 @@ def _index_update(raw: bytes, reports: Reports, runs: ZbiorkomRuns, updates: Upd
     if line != report.line or trip.get(4, 0) != 0:
         return
     day, start = _text(trip, 3), _text(trip, 2)
-    entry = runs.get((line, day, start, report.duty.lstrip("0") or "0"))
+    run = (line, day, start, report.duty.lstrip("0") or "0")
+    entry = runs.get(run)
     if not entry:
         return
     stop = dict(_fields(_bytes(update, 2)))
@@ -114,6 +147,7 @@ def _split(entities: list[bytes], reports: Reports, runs: ZbiorkomRuns) -> tuple
 
 def _resolve(
     trip: Fields, vehicle: Fields, stamp: int, reports: Reports, runs: ZbiorkomRuns, updates: Updates,
+    checks: list[DepotCheck] | None,
 ) -> Match:
     """Fail closed at a turnaround or on conflicting reports without losing a line pin."""
     line = _text(trip, 5).upper()
@@ -130,9 +164,18 @@ def _resolve(
         return unmatched
     if not re.fullmatch(r"[0-4]\d:[0-5]\d:[0-5]\d", start):
         return unmatched
-    entry = runs.get((line, day, start, report.duty.lstrip("0") or "0"))
+    run = (line, day, start, report.duty.lstrip("0") or "0")
+    entry = runs.get(run)
+    if checks is not None and not entry and report.stops and ident.startswith("3:"):
+        if key := runs.depot_candidate(run, report.destination):
+            checks.append(DepotCheck(key, report, start, stamp))
     current = entry[0] if entry and entry[1] == report.destination else None
     later = updates.get((ident, line, stamp, day), set())
+    return _assignments(report, current, start, later)
+
+
+def _assignments(report: Report, current: str | None, start: str, later: set[tuple[str, str]]) -> Match:
+    """Discard competing and oversized assignments before they reach map consumers."""
     # At most the current trip and five following runs belong to one observation.
     upcoming = tuple(key for time, key in sorted(later) if time > start)
     # Different starts must never claim a single boarding, even on the same bus.
@@ -141,7 +184,7 @@ def _resolve(
         upcoming = ()
     if len(set(upcoming)) != len(upcoming) or len(upcoming) > MAX_UPCOMING or len(later) > MAX_UPCOMING + 1:
         upcoming = ()
-    return line, current, report.stamp if current or upcoming else None, upcoming
+    return report.line, current, report.stamp if current or upcoming else None, upcoming
 
 
 def _day_service(city: set[tuple[str, str]], reports: Reports) -> bool:
@@ -171,6 +214,7 @@ def _inventory(
 
 def parse_zbiorkom(
     data: bytes, duties: bytes | None, lines: set[str], now: float, schedule: Schedule, boardings: Boardings | None = None,
+    checks: list[DepotCheck] | None = None,
 ) -> Snapshot:
     """Use the exact run for the map, distance and board. Duty failures leave fresh pins intact."""
     problem = None
@@ -189,7 +233,7 @@ def parse_zbiorkom(
 
     def resolve(trip: Fields, vehicle: Fields, stamp: int) -> Match:
         """Resolve only against the two reports of this poll."""
-        match = _resolve(trip, vehicle, stamp, reports, runs, updates)
+        match = _resolve(trip, vehicle, stamp, reports, runs, updates, checks)
         if idle:
             city.add((match[0], _text(vehicle, 2)))
         return match

@@ -22,7 +22,7 @@ from .client import transport
 from .providers.transport import FeedError as FeedError
 from .const import CONF_GPS_DISTANCE, CONF_GPS_MAP, DOMAIN
 from .entries import runtimes
-from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, parse_zbiorkom
+from .providers.gps_backup import COMBINED_LIMIT, DUTIES, DUTY_LIMIT, POSITIONS, DepotCheck, parse_zbiorkom
 from .providers.gps_schedule import Schedule, parse_mkuran
 from .gps_notice import CityNotice
 from .providers.gps_wire import MAX_AGE_SECONDS, MAX_BYTES, InvalidFeed, Snapshot, StaleFeed
@@ -111,6 +111,29 @@ async def _refresh_night_stops(hass: HomeAssistant, boards: Boards, lines: set[s
         _LOGGER.debug("Night boarding confirmation timed out")
 
 
+async def _confirm_depots(
+    hass: HomeAssistant, boards: Boards, snapshot: Snapshot, checks: list[DepotCheck],
+) -> Snapshot:
+    """Do not overwrite a trip, resolve duplicates by order or borrow a newer position."""
+    numbers = Counter(v.number for v in snapshot.positions)
+    claims = Counter(check.key for check in checks)
+    claimed = {key for v in snapshot.positions for key in (v.trip_id, *v.upcoming_trips)}
+    positions = {v.number: v for v in snapshot.positions if not v.trip_id and numbers[v.number] == 1}
+    for check in checks:
+        report = check.report
+        vehicle = positions.get(report.number)
+        if not vehicle or check.key in claimed or claims[check.key] != 1:
+            continue
+        if vehicle.line != report.line or vehicle.moment.timestamp() != check.position_time:
+            continue
+        route = await boards.journey(hass, check.key)
+        if not route or (route.line, route.headsign) != (report.line, report.destination):
+            continue
+        if route.depot(check.start, report.stops):
+            positions[vehicle.number] = replace(vehicle, trip_id=check.key, assignment_time=report.stamp)
+    return replace(snapshot, positions=tuple(positions.get(v.number, v) for v in snapshot.positions))
+
+
 async def _fetch_primary(hass: HomeAssistant, lines: set[str], source: _DutyReports) -> Snapshot:
     """Keep Zbiorkom positions usable when duty reports or night confirmations are unavailable."""
     positions = await _download(hass, POSITIONS, COMBINED_LIMIT)
@@ -120,9 +143,12 @@ async def _fetch_primary(hass: HomeAssistant, lines: set[str], source: _DutyRepo
     if duties and boards and (night := {line for line in lines if line.startswith("N")}):
         await _refresh_night_stops(hass, boards, night)
     boardings = boards.night_boardings(lines) if boards else set()
+    checks: list[DepotCheck] = []
     snapshot = await hass.async_add_executor_job(
-        parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings,
+        parse_zbiorkom, positions, duties, lines, dt_util.utcnow().timestamp(), _schedule(hass, lines), boardings, checks,
     )
+    if boards and checks:
+        snapshot = await _confirm_depots(hass, boards, snapshot, checks)
     if snapshot.assignment_error:
         source.error = snapshot.assignment_error
     if source.error and not previous_error:
@@ -579,6 +605,9 @@ class GPSFeed:
                 for v in self.vehicles_of(line)
             ),
             "received": local.received if local else self._received, "usable": local.usable if local else self._usable,
+            "without_trip": sum(not v.trip_id and not v.upcoming_trips for v in self.vehicles_of(line)),
+            "next_only": sum(not v.trip_id and bool(v.upcoming_trips) for v in self.vehicles_of(line)),
+            "last_known": len(self.vehicles_of(line, include_last=True)) - len(self.vehicles_of(line)),
             "fresh_on_line": len(self.vehicles_of(line)), "consecutive_failures": self._failures,
             "last_error": self._reason or partial,
             "retry_in_seconds": max(0, round(retry - monotonic())) if self._reason or partial else 0,

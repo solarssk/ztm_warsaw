@@ -90,6 +90,20 @@ class ZbiorkomRuns:
             if scheduled_run[:2] in self._groups:
                 self._groups[scheduled_run[:2]].append(scheduled_run)
 
+    def depot_candidate(self, run: Run, destination: str) -> str | None:
+        """Nominate a single earlier start on the same duty. Route proof is still required."""
+        line, day, start, duty = run
+        if run in self.exact or not duty.isdecimal():
+            return None
+        candidates = [
+            entry for (route, date, origin, brigade), entry in self.exact.items()
+            if (route, date, brigade) == (line, day, duty)
+            and 0 < _minutes(start) - _minutes(origin) <= _MAX_ORIGIN_GAP
+        ]
+        if len(candidates) != 1 or not (entry := candidates[0]) or entry[1] != destination:
+            return None
+        return entry[0]
+
     def idle_nights(self, now: float) -> set[str]:
         """Only consider daytime housekeeping for night routes with a known later run."""
         local = datetime.fromtimestamp(now, _WARSAW)

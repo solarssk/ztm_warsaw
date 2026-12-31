@@ -138,4 +138,7 @@ async def websocket_board(
         }
         for d in departures
     ]
-    connection.send_result(msg["id"], {"rows": rows, "age": age})
+    result = {"rows": rows, "age": age}
+    if boards.diagnostics(stop).get("zbiorkom") in ("cooldown", "timeout", "unavailable", "rate_limited"):
+        result["forecast_unavailable"] = True
+    connection.send_result(msg["id"], result)
