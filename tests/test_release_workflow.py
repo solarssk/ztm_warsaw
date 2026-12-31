@@ -97,7 +97,8 @@ def test_only_the_original_draft_can_be_archived_after_signing():
     jobs = _load("release.yml")["jobs"]
     plan = next(step["run"] for step in jobs["plan"]["steps"] if step.get("id") == "tag")
     assert plan.index("git rev-parse") < plan.index("refresh=true") < plan.index("gh release list")
-    assert '"$REF_NAME" == main' in plan and '"$tag" == v2.1.1' in plan
+    assert '"$REF_NAME" == main' in plan
+    assert '"$tag" == v2.1.1' in plan
     steps = jobs["release"]["steps"]
     signing = next(i for i, s in enumerate(steps) if "cosign sign-blob" in s.get("run", ""))
     archive = next(i for i, s in enumerate(steps) if "api --method PATCH" in s.get("run", ""))
@@ -105,8 +106,10 @@ def test_only_the_original_draft_can_be_archived_after_signing():
     assert signing < archive < create
     assert steps[archive]["if"] == "needs.plan.outputs.refresh == 'true'"
     script = steps[archive]["run"]
-    assert "releases/502196017" in plan and "releases/502196017" in script
+    assert "releases/502196017" in plan
+    assert "releases/502196017" in script
     assert script.index('.draft and .tag_name == "v2.1.1"') < script.index("api --method PATCH")
-    assert ".updated_at ==" in script and ".target_commitish ==" in script
+    assert ".updated_at ==" in script
+    assert ".target_commitish ==" in script
     assert "-F draft=true" in script
     assert ".draft and .tag_name == $archive" in script
