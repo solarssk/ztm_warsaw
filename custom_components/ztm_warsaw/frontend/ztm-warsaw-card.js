@@ -2098,7 +2098,7 @@ class ZtmWarsawCard extends HTMLElement {
       view.colors = undefined;
     }
     const minutes = minutesUntil(displayTime(row), now);
-    const signature = JSON.stringify([row.at, row.live, row.cancelled, scheduledStart(row) > now, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
+    const signature = JSON.stringify([row.at, row.live, Boolean(row.zbiorkom), row.cancelled, scheduledStart(row) > now, minutes, localDate(now), this._hass.language, plan, row.accessible, this.config.detail_accessibility]);
     if (signature !== view.signature) {
       view.signature = signature;
       view.time = departureTime(row, now, this._hass.language, plan, t, this.config);

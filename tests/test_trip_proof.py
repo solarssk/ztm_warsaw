@@ -175,3 +175,20 @@ async def test_loop_timeout_preserves_other_exact_forecasts(monkeypatch):
     lookup.assert_awaited_once_with(None, TRIP)
     assert result.departures == (dep, replace(exact, detail_estimated=NOW + timedelta(seconds=80)))
     assert outcome == "applied"
+
+
+@pytest.mark.parametrize("failure", [TimeoutError(), {"legs": []}])
+async def test_missing_first_route_leaves_the_next_lookup_slot_free(monkeypatch, failure):
+    clock = 100
+    monkeypatch.setattr(board, "monotonic", lambda: clock)
+    fetch = AsyncMock(side_effect=[failure, {"legs": [_leg()]}, {"legs": []}])
+    monkeypatch.setattr(transitous, "_request", fetch)
+    boards = board.Boards()
+    assert await boards.journey(None, "missing") is None
+    clock += 30
+    assert await boards.journey(None, "missing") is None
+    assert await boards.journey(None, TRIP)
+    assert fetch.await_count == 2
+    clock += 120
+    assert await boards.journey(None, "missing") is None
+    assert fetch.await_count == 3

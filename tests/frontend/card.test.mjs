@@ -2576,3 +2576,14 @@ test("a future supplementary forecast is distinguishable from a running trip", a
   await card.refresh();
   assert.equal(card.frame.all().find(n=>n.className==="on-time").title,"On time");
 });
+
+test("a reused list switches to Transitous even when the forecast time stays unchanged", async t => {
+  t.mock.method(Date,"now",()=>now);
+  const row = {trip:"20260103_08:20_pl-Warszawa_run",headsign:"Test A",scheduled:at(10)};
+  const card = await tripCard(t,{},states,[{...row,zbiorkom:{estimated:row.scheduled}}]);
+  const title = () => card.frame.all().find(n=>n.className==="on-time").title;
+  assert.equal(title(),"Expected · On time");
+  card._hass.callWS = async () => ({age:0,rows:[{...row,estimated:row.scheduled}]});
+  await card.refresh();
+  assert.equal(title(),"On time");
+});

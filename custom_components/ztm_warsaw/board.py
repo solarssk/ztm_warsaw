@@ -141,6 +141,7 @@ class Boards:
         self._live_retry: dict[Stop, tuple[float]] = {}
         self._schedule_retry: dict[Stop, tuple[float]] = {}
         self._journeys: dict[str, tuple[float, trip_proof.Journey]] = {}
+        self._journey_retry: dict[str, tuple[float]] = {}
         self._journey_after = 0.0
         self._locations: dict[Stop, tuple[float, str]] = {}
         self._pages: dict[Stop, tuple[float, api.BoardPage | None, str]] = {}
@@ -205,6 +206,7 @@ class Boards:
             self._trim(self._pages, LIVE_TTL, now),
             self._trim(self._schedules, SCHEDULE_TTL, now, self._live_blocked_until),
             self._trim(self._poles, LOCATION_TTL, now),
+            self._trim(self._journey_retry, 0, now),
             self._trim(self._journeys, SCHEDULE_TTL, now),
             self._trim(self._locations, LOCATION_TTL, now),
             self._trim(self._live_retry, 0, now),
@@ -363,7 +365,7 @@ class Boards:
         cached = self._journeys.get(key)
         if cached and now - cached[0] < SCHEDULE_TTL:
             return cached[1]
-        if now < self._journey_after:
+        if now < max(self._journey_retry.get(key, (0.0,))[0], self._journey_after):
             return None
         self._journey_after = now + 5
         try:
@@ -377,8 +379,11 @@ class Boards:
             self._journey_after = _retry_deadline(err.retry_after)
             return None
         except (TimeoutError, api.TransitousError):
-            return None
+            trips = {}
         if key not in trips:
+            # Leave the shared request slot to other candidates on the next polls.
+            self._journey_retry[key] = (now + 120,)
+            self._expire()
             return None
         self._journeys.update({ident: (now, leg) for ident, leg in trips.items()})
         self._expire()
