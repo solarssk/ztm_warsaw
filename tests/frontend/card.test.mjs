@@ -864,7 +864,7 @@ test("the last trip stays visible with the first running line and destination to
   assert.ok(card.content.text().includes("N02 Test A Tomorrow"));
 });
 
-test("tomorrow previews credit visible legacy forecasts", async t => {
+test("tomorrow previews keep legacy forecasts free of source links", async t => {
   t.mock.method(Date, "now", () => now);
   const base = {entity:"demo", show_tomorrow:false, limit:2};
   const data = {demo:sensor("101", at(5), "00:08", "tomorrow")};
@@ -875,16 +875,16 @@ test("tomorrow previews credit visible legacy forecasts", async t => {
   ]);
   const links = () => card.frame.querySelectorAll("a").map(link => link.href);
   assert.match(card.content.text(), /Last departure today 101 Test B Tomorrow · 00:10/);
-  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+  assert.deepEqual(links(), []);
   card.setConfig({...base, limit:1});
   assert.doesNotMatch(card.content.text(), /Tomorrow/);
   assert.deepEqual(links(), []);
   card.setConfig({...base, limit:1, fixed_height:false});
   assert.match(card.content.text(), /Tomorrow · 00:10/);
-  assert.deepEqual(links(), ["https://zbiorkom.live/"]);
+  assert.deepEqual(links(), []);
 });
 
-test("only boards add a source row to a next-day preview", async t => {
+test("next-day previews never add a source row", async t => {
   t.mock.method(Date, "now", () => now);
   const config = {entity:"demo", show_tomorrow:false};
   const data = {demo:sensor("101", at(1440))};
@@ -894,7 +894,7 @@ test("only boards add a source row to a next-day preview", async t => {
   for (const tile of [false,true]) {
     card.setConfig({...config, tile});
     assert.match(card.content.text(), /Tomorrow · 08:17/);
-    assert.equal(card.frame.querySelectorAll("a").length, tile ? 0 : 1);
+    assert.equal(card.frame.querySelectorAll("a").length, 0);
     card.setConfig({...config, tile, direction:"Test A"});
     assert.doesNotMatch(card.content.text(), /08:15|08:17/);
     assert.equal(card.frame.querySelectorAll("a").length, 0);
@@ -1890,7 +1890,7 @@ const surfaces = [{}, {tile:true, tile_size:"small"}, {tile:true, tile_size:"lar
 const hasMarker = (node, name) => node.all().some(n => n.className === name);
 const tapFirst = card => card.content.children[0].dispatchEvent(new Event("click"));
 
-test("supplemental clocks agree without a tile footer and details retain the source", async t => {
+test("supplemental clocks agree without a dashboard footer and details retain the source", async t => {
   let stamp = now;
   t.mock.method(Date, "now", () => stamp);
   const first = {trip:"first", scheduled:at(10), headsign:"Test A", zbiorkom:{estimated:at(14)}};
@@ -1903,7 +1903,7 @@ test("supplemental clocks agree without a tile footer and details retain the sou
     assert.match(front.text(), /08:29/);
     assert.equal(hasMarker(front, "on-time"), false);
     assert.deepEqual(card.frame.querySelectorAll("a").map(link => link.href),
-      config.tile ? [] : ["https://zbiorkom.live/"]);
+      []);
     if (config.tile) assert.equal(card.frame.children.length, 1);
     tapFirst(card);
     assert.equal(card.dialog.headerTitle, "000 → Test A");
@@ -1941,7 +1941,8 @@ test("a live board keeps the direction filter in details and closes on loss of i
     assert.equal(card.dialog.open, true);
     assert.match(card.dialog.text(), /08:26.*08:36/);
     assert.doesNotMatch(card.dialog.text(), /Test B|08:28/);
-    assert.match(card.frame.text(), /08:26.*08:36.*zbiorkom/);
+    assert.match(card.frame.text(), /08:26.*08:36/);
+    assert.doesNotMatch(card.frame.text(), /zbiorkom/);
     card.hass = {...card._hass, states:offline};
     card.render();
     assert.equal(card.dialog.open, false);
@@ -1966,7 +1967,7 @@ test("a delayed departure and its map survive the scheduled time on every surfac
     stamp += 61000;
     card.render();
     assert.match(card.content.children[0].text(), /Test A.*08:19/);
-    assert.equal(card.frame.text().includes("zbiorkom"), !config.tile);
+    assert.doesNotMatch(card.frame.text(), /zbiorkom/);
     assert.ok(hasMarker(card.frame, "gps"));
     assert.equal(card.dialog.open, true);
     assert.equal(card.dialog.headerTitle, "000 → Test A");
@@ -2038,7 +2039,8 @@ test("secondary cancellations remove countdowns and pins on every surface", asyn
     assert.equal(hasMarker(card.frame, "gps"), false);
   }
   const card = await tripCard(t, {}, withPosition(at(0)), [row]);
-  assert.match(card.frame.text(), /Cancelled.*zbiorkom/);
+  assert.match(card.frame.text(), /Cancelled/);
+  assert.doesNotMatch(card.frame.text(), /zbiorkom/);
   assert.equal(hasMarker(card.frame, "gps"), false);
   tapFirst(card);
   assert.match(card.dialog.text(), /Cancelled.*Data: zbiorkom.live/);
@@ -2134,7 +2136,8 @@ test("only displayed later predictions receive a credit, in predicted order", as
   assert.match(shown.dialog.text(), /08:33 -2 min/);
   assert.doesNotMatch(shown.dialog.text(), /08:34/);
   assert.equal(shown.dialog.querySelectorAll("a").length, 1);
-  assert.match(shown.frame.text(), /08:33.*08:34.*zbiorkom/);
+  assert.match(shown.frame.text(), /08:33.*08:34/);
+  assert.doesNotMatch(shown.frame.text(), /zbiorkom/);
 });
 
 test("invalid detail estimates leave the schedule intact and early trips never count below zero", async t => {
@@ -2160,7 +2163,7 @@ test("sub-minute details show punctuality and keep the overview free of extra te
   assert.match(card.dialog.text(), /On time/);
   assert.equal(hasMarker(card.dialog, "on-time"), true);
   assert.equal(hasMarker(card.content, "on-time"), true);
-  assert.match(card.frame.text(), /zbiorkom/);
+  assert.doesNotMatch(card.frame.text(), /zbiorkom/);
 });
 
 test("a fresh update can move an open departure behind a faster trip without switching its identity", async t => {
@@ -2568,13 +2571,20 @@ test("a future supplementary forecast is distinguishable from a running trip", a
   let stamp = now;
   t.mock.method(Date,"now",()=>stamp);
   const row = {trip:"20260103_08:20_pl-Warszawa_run",headsign:"Test A",scheduled:at(10),zbiorkom:{estimated:at(10)}};
-  const card = await tripCard(t,{tile:true},states,[row]);
-  tapFirst(card);
-  assert.match(card.dialog.text(),/Expected · On time/);
-  assert.equal(card.frame.all().find(n=>n.className==="on-time").title,"Expected · On time");
-  stamp += 301000;
-  await card.refresh();
-  assert.equal(card.frame.all().find(n=>n.className==="on-time").title,"On time");
+  for (const config of surfaces) {
+    stamp = now;
+    const card = await tripCard(t, config, states, [row]);
+    const dot = () => card.frame.all().find(n => n.className === "on-time");
+    assert.ok(!dot().style.background && !dot().style.border);
+    assert.equal(dot().title, "Expected · On time");
+    assert.doesNotMatch(card.frame.text(), /zbiorkom/i);
+    tapFirst(card);
+    assert.match(card.dialog.text(), /Expected · On time/);
+    assert.match(card.dialog.text(), /Data: zbiorkom.live/);
+    stamp += 301000;
+    await card.refresh();
+    assert.equal(dot().title, "On time");
+  }
 });
 
 test("a reused list switches to Transitous even when the forecast time stays unchanged", async t => {

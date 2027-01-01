@@ -45,7 +45,7 @@ Bei aktivierten Prognosen sendet die sichtbare Karte den Bereich um die Halteste
 
 Die **kleine Kachel** belegt eine Zeile, die **große** zwei. Auf der **Abfahrtstafel** kannst du bis zu 20 Abfahrten vergleichen, nach Ziel filtern, die Höhe fest einstellen und Fahrten für morgen einblenden.
 
-Auf der Tafel, auf beiden Kacheln und in den Fahrtdetails haben Prognosen von Transitous Vorrang. Fehlt eine Prognose für Bus oder Straßenbahn, berücksichtigt die Karte eine von Zbiorkom gemeldete Verspätung oder einen Ausfall für diese Fahrt. Die Tafel und die Fahrtdetails verlinken die Quelle. Beide Kacheln bleiben ohne Fußzeile.
+Auf der Tafel, auf beiden Kacheln und in den Fahrtdetails haben Prognosen von Transitous Vorrang. Fehlt eine Prognose für Bus oder Straßenbahn, berücksichtigt die Karte eine von Zbiorkom gemeldete Verspätung oder einen Ausfall für diese Fahrt. Der Link zur Quelle steht nur in den Fahrtdetails.
 
 ## 🕘 Abfahrtsdetails
 

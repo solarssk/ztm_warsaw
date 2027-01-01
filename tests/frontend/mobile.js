@@ -161,32 +161,29 @@ async function live({size}) {
   await settle();
   const credited = layout(size, "supplemental delay");
   check(credited.textContent.includes("23:54"), "Supplemental delay missing");
-  const source = card.frame.querySelector(".board-source");
+  check(!card.frame.querySelector("a") && !card.frame.textContent.includes("zbiorkom.live"), "Unexpected dashboard source");
   if (size === "board") {
-    check(source?.offsetWidth, "Missing board source");
     const original = card.config;
     card.config = {...original, compact:true, limit:1};
     card.render();
     await settle();
     const list = card.frame.querySelector(".fixed");
-    const credit = card.frame.querySelector(".board-source");
     check(list.clientHeight >= 48 && list.scrollHeight <= list.clientHeight &&
-      credit?.offsetWidth && credit.getBoundingClientRect().top >= list.getBoundingClientRect().bottom,
-      "Compact single row overlaps its source");
+      !card.frame.querySelector("a"),
+      "Compact single row overflow or source link");
     const compactHeight = card.frame.offsetHeight;
     card.pages.set(sensor, brief);
     card.render();
     await settle();
-    check(card.frame.offsetHeight === compactHeight, "Credit resized compact board");
+    check(card.frame.offsetHeight === compactHeight, "Forecast resized compact board");
     card.config = original;
   } else {
-    check(!source && !card.frame.textContent.includes("zbiorkom.live") &&
-      credited.offsetHeight === card.frame.offsetHeight, "Extra tile footer or reduced button height");
+    check(credited.offsetHeight === card.frame.offsetHeight, "Extra tile footer or reduced button height");
   }
   card.pages.set(sensor, before);
   card.render();
   await settle();
-  check(!card.frame.querySelector(".early,.late") && Boolean(card.frame.querySelector("a")) === (size === "board") &&
+  check(!card.frame.querySelector(".early,.late") && !card.frame.querySelector("a") &&
     box.querySelector(".on-time")?.offsetWidth && box.textContent.includes("23:50"),
     "Incorrect punctuality indicator or unexpected credit");
 }
@@ -198,7 +195,7 @@ async function expire() {
   hass = {...hass, states:{...hass.states, [pin]:backup}};
   host.hass = hass;
   await settle();
-  check(card.frame.querySelector(".gps")?.offsetWidth && card.frame.querySelectorAll("a").length === Number(!card.config.tile),
+  check(card.frame.querySelector(".gps")?.offsetWidth && card.frame.querySelectorAll("a").length === 0,
     "Switching GPS feeds hid the pin or added a dashboard link");
   const marker = card.shadowRoot.querySelector("[data-marker]");
   check(marker?.dataset.marker === pin, "Wrong map selection");

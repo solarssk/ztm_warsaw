@@ -45,7 +45,7 @@ Con le previsioni attive, la scheda visibile invia a Zbiorkom la zona della ferm
 
 Il **riquadro piccolo** occupa una riga, quello **grande** due. Sul **tabellone** puoi confrontare fino a 20 partenze, filtrare per destinazione, fissare l’altezza e includere le corse di domani.
 
-Il tabellone, entrambi i riquadri e i dettagli della corsa danno la precedenza alle previsioni di Transitous. Se manca la previsione per un autobus o un tram, la scheda tiene conto di eventuali ritardi o cancellazioni confermati da Zbiorkom per quella corsa. Il link alla fonte compare sul tabellone e nei dettagli della corsa. I riquadri non hanno una riga aggiuntiva in fondo.
+Il tabellone, entrambi i riquadri e i dettagli della corsa danno la precedenza alle previsioni di Transitous. Se manca la previsione per un autobus o un tram, la scheda tiene conto di eventuali ritardi o cancellazioni confermati da Zbiorkom per quella corsa. Il link alla fonte compare solo nei dettagli della corsa.
 
 ## 🕘 Dettagli della partenza
 
