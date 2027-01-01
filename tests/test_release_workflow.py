@@ -92,7 +92,7 @@ def test_hacs_uses_the_merge_licence_only_to_repair_an_unrecognised_base():
     assert "continue-on-error" not in action
 
 
-def test_only_the_original_draft_can_be_archived_after_signing():
+def test_only_the_pre_board_fix_draft_can_be_archived_after_signing():
     """A rerun must leave the replacement and any published version alone."""
     jobs = _load("release.yml")["jobs"]
     plan = next(step["run"] for step in jobs["plan"]["steps"] if step.get("id") == "tag")
@@ -106,10 +106,18 @@ def test_only_the_original_draft_can_be_archived_after_signing():
     assert signing < archive < create
     assert steps[archive]["if"] == "needs.plan.outputs.refresh == 'true'"
     script = steps[archive]["run"]
-    assert "releases/502196017" in plan
-    assert "releases/502196017" in script
+    assert "releases/505580007" in plan
+    assert "releases/505580007" in script
     assert script.index('.draft and .tag_name == "v2.1.1"') < script.index("api --method PATCH")
     assert ".updated_at ==" in script
     assert ".target_commitish ==" in script
     assert "-F draft=true" in script
     assert ".draft and .tag_name == $archive" in script
+    assert "979006584,979006585" in script
+    assert "2026-12-31T16:18:43Z" in script
+    assert "634b3c29755fb742ce3a3597bcd1d51b510cda11" in script
+    assert "archive-2.1.1-634b3c2" in script
+    upload = steps[create]["run"]
+    assert upload.index("gh release create") < upload.index("--rawfile notes")
+    assert ".draft and .target_commitish == $sha" in upload
+    assert '"ztm_warsaw.zip": $zip, "ztm_warsaw.zip.sigstore.json": $bundle' in upload
