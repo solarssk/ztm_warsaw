@@ -583,10 +583,6 @@ function deviation(row, language, t) {
     const dot = element("span", "on-time");
     dot.role = "img";
     dot.title = dot.ariaLabel = punctuality(row, t);
-    if (dot.title !== t.onTime) {
-      dot.style.background = "transparent";
-      dot.style.border = "1px solid currentColor";
-    }
     return dot;
   }
   const label = durationText(Math.abs(minutes), language);
@@ -707,10 +703,6 @@ const styles = `
       .map-slot > * { transition:none; }
     }
     ha-card .card-content.tile { padding:0; }
-    .board-source { font-size:12px; margin-inline-start:10px; }
-    .fixed:has(+ .board-source) { height:max(48px, calc(var(--ztm-row) * var(--ztm-slots) - 16px)); }
-    ha-card .card-content.single-credit { padding-block:0; }
-    .card-content .board-source { display:flex; width:fit-content; font-size:11px; min-height:16px; line-height:16px; }
     .tile-button {
       --tile-row:var(--row-height,var(--ha-section-grid-row-height,56px));
       box-sizing:border-box; width:100%; height:calc(var(--tile-row) - 2px);
@@ -1663,7 +1655,7 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   // Lovelace assigns the public layout property before it connects the card.
-  #applyLayout(credit) {
+  #applyLayout() {
     const { compact, fixed_height: fixed, entities, limit, title } = this.config;
     if (this.config.tile) {
       this.frame.className = "card-content tile";
@@ -1671,8 +1663,7 @@ class ZtmWarsawCard extends HTMLElement {
       reconcile(this.frame, [this.content]);
       return;
     }
-    const single = compact && fixed && limit === 1 && credit;
-    const frame = "card-content" + (compact ? " compact" : "") + (single ? " single-credit" : "");
+    const frame = "card-content" + (compact ? " compact" : "");
     if (this.frame.className !== frame) this.frame.className = frame;
     const list = fixed && entities.length ? "departures fixed" : "departures";
     if (this.content.className !== list) this.content.className = list;
@@ -1682,7 +1673,7 @@ class ZtmWarsawCard extends HTMLElement {
       this.content.style.setProperty("--ztm-slots", slots);
     }
     if (title) setText(this.heading, title);
-    reconcile(this.frame, [title && this.heading, this.content, credit].filter(Boolean));
+    reconcile(this.frame, [title && this.heading, this.content].filter(Boolean));
   }
 
   render() {
@@ -1700,17 +1691,10 @@ class ZtmWarsawCard extends HTMLElement {
     const focused = this.shadowRoot.activeElement;
     const deadline = this.loadingDeadline(unavailable, now);
     const loading = Number.isFinite(deadline);
-    this.previewSource = false;
     const nodes = this.config.tile ?
       this.tileNodes(visible.find(r => !r.cancelled), next, unavailable, now, t, loading) :
       this.boardNodes(rows, next, unavailable, now, t, todayRows, loading);
-    const credit = !this.config.tile && (this.previewSource || Array.from(this.views.values()).some(view => view.row?.zbiorkom));
-    const label = sourceLabel(this._hass.language);
-    if (credit && this.sourceText !== label) {
-      this.sourceText = label;
-      this.sourceLink = externalLink(label, "https://zbiorkom.live/", "provider-link board-source");
-    }
-    this.#applyLayout(credit && this.sourceLink);
+    this.#applyLayout();
     reconcile(this.content, nodes);
     if (focused && focused !== this.shadowRoot.activeElement && nodes.includes(focused)) {
       focused.focus({ preventScroll: true });
@@ -1815,7 +1799,6 @@ class ZtmWarsawCard extends HTMLElement {
   }
 
   endOfDay(next, message, occupied) {
-    this.previewSource = Boolean(next?.zbiorkom);
     if (!this.finished) {
       this.finished = element("div", "day-end");
       this.moon = element("ha-icon", "");

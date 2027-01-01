@@ -45,7 +45,7 @@ With predictions enabled, a visible card sends the public stop area and stop ID 
 
 Choose a **small tile** for one row or a **large tile** for two. Use the **board** to compare up to 20 departures. Filter by destination, keep the height fixed or include tomorrow’s trips.
 
-The board, both tiles and trip details use Transitous forecasts first. When a bus or tram forecast is missing, a matching delay or cancellation from Zbiorkom can change the departure shown. The board and trip details link to the source. Neither tile adds a footer.
+The board, both tiles and trip details use Transitous forecasts first. When a bus or tram forecast is missing, a matching delay or cancellation from Zbiorkom can change the departure shown. The source link appears only in trip details.
 
 ## 🕘 Trip details
 

@@ -45,7 +45,7 @@ Con las previsiones activadas, la tarjeta visible envía a Zbiorkom la zona de l
 
 La **tarjeta pequeña** ocupa una fila y la **grande**, dos. El **panel de salidas** permite comparar hasta 20 salidas, filtrar por destino, fijar la altura e incluir los viajes de mañana.
 
-El panel, las dos tarjetas y los detalles del viaje dan prioridad a las previsiones de Transitous. Si falta la previsión de un autobús o tranvía, se tienen en cuenta los retrasos o las cancelaciones que Zbiorkom confirme para ese viaje. El panel y los detalles del viaje incluyen un enlace a la fuente. Las tarjetas no tienen pie de página.
+El panel, las dos tarjetas y los detalles del viaje dan prioridad a las previsiones de Transitous. Si falta la previsión de un autobús o tranvía, se tienen en cuenta los retrasos o las cancelaciones que Zbiorkom confirme para ese viaje. El enlace a la fuente solo aparece en los detalles del viaje.
 
 ## 🕘 Detalles de la salida
 
