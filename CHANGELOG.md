@@ -18,7 +18,7 @@
 - **Przerwy w działaniu GPS.** Przy dłuższej awarii zapasowego źródła integracja rzadziej ponawia połączenia, a pozycje ze Zbiorkomu nadal odświeżają się jak zwykle.
 - **Rozkład podczas awarii.** Po nieudanym odświeżeniu nadal widać nadchodzące kursy z ostrzeżeniem, jeśli rozkład ma mniej niż dwie godziny.
 - **Opóźnienia i odwołania.** Krótka przerwa w prognozach nie usuwa od razu ostatniej informacji o opóźnieniu lub odwołaniu.
-- **Punktualność na liście.** Lista i kafelki pokazują ten sam status, a pusta kropka oznacza prognozę przed rozpoczęciem kursu.
+- **Punktualność na liście.** Zielona kropka na liście i kafelkach oznacza prognozowany odjazd o czasie także przed rozpoczęciem kursu.
 - **Pętle autobusowe.** Prognoza może uwzględnić różne nazwy kierunku po potwierdzeniu przebiegu pętli.
 - **Wyjazdy z zajezdni.** Łatwiej zobaczyć autobus przy właściwym odjeździe, gdy rozkład i GPS inaczej określają początek kursu.
 - **Ostatnia pozycja GPS.** Przy krótkiej przerwie w śledzeniu kursu pinezka z zegarem pokazuje ostatnią znaną pozycję przez dodatkową minutę.
@@ -29,7 +29,7 @@
 - **Prognozy odjazdów.** Na tablicy i kafelkach mogą pozostać także kursy opóźnione o ponad 10 minut.
 - **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
 - **Pinezki na mapie.** Po jednym pominiętym odczycie pinezka pozostaje na mapie, chyba że pojazd zmienił linię lub jego brygadę przejął inny pojazd.
-- **Kompaktowa tablica.** Przy jednym odjeździe podpis źródła prognozy mieści się pod godziną bez przewijania.
+- **Źródło prognozy.** Link do źródła jest teraz widoczny tylko w szczegółach kursu.
 - **GPS przy odjeździe.** Po odzyskaniu pozycji pinezka może wrócić przed kolejnym odświeżeniem tablicy.
 - **Diagnostyka GPS.** Błąd zapasowego źródła widać także wtedy, gdy brakuje pozycji tylko jednej linii.
 - **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
@@ -58,7 +58,7 @@
 - **GPS outages.** During a prolonged backup outage, the integration retries less often while positions from Zbiorkom continue to update as usual.
 - **Timetables during outages.** After a failed refresh, upcoming departures remain visible with a warning if the timetable is less than two hours old.
 - **Delays and cancellations.** A brief gap in predictions no longer immediately clears the last reported delay or cancellation.
-- **On-time departures on the list.** The list and tiles now agree, with a hollow dot for forecasts before the trip starts.
+- **On-time forecasts.** A green dot on the board and tiles indicates an on-time forecast even before the trip starts.
 - **Bus loops.** A forecast can match different destination labels when the route through the loop is confirmed.
 - **Buses leaving the depot.** More departures show their assigned bus when the timetable and GPS use different starting points.
 - **Last known position.** During a brief gap in tracking a confirmed trip, a pin with a clock shows the last known position for one extra minute.
@@ -69,7 +69,7 @@
 - **Departure forecasts.** Trips delayed by more than ten minutes can now stay on the board and tiles.
 - **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
 - **Map pins.** A pin survives one missed update unless the vehicle changes lines or another vehicle takes over its duty.
-- **Compact board.** A single departure and its forecast source fit without scrolling.
+- **Forecast source.** The source link now appears only in trip details.
 - **Departure GPS.** A recovered pin can reappear before the next board refresh.
 - **GPS diagnostics.** Backup errors now appear even when only one line is missing.
 - **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.

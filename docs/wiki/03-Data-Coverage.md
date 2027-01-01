@@ -47,7 +47,7 @@ Rail and metro retain their Transitous predictions. The integration has no vehic
 
 ## Live data, accessibility and vehicle identity
 
-- A green dot is a punctuality forecast, not proof of GPS or accessibility. An outlined dot marks a supplemental on-time prediction before a known scheduled start. Trip details identify it as a forecast.
+- A green dot is a punctuality forecast, not proof of GPS or accessibility. Before the scheduled start, trip details label a supplemental prediction as expected.
 - After an hourly refresh fails, a timetable with upcoming service remains available for up to two hours from the last success, within its original service dates. The departure sensor reports `Timetable, Stale`. The diagnostic and status sensors still report the failure.
 - If a board refresh fails or loses a forecast, the card can retain a cancellation or delay until the original forecast reaches two minutes of age. A newer explicit prediction replaces it immediately. A warning icon means some information may be missing. After expiry only the available schedule can be shown.
 - For a bus leaving a depot, a GPS match can be confirmed by at least two consecutive upcoming stops, their names and times, the exact duty and direction, and a verified Transitous itinerary starting one stop earlier at a depot. This cannot generate a delay.
