@@ -97,6 +97,8 @@ Les idées, signalements de bugs et pull requests sont les bienvenus. Les consig
 
 **Sources des données** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
+Merci à Dominik d’avoir créé [Zbiorkom](https://zbiorkom.live/) et de partager ses données ! Grâce à lui, je peux voir dans Home Assistant où se trouve mon bus et si j’ai encore le temps de rejoindre l’arrêt.
+
 <details>
 <summary>Historique du projet et remerciements pour la version 1.x</summary>
 
@@ -124,4 +126,4 @@ Vous pouvez contribuer au projet en proposant des idées, en signalant des bugs 
 
 ## 📄 Licence
 
-Le code et la documentation du projet sont sous [licence MIT](LICENSE). Les données et l’accès aux API sont soumis à des [conditions distinctes](NOTICE.md). Gardez le lien [Data: zbiorkom.live](https://zbiorkom.live/) visible à côté des données de Zbiorkom, y compris sur vos propres cartes.
+Le code et la documentation du projet sont sous [licence MIT](LICENSE). Les données et l’accès aux API sont soumis à des [conditions distinctes](NOTICE.md). Si vous créez votre propre carte ou plan, placez le lien [Data: zbiorkom.live](https://zbiorkom.live/) bien en vue à côté des données de Zbiorkom.
