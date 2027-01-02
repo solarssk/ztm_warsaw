@@ -97,6 +97,8 @@
 
 **Джерела даних** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
+Дякуємо Домініку за [Zbiorkom](https://zbiorkom.live/) і за те, що він ділиться даними! Ще до виходу з дому пасажири можуть перевірити в Home Assistant, де зараз їхній автобус і чи прибуде він вчасно.
+
 <details>
 <summary>Історія проєкту й подяки за версію 1.x</summary>
 
@@ -124,4 +126,4 @@ ChatGPT допомагав мені із синтаксисом, пошуком 
 
 ## 📄 Ліцензія
 
-Код і документація проєкту доступні за [ліцензією MIT](LICENSE). Для даних і доступу до API діють [окремі умови](NOTICE.md). Залишайте посилання [Data: zbiorkom.live](https://zbiorkom.live/) на видноті поруч із даними Zbiorkom, зокрема на власних мапах.
+Код і документація проєкту доступні за [ліцензією MIT](LICENSE). Для даних і доступу до API діють [окремі умови](NOTICE.md). Якщо ви створюєте власну картку чи мапу, розмістіть посилання [Data: zbiorkom.live](https://zbiorkom.live/) на видноті поруч із даними Zbiorkom.
