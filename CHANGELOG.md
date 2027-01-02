@@ -10,81 +10,37 @@
 
 #### 🔄 Zmieniono
 
-- **GPS pojazdów.** Po włączeniu GPS integracja pobiera pozycje najpierw ze Zbiorkomu, a w razie braków sprawdza aktualne dane z mkuran.pl.
-- **Widok odjazdów.** Lista, oba kafelki i szczegóły kursu uwzględniają opóźnienia i odwołania ze Zbiorkomu, gdy brakuje prognozy z Transitous.
+- **Lokalizacja pojazdów.** Zbiorkom jest teraz podstawowym źródłem pozycji GPS, a mkuran.pl uzupełnia brakujące dane.
+- **Prognozy odjazdów.** Lista, kafelki i szczegóły kursu uwzględniają dodatkowe informacje o opóźnieniach i odwołaniach ze Zbiorkomu.
+- **Punktualność.** Różnice poniżej minuty są oznaczane zieloną kropką, bez wyświetlania sekund.
 
 #### 🔧 Naprawiono
 
-- **Przerwy w działaniu GPS.** Przy dłuższej awarii zapasowego źródła integracja rzadziej ponawia połączenia, a pozycje ze Zbiorkomu nadal odświeżają się jak zwykle.
-- **Rozkład podczas awarii.** Po nieudanym odświeżeniu nadal widać nadchodzące kursy z ostrzeżeniem, jeśli rozkład ma mniej niż dwie godziny.
-- **Opóźnienia i odwołania.** Krótka przerwa w prognozach nie usuwa od razu ostatniej informacji o opóźnieniu lub odwołaniu.
-- **Punktualność na liście.** Zielona kropka na liście i kafelkach oznacza prognozowany odjazd o czasie także przed rozpoczęciem kursu.
-- **Pętle autobusowe.** Prognoza może uwzględnić różne nazwy kierunku po potwierdzeniu przebiegu pętli.
-- **Wyjazdy z zajezdni.** Łatwiej zobaczyć autobus przy właściwym odjeździe, gdy rozkład i GPS inaczej określają początek kursu.
-- **Ostatnia pozycja GPS.** Przy krótkiej przerwie w śledzeniu kursu pinezka z zegarem pokazuje ostatnią znaną pozycję przez dodatkową minutę.
-- **Punktualne odjazdy.** Zielona kropka na obu rozmiarach kafelka pojawia się także wtedy, gdy dodatkowa prognoza dokładnie pokrywa się z rozkładem.
-- **Kafelki odjazdów.** Opóźnienie jest widoczne na obu rozmiarach kafelka bez dodatkowego wiersza pod godziną.
-- **Brak odjazdów.** Gdy Transitous zwraca pusty rozkład, na tablicy widać brak kursów zamiast błędu pobierania danych.
-- **GPS autobusów nocnych.** Przypisanie autobusu do kursu jest sprawdzane także przy zamkniętym panelu.
-- **Prognozy odjazdów.** Na tablicy i kafelkach mogą pozostać także kursy opóźnione o ponad 10 minut.
-- **Pozycje pojazdów.** Gdy brakuje pozycji jednej linii, zapasowe źródło może ją uzupełnić bez zmiany danych pozostałych linii.
-- **Pinezki na mapie.** Po jednym pominiętym odczycie pinezka pozostaje na mapie, chyba że pojazd zmienił linię lub jego brygadę przejął inny pojazd.
-- **Źródło prognozy.** Link do źródła jest teraz widoczny tylko w szczegółach kursu.
-- **GPS przy odjeździe.** Po odzyskaniu pozycji pinezka może wrócić przed kolejnym odświeżeniem tablicy.
-- **Diagnostyka GPS.** Błąd zapasowego źródła widać także wtedy, gdy brakuje pozycji tylko jednej linii.
-- **Wyszukiwanie przystanków.** Przystanki WTP można znaleźć również wtedy, gdy wyszukiwarka pokazuje przystanki innego przewoźnika o tej samej nazwie.
-- **Dziennik Home Assistant.** Przy błędach rozkładu i GPS łatwiej sprawdzisz, co zawiodło i czy integracja ponowi próbę.
-- **GPS przed odjazdem.** Autobus przypisany do kolejnego kursu tej samej linii widać na mapie już podczas poprzedniego przejazdu, także w nocy.
-- **Link w szczegółach.** Mała ikona obok źródła danych zastępuje podkreślenie i wskazuje, że link otwiera się w nowej karcie.
-- **Szczegóły odjazdu.** Gdy brakuje pozycji GPS, karta nie wyświetla już godziny rozpoczęcia kursu obok odjazdu z wybranego przystanku.
-- **Pinezka GPS.** Lista i oba kafelki znów pokazują pinezkę, gdy znana jest aktualna pozycja pojazdu obsługującego dany kurs.
-- **Minuty opóźnienia.** Karta oblicza opóźnienie i wcześniejszy odjazd na podstawie wyświetlanych godzin.
-- **Punktualność.** Przy różnicy poniżej minuty karta pokazuje zieloną kropkę i oznacza kurs jako punktualny.
-- **Kolejne pociągi.** W szczegółach wieczornego kursu znów widać poranne odjazdy w wybranym kierunku.
-- **Opóźnione odjazdy.** Otwarte szczegóły pozostają przy wybranym kursie, nawet gdy inny pojazd odjedzie wcześniej.
-- **GPS kursu.** W szczegółach odjazdu znów można zobaczyć pojazd, nawet gdy dwa kursy tej samej linii zaczynają się jednocześnie w przeciwnych kierunkach.
-- **Ostatni kurs.** Do pokazania odległości od przystanku nie jest już potrzebny kolejny kurs tej samej brygady.
-- **Mapa pojazdów.** Po restarcie znikają nieużywane wpisy pojazdów, w tym autobusy nocne po zakończeniu kursów.
+- **Dopasowanie pojazdów.** Poprawiono rozpoznawanie kursów nocnych, przejazdów po pętlach i wyjazdów z zajezdni.
+- **Pinezki GPS.** Poprawiono wyświetlanie pozycji pojazdów na liście, kafelkach i mapie, również podczas chwilowych przerw w śledzeniu.
+- **Opóźnione odjazdy.** Kursy opóźnione o ponad 10 minut pozostają widoczne, a szczegóły śledzą wybrany przejazd.
+- **Dostępność danych.** Chwilowe problemy z dostawcami nie powodują już natychmiastowego znikania rozkładu i prognoz.
+- **Wyszukiwanie przystanków.** Poprawiono wyszukiwanie przystanków o identycznych nazwach obsługiwanych przez różnych przewoźników.
+- **Szczegóły kursu.** Przywrócono wyświetlanie kolejnych porannych odjazdów i usunięto zbędne informacje o rozpoczęciu kursu.
+- **Diagnostyka.** Komunikaty w dzienniku Home Assistant dokładniej wyjaśniają problemy z pobieraniem danych.
 
 ### English
 
 #### 🔄 Changed
 
-- **Vehicle GPS.** With GPS enabled, the integration checks Zbiorkom first and uses fresh positions from mkuran.pl to fill gaps.
-- **Departure overview.** The list, both tiles and trip details now use delays and cancellations from Zbiorkom when Transitous has no forecast.
+- **Vehicle locations.** Zbiorkom is now the primary source of GPS positions, with mkuran.pl filling in the gaps.
+- **Departure forecasts.** The board, tiles and trip details now include additional delay and cancellation information from Zbiorkom.
+- **On-time departures.** A green dot replaces the seconds display when the forecast differs from the timetable by less than a minute.
 
 #### 🔧 Fixed
 
-- **GPS outages.** During a prolonged backup outage, the integration retries less often while positions from Zbiorkom continue to update as usual.
-- **Timetables during outages.** After a failed refresh, upcoming departures remain visible with a warning if the timetable is less than two hours old.
-- **Delays and cancellations.** A brief gap in predictions no longer immediately clears the last reported delay or cancellation.
-- **On-time forecasts.** A green dot on the board and tiles indicates an on-time forecast even before the trip starts.
-- **Bus loops.** A forecast can match different destination labels when the route through the loop is confirmed.
-- **Buses leaving the depot.** More departures show their assigned bus when the timetable and GPS use different starting points.
-- **Last known position.** During a brief gap in tracking a confirmed trip, a pin with a clock shows the last known position for one extra minute.
-- **On-time departures.** Both tile sizes now show a green dot when a supplemental forecast exactly matches the timetable.
-- **Departure tiles.** Both tile sizes show delays without adding a row below the departure time.
-- **No departures.** When Transitous returns an empty timetable, the board shows that there are no departures instead of a download error.
-- **Night bus GPS.** Night buses can now be matched to departures even with the dashboard closed.
-- **Departure forecasts.** Trips delayed by more than ten minutes can now stay on the board and tiles.
-- **Vehicle positions.** When positions disappear for one line, the backup can fill that gap without switching other lines.
-- **Map pins.** A pin survives one missed update unless the vehicle changes lines or another vehicle takes over its duty.
-- **Forecast source.** The source link now appears only in trip details.
-- **Departure GPS.** A recovered pin can reappear before the next board refresh.
-- **GPS diagnostics.** Backup errors now appear even when only one line is missing.
-- **Stop search.** Warsaw Public Transport stops can be found even when the name search returns stops with the same name from another operator.
-- **Home Assistant logs.** Timetable and GPS errors now explain what went wrong and whether the integration will retry.
-- **GPS before departure.** A bus assigned to a later trip on the same line now appears on the map while it finishes the previous trip, even across midnight.
-- **Source link.** A small icon replaces the underline in trip details and shows that the link opens in a new tab.
-- **Departure details.** When GPS is unavailable, the card no longer shows the time at the first stop alongside the departure time at your stop.
-- **GPS indicator.** The list and both tile sizes show a pin whenever a fresh vehicle position matches that departure.
-- **Delay in minutes.** The number of minutes early or late now matches the difference between the times shown on the card.
-- **On time.** When the reported time differs by less than a minute, the card shows a green dot and marks the trip as on time.
-- **Next trains.** Evening trip details can show the next morning’s departures in the selected direction.
-- **Delayed departures.** Open trip details stay with the selected departure even when another service overtakes it.
-- **Trip location.** Departure details can show the right vehicle even when two trips on the same line start at the same time in opposite directions.
-- **Last trip.** Vehicle distance is available even when the vehicle has no later trip on the same duty.
-- **Vehicle map.** After a restart, unused vehicles disappear from the map, including night buses that have finished service.
+- **Vehicle matching.** Vehicles are now matched more reliably to night services, trips on loop routes and trips starting at a depot.
+- **GPS pins.** Vehicle positions now appear more reliably on the board, tiles and map, even during brief gaps in tracking.
+- **Delayed departures.** Trips delayed by more than 10 minutes stay visible, and the details view follows the selected trip.
+- **Data availability.** Timetables and forecasts no longer disappear as soon as a data provider becomes temporarily unavailable.
+- **Stop search.** Stops are easier to find when different operators use the same stop name.
+- **Trip details.** Morning departures are visible again, and unnecessary trip start times have been removed.
+- **Diagnostics.** Home Assistant logs now explain problems fetching data more clearly.
 
 ## [2.1.0] - 2026-12-28
 
