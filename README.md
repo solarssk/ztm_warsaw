@@ -97,7 +97,7 @@ Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBU
 
 **Data sources** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
-Dominik, thanks for building [Zbiorkom](https://zbiorkom.live/) and sharing the data! Now I can check Home Assistant to see where my bus is and whether I can still make it to the stop in time.
+Thanks to Dominik for building [Zbiorkom](https://zbiorkom.live/) and sharing the data! Before leaving home, passengers can check Home Assistant to see where their bus is and whether it’s expected to arrive on time.
 
 <details>
 <summary>Project history and 1.x credits</summary>

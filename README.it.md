@@ -97,7 +97,7 @@ Idee, segnalazioni di errori e pull request sono benvenute. Le indicazioni per c
 
 **Fonti dei dati** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
-Grazie, Dominik, per aver creato [Zbiorkom](https://zbiorkom.live/) e per aver messo a disposizione i dati! Ora posso vedere in Home Assistant dov’è il mio autobus e se faccio ancora in tempo ad arrivare alla fermata.
+Grazie, Dominik, per aver creato [Zbiorkom](https://zbiorkom.live/) e per aver messo a disposizione i dati! Prima di uscire di casa, i passeggeri possono controllare in Home Assistant dove si trova il loro autobus e se è previsto che arrivi in orario.
 
 <details>
 <summary>Storia del progetto e ringraziamenti per la versione 1.x</summary>

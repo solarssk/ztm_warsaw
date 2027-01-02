@@ -97,7 +97,7 @@ Chcesz zgłosić błąd, zaproponować funkcję lub przesłać poprawkę? Zasady
 
 **Źródła danych** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
-Dominiku, dzięki za [Zbiorkom](https://zbiorkom.live/) i za to, że dzielisz się danymi! Teraz mogę sprawdzić w Home Assistant, gdzie jest mój autobus i czy zdążę na przystanek.
+Dominiku, dzięki za [Zbiorkom](https://zbiorkom.live/) i za to, że dzielisz się danymi! Jeszcze przed wyjściem z domu pasażerowie mogą sprawdzić w Home Assistant, gdzie jest ich autobus i czy przyjedzie na czas.
 
 <details>
 <summary>Historia projektu i podziękowania za wersję 1.x</summary>

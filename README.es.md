@@ -97,7 +97,7 @@ Puedes proponer ideas, informar de errores o enviar pull requests. Encontrarás 
 
 **Fuentes de datos** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
-¡Gracias, Dominik, por crear [Zbiorkom](https://zbiorkom.live/) y compartir los datos! Ahora puedo consultar en Home Assistant por dónde va mi autobús y si me da tiempo a llegar a la parada.
+¡Gracias, Dominik, por crear [Zbiorkom](https://zbiorkom.live/) y compartir los datos! Antes de salir de casa, los pasajeros pueden consultar en Home Assistant por dónde va su autobús y si está previsto que llegue a tiempo.
 
 <details>
 <summary>Historia del proyecto y agradecimientos de la versión 1.x</summary>

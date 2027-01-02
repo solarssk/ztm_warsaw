@@ -97,7 +97,7 @@
 
 **Джерела даних** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
-Дякую Домініку за [Zbiorkom](https://zbiorkom.live/) і за те, що він ділиться даними! Тепер я можу подивитися в Home Assistant, де мій автобус і чи встигну я дійти до зупинки.
+Дякуємо Домініку за [Zbiorkom](https://zbiorkom.live/) і за те, що він ділиться даними! Ще до виходу з дому пасажири можуть перевірити в Home Assistant, де зараз їхній автобус і чи прибуде він вчасно.
 
 <details>
 <summary>Історія проєкту й подяки за версію 1.x</summary>
