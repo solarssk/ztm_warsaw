@@ -84,11 +84,11 @@ jobs:
           # that run must find the Release and stop too.
           if [[ "$REF_TYPE" != "tag" ]] && git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          # One-time exception for the original, untagged draft. A replacement has a different ID.
+          # One-time exception for the untagged draft preceding the board fix. A replacement has a different ID.
           elif [[ "$GITHUB_REPOSITORY" == solarssk/ztm_warsaw && "$REF_TYPE" == branch &&
                   "$REF_NAME" == main && "$tag" == v2.1.1 ]] &&
-               gh api repos/solarssk/ztm_warsaw/releases/502196017 |
-                 jq -e '.draft and .tag_name == "v2.1.1" and .target_commitish == "9433762d993721e58999b9e7094621ecccf095d2"' >/dev/null; then
+               gh api repos/solarssk/ztm_warsaw/releases/505580007 |
+                 jq -e '.draft and .tag_name == "v2.1.1" and .target_commitish == "634b3c29755fb742ce3a3597bcd1d51b510cda11"' >/dev/null; then
             echo "refresh=true" >> "$GITHUB_OUTPUT"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           elif gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qxF "$tag"; then
@@ -166,16 +166,17 @@ jobs:
         run: |
           set -euo pipefail
           repo=repos/solarssk/ztm_warsaw
-          old="$repo/releases/502196017"
-          archive="archive-2.1.1-9433762"
+          old="$repo/releases/505580007"
+          archive="archive-2.1.1-634b3c2"
           # Refuse a concurrent push, tag, edit or publication. Never delete either asset.
           test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api "$repo/git/matching-refs/tags/v2.1.1" --jq '[.[] | select(.ref == "refs/tags/v2.1.1")] | length')" = 0
+          gh api "$repo/releases?per_page=100" | jq -e --arg archive "$archive" 'all(.[]; .tag_name != $archive)' >/dev/null
           gh api "$old" | jq -e '
-            .draft and .tag_name == "v2.1.1" and .updated_at == "2026-12-29T10:09:38Z" and
-            .target_commitish == "9433762d993721e58999b9e7094621ecccf095d2" and
-            ([.assets[].id] | sort) == [964311333,964311334]' >/dev/null
-          gh api --method PATCH "$old" -F draft=true -f tag_name="$archive" -f name="Archived draft 2.1.1 (9433762) - do not publish" |
+            .draft and .tag_name == "v2.1.1" and .updated_at == "2026-12-31T16:18:43Z" and
+            .target_commitish == "634b3c29755fb742ce3a3597bcd1d51b510cda11" and
+            ([.assets[].id] | sort) == [979006584,979006585]' >/dev/null
+          gh api --method PATCH "$old" -F draft=true -f tag_name="$archive" -f name="Archived draft 2.1.1 (634b3c2) - do not publish" |
             jq -e --arg archive "$archive" '.draft and .tag_name == $archive' >/dev/null
 
       - name: Create the draft Release
@@ -198,4 +199,17 @@ jobs:
             gh release create "$TAG" "${where[@]}" --prerelease --latest=false --title "$TAG" --notes-file "$NOTES_FILE" "$ZIP" "${ZIP}.sigstore.json"
           else
             gh release create "$TAG" "${where[@]}" --draft --title "$TAG" --notes-file "$NOTES_FILE" "$ZIP" "${ZIP}.sigstore.json"
+          fi
+          if [[ "$TAG" == "v2.1.1" && "$REF_TYPE" == "branch" ]]; then
+            # Compare the uploaded bytes and bilingual notes with the tested build before reporting success.
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -e --arg tag "$TAG" --arg sha "$GITHUB_SHA" --rawfile notes "$NOTES_FILE" \
+                --arg zip "sha256:$(sha256sum "$ZIP" | cut -d' ' -f1)" \
+                --arg bundle "sha256:$(sha256sum "$ZIP.sigstore.json" | cut -d' ' -f1)" '
+                [.[] | select(.tag_name == $tag)] | length == 1 and
+                (.[0] | .draft and .target_commitish == $sha and
+                  ((.body | rtrimstr("\n")) == ($notes | rtrimstr("\n"))) and
+                  (.assets | length == 2 and all(.[]; .state == "uploaded") and
+                    (map({key: .name, value: .digest}) | from_entries) ==
+                      {"ztm_warsaw.zip": $zip, "ztm_warsaw.zip.sigstore.json": $bundle}))' >/dev/null
           fi
