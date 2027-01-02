@@ -97,6 +97,8 @@ Chcesz zgłosić błąd, zaproponować funkcję lub przesłać poprawkę? Zasady
 
 **Źródła danych** · [Transitous](https://transitous.org/sources/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) · [mkuran.pl](https://mkuran.pl/gtfs/) · [Zbiorkom](https://zbiorkom.live/) · [Miasto Stołeczne Warszawa](https://api.um.warszawa.pl/)
 
+Dominiku, dzięki za [Zbiorkom](https://zbiorkom.live/) i za to, że dzielisz się danymi! Jeszcze przed wyjściem z domu pasażerowie mogą sprawdzić w Home Assistant, gdzie jest ich autobus i czy przyjedzie na czas.
+
 <details>
 <summary>Historia projektu i podziękowania za wersję 1.x</summary>
 
@@ -124,4 +126,4 @@ Zapraszam do rozwijania projektu — zgłaszania pomysłów, błędów i propozy
 
 ## 📄 Licencja
 
-Kod i dokumentacja projektu są dostępne na [licencji MIT](LICENSE). Dane i dostęp do API mają [osobne warunki korzystania](NOTICE.md). Przy danych ze Zbiorkomu zachowaj widoczny link [Dane: zbiorkom.live](https://zbiorkom.live/), również na własnej mapie.
+Kod i dokumentacja projektu są dostępne na [licencji MIT](LICENSE). Dane i dostęp do API mają [osobne warunki korzystania](NOTICE.md). Jeśli tworzysz własną kartę lub mapę, umieść widoczny link [Dane: zbiorkom.live](https://zbiorkom.live/) obok danych ze Zbiorkomu.
